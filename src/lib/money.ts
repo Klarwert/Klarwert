@@ -46,6 +46,31 @@ export function formatEur(cents: number): string {
 }
 
 /**
+ * Liefert das Symbol der aktuell eingestellten Währung (z. B. "€", "$", "CHF") - für Beschriftungen
+ * wie "Sparrate ({{currency}})", die sonst ein fest verdrahtetes "€" zeigen würden, egal welche
+ * Währung eingestellt ist. Optional eine andere Währung übergeben (z. B. für einen konkreten Datensatz).
+ */
+export function getCurrencySymbol(currency?: string | null): string {
+  const resolvedCurrency = currency || useSettingsStore.getState().currency || "EUR";
+  try {
+    const parts = new Intl.NumberFormat(getLocale(), { style: "currency", currency: resolvedCurrency }).formatToParts(0);
+    return parts.find((p) => p.type === "currency")?.value ?? resolvedCurrency;
+  } catch {
+    return resolvedCurrency;
+  }
+}
+
+/**
+ * React-Hook-Variante von `getCurrencySymbol()`: abonniert die Währungs-Einstellung reaktiv, damit
+ * Komponenten neu rendern, sobald sie in den Einstellungen geändert wird (ein reiner Funktionsaufruf
+ * ohne Subscription würde nur beim nächsten ohnehin stattfindenden Rerender aktualisieren).
+ */
+export function useCurrencySymbol(): string {
+  const currency = useSettingsStore((s) => s.currency);
+  return getCurrencySymbol(currency);
+}
+
+/**
  * Formatiert einen Betrag in Cents für eine beliebige Währung.
  * Fallback auf `formatEur` wenn `currency === 'EUR'` oder keine Währung angegeben.
  */
@@ -161,6 +186,19 @@ export function parseDecimalString(input: string): number {
 /** Parst eine deutsche oder englische Betragsangabe (Text) in Integer-Cents. */
 export function parseAmountToCents(input: string): number {
   return Math.round(parseDecimalString(input) * 100);
+}
+
+/**
+ * Wie `parseAmountToCents`, aber gibt 0 statt zu werfen zurück, wenn die Eingabe (noch) leer oder
+ * ungültig ist - für Formularfelder während der Eingabe (z. B. Rechner-Eingaben), wo ein leeres
+ * oder unvollständiges Feld einfach als "0" behandelt werden soll statt einen Fehler auszulösen.
+ */
+export function parseAmountToCentsOrZero(input: string): number {
+  try {
+    return parseAmountToCents(input);
+  } catch {
+    return 0;
+  }
 }
 
 export function addCents(...values: number[]): number {

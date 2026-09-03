@@ -6,6 +6,7 @@ export interface SteuerThema {
   name: string;
   sort_order: number;
   is_deleted: 0 | 1;
+  template_key: string | null;
   categoryIds: number[];
   keywords: string[];
 }
@@ -13,7 +14,9 @@ export interface SteuerThema {
 export interface SteuerTransaction extends Transaction {
   tag_ids: number[];
   categoryName: string | null;
+  categoryTemplateKey: string | null;
   parentCategoryName: string | null;
+  parentCategoryTemplateKey: string | null;
   assetName: string;
   contractName: string | null;
   contractYearSumCents: number | null;
@@ -21,31 +24,37 @@ export interface SteuerTransaction extends Transaction {
 
 const DEFAULT_THEMEN = [
   {
+    key: "versicherung_vorsorge",
     name: "Versicherungen & Vorsorge",
     categories: ["Versicherung"],
     keywords: [],
   },
   {
+    key: "handwerker_dienstleistungen",
     name: "Handwerker & haushaltsnahe Dienstleistungen",
     categories: ["Haushaltsdienstleistungen", "Heimwerken und Garten"],
     keywords: ["handwerker", "hausmeister", "gartenpflege", "schornstein", "wartung"],
   },
   {
+    key: "spenden_kirche",
     name: "Spenden & Kirche",
     categories: ["Kirche / Spende"],
     keywords: ["spende"],
   },
   {
+    key: "gesundheitskosten",
     name: "Gesundheitskosten",
     categories: ["Gesundheit und Wellness"],
     keywords: ["zuzahlung", "apotheke", "brille", "zahnarzt"],
   },
   {
+    key: "kinderbetreuung",
     name: "Kinderbetreuung",
     categories: ["Kinderbetreuung und -gruppen"],
     keywords: ["kita", "kindergarten", "tagesmutter", "hort"],
   },
   {
+    key: "kapitalertraege",
     name: "Kapitalerträge",
     categories: ["Kapitaleinkommen"],
     keywords: ["dividende", "zinsen", "ausschüttung"],
@@ -72,8 +81,8 @@ export async function ensureDefaultSteuerThemen(): Promise<void> {
 
   for (const [idx, thema] of DEFAULT_THEMEN.entries()) {
     const result = await db.execute(
-      "insert into steuer_themen (name, sort_order) values ($1, $2)",
-      [thema.name, idx + 1],
+      "insert into steuer_themen (name, sort_order, template_key) values ($1, $2, $3)",
+      [thema.name, idx + 1, thema.key],
     );
     const id = result.lastInsertId as number;
     const categoryIds = await categoryIdsByNames(thema.categories);
@@ -233,7 +242,9 @@ export async function getSteuerTransactions(
     `select
        t.*,
        c.name as categoryName,
+       c.template_key as categoryTemplateKey,
        parent.name as parentCategoryName,
+       parent.template_key as parentCategoryTemplateKey,
        a.name as assetName,
        co.name as contractName,
        (

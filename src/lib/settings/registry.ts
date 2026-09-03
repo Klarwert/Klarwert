@@ -21,7 +21,7 @@ export const SETTINGS_REGISTRY = {
   },
   date_display_format: {
     key: "date_display_format",
-    schema: z.enum(["dd.MM.yyyy", "yyyy-MM-dd"]),
+    schema: z.enum(["dd.MM.yyyy", "dd.MM.yy", "dd/MM/yyyy", "MM/dd/yyyy", "yyyy-MM-dd"]),
     default: "dd.MM.yyyy",
     category: "general",
   },
@@ -49,18 +49,6 @@ export const SETTINGS_REGISTRY = {
     key: "kirchensteuer_satz",
     schema: z.enum(["8", "9"]),
     default: "8",
-    category: "general",
-  },
-  use_rule_templates: {
-    key: "use_rule_templates",
-    schema: z.enum(["0", "1"]),
-    default: "1",
-    category: "general",
-  },
-  rule_templates_migrated_to_merchants: {
-    key: "rule_templates_migrated_to_merchants",
-    schema: z.enum(["0", "1"]),
-    default: "0",
     category: "general",
   },
 
@@ -111,18 +99,6 @@ export const SETTINGS_REGISTRY = {
     default: "yahoo",
     category: "quotes",
   },
-  quotes_alpaca_key: {
-    key: "quotes_alpaca_key",
-    schema: z.string(),
-    default: "",
-    category: "quotes",
-  },
-  quotes_alpaca_secret: {
-    key: "quotes_alpaca_secret",
-    schema: z.string(),
-    default: "",
-    category: "quotes",
-  },
   quotes_privacy_accepted: {
     key: "quotes_privacy_accepted",
     schema: z.enum(["0", "1"]),
@@ -136,8 +112,8 @@ export const SETTINGS_REGISTRY = {
     schema: z.enum(["0", "1"]),
     default: "0",
     category: "experimental",
-    label: "Entwicklermodus",
-    description: "Zeigt experimentelle Funktionen und Debug-Informationen an.",
+    label: "profil:settingsKeys.dev_mode",
+    description: "profil:settingsDescriptions.dev_mode",
   },
 } as const satisfies Record<string, SettingDefinition<any>>;
 

@@ -57,8 +57,6 @@
     "onboarding_done": "Onboarding abgeschlossen",
     "kirchensteuer_aktiv": "Kirchensteuer aktiv",
     "kirchensteuer_satz": "Kirchensteuersatz (%)",
-    "use_rule_templates": "Standard-Kategorisierungsregeln verwenden",
-    "rule_templates_migrated_to_merchants": "Regel-Vorlagen migriert",
     "check_updates_on_startup": "Beim Start auf Updates prüfen",
     "notification_level": "Benachrichtigungslevel",
     "notify_transfer_detected": "Bei Transfer-Erkennung benachrichtigen",
@@ -69,7 +67,11 @@
     "quotes_privacy_accepted": "Datenschutzerklärung (Kurse) akzeptiert",
     "db_version": "Datenbank-Version",
     "last_sync": "Letzte Synchronisation",
-    "enable_experimental_features": "Experimentelle Funktionen aktivieren"
+    "enable_experimental_features": "Experimentelle Funktionen aktivieren",
+    "dev_mode": "Entwicklermodus"
+  },
+  "settingsDescriptions": {
+    "dev_mode": "Zeigt experimentelle Funktionen und Debug-Informationen an."
   },
   "settingsValues": {
     "notificationLevel": {
@@ -85,6 +87,9 @@
     },
     "dateFormat": {
       "ddMMyyyy": "dd.MM.yyyy (31.12.2023)",
+      "ddMMyy": "dd.MM.yy (31.12.23)",
+      "ddSlashMMSlashyyyy": "dd/MM/yyyy (31/12/2023)",
+      "MMSlashddSlashyyyy": "MM/dd/yyyy (12/31/2023)",
       "yyyyMMdd": "yyyy-MM-dd (2023-12-31)"
     },
     "language": {
@@ -249,8 +254,25 @@
     "alpacaSignup": "Kostenlosen Alpaca-Account anlegen",
     "apiKeyLabel": "API Key ID",
     "apiSecretLabel": "API Secret Key",
-    "apiKeyStorageNote": "API Key und Secret werden ausschließlich lokal (unverschlüsselt) in der App-Datenbank gespeichert.",
-    "saveSettings": "Einstellungen speichern"
+    "apiKeyStorageNote": "API Key und Secret werden im macOS-Schlüsselbund (Keychain) gespeichert – nicht in der App-Datenbank.",
+    "saveSettings": "Einstellungen speichern",
+    "providers": {
+      "yahoo": {
+        "label": "Yahoo Finance",
+        "description": "Kostenlos, keine Registrierung. Nutzt den öffentlichen Yahoo Finance Datendienst (dieselben Endpunkte wie das Open-Source yfinance Python-Paket).",
+        "privacyNote": "An Yahoo Finance werden ausschließlich Wertpapier-Kennungen (ISIN/Ticker) übertragen – keine Stückzahlen, keine Kurswerte aus deinem Portfolio, keine Kontoverbindungen."
+      },
+      "alpaca": {
+        "label": "Alpaca Markets",
+        "description": "Echtzeit- und Historische Kursdaten. Erfordert einen kostenlosen Alpaca-Account und API Key/Secret (BYOA – Bring Your Own Account).",
+        "privacyNote": "An Alpaca Markets werden ausschließlich Ticker-Symbole übertragen – keine Stückzahlen, keine Kontodaten. Alpaca speichert API-Nutzungsdaten gemäß ihrer Datenschutzerklärung."
+      },
+      "manual": {
+        "label": "Manuelle Eingabe",
+        "description": "Kein Netzwerkzugriff. Kurse werden ausschließlich manuell gepflegt.",
+        "privacyNote": "Kein Netzwerkzugriff. Keine Daten verlassen das Gerät."
+      }
+    }
   },
   "updateChecker": {
     "autoCheckLabel": "Automatisch beim Start prüfen",

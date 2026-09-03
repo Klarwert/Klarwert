@@ -3,9 +3,12 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Download, Flame, Save, Trash2, TrendingUp, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { getEffectiveCapitalTaxRate } from "@/lib/rechner/tax";
+import { useSettingsStore } from "@/stores/settingsStore";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatDate } from "@/lib/dates";
+import { parseAmountToCentsOrZero } from "@/lib/money";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { usePersons } from "@/hooks/usePersons";
 import { calculateFire } from "@/lib/rechner/fire";
@@ -64,7 +67,10 @@ export function RechnerPage() {
   const [fireReturn, setFireReturn] = useState(() => getStoredState("fireReturn", "6.0"));
   const [fireInflation, setFireInflation] = useState(() => getStoredState("fireInflation", "2.0"));
   const [fireSwr, setFireSwr] = useState(() => getStoredState("fireSwr", "3.5"));
-  const [fireTax, setFireTax] = useState(() => getStoredState("fireTax", "26.375"));
+  const { kirchensteuerAktiv, kirchensteuerSatz } = useSettingsStore();
+  const defaultTaxRate = getEffectiveCapitalTaxRate(kirchensteuerAktiv, kirchensteuerSatz).toString();
+  
+  const [fireTax, setFireTax] = useState(() => getStoredState("fireTax", defaultTaxRate));
   const [fireTeilfreistellung, setFireTeilfreistellung] = useState(() =>
     getStoredState("fireTeilfreistellung", true),
   );
@@ -89,7 +95,7 @@ export function RechnerPage() {
   const [zinInflation, setZinInflation] = useState(() => getStoredState("zinInflation", "2.0"));
   const [zinTer, setZinTer] = useState(() => getStoredState("zinTer", "0.2"));
   const [zinTaxActive, setZinTaxActive] = useState(() => getStoredState("zinTaxActive", true));
-  const [zinTaxRate, setZinTaxRate] = useState(() => getStoredState("zinTaxRate", "26.375"));
+  const [zinTaxRate, setZinTaxRate] = useState(() => getStoredState("zinTaxRate", defaultTaxRate));
   const [zinPayout, setZinPayout] = useState<"ausschüttend" | "thesaurierend">(() =>
     getStoredState("zinPayout", "thesaurierend"),
   );
@@ -103,7 +109,7 @@ export function RechnerPage() {
   const [entInflation, setEntInflation] = useState(() => getStoredState("entInflation", "2.0"));
   const [entTer, setEntTer] = useState(() => getStoredState("entTer", "0.2"));
   const [entTaxActive, setEntTaxActive] = useState(() => getStoredState("entTaxActive", true));
-  const [entTaxRate, setEntTaxRate] = useState(() => getStoredState("entTaxRate", "26.375"));
+  const [entTaxRate, setEntTaxRate] = useState(() => getStoredState("entTaxRate", defaultTaxRate));
 
   // Store persistent state on every change
   useEffect(() => {
@@ -189,16 +195,14 @@ export function RechnerPage() {
   const fireResult = useMemo(() => {
     return calculateFire({
       mode: fireMode,
-      monthlyNetIncomeCents: Math.round((parseFloat(fireMonthlyNet.replace(/\./g, "")) || 0) * 100),
+      monthlyNetIncomeCents: parseAmountToCentsOrZero(fireMonthlyNet),
       expectedReturnPercent: parseFloat(fireReturn) || 0,
       inflationPercent: parseFloat(fireInflation) || 0,
       swrPercent: parseFloat(fireSwr) || 0,
       taxRatePercent: parseFloat(fireTax) || 0,
       teilfreistellung: fireTeilfreistellung,
-      currentCapitalCents: Math.round((parseFloat(fireCapital.replace(/\./g, "")) || 0) * 100),
-      monthlySavingsRateCents: Math.round(
-        (parseFloat(fireSavingsRate.replace(/\./g, "")) || 0) * 100,
-      ),
+      currentCapitalCents: parseAmountToCentsOrZero(fireCapital),
+      monthlySavingsRateCents: parseAmountToCentsOrZero(fireSavingsRate),
       targetAge: parseInt(fireTargetAge, 10) || 60,
       capitalDepletion: fireCapitalDepletion,
       currentAge: fireCurrentAge,
@@ -254,8 +258,8 @@ export function RechnerPage() {
 
   const zinResult = useMemo(() => {
     return calculateZinseszins({
-      initialCapitalCents: Math.round((parseFloat(zinInitial.replace(/\./g, "")) || 0) * 100),
-      monthlySavingsRateCents: Math.round((parseFloat(zinSavings.replace(/\./g, "")) || 0) * 100),
+      initialCapitalCents: parseAmountToCentsOrZero(zinInitial),
+      monthlySavingsRateCents: parseAmountToCentsOrZero(zinSavings),
       annualSavingsIncreasePercent: parseFloat(zinStepUp) || 0,
       interestRatePercent: parseFloat(zinReturn) || 0,
       years: parseInt(zinYears, 10) || 10,
@@ -314,8 +318,8 @@ export function RechnerPage() {
 
   const entResult = useMemo(() => {
     return calculateEntnahme({
-      initialCapitalCents: Math.round((parseFloat(entInitial.replace(/\./g, "")) || 0) * 100),
-      monthlyWithdrawalCents: Math.round((parseFloat(entMonthly.replace(/\./g, "")) || 0) * 100),
+      initialCapitalCents: parseAmountToCentsOrZero(entInitial),
+      monthlyWithdrawalCents: parseAmountToCentsOrZero(entMonthly),
       adjustForInflation: entAdjustInf,
       horizonYears: parseInt(entHorizon, 10) || 30,
       interestRatePercent: parseFloat(entReturn) || 0,
@@ -476,9 +480,9 @@ export function RechnerPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-heading text-xl text-charcoal">Rechner</h1>
+          <h1 className="font-heading text-xl text-charcoal">{t("title")}</h1>
           <p className="text-sm text-slate">
-            Simuliere FIRE-Ziel, Zinseszins-Effekt und Entnahmepläne.
+            {t("description")}
           </p>
         </div>
       </div>

@@ -50,9 +50,15 @@ export function DynamicSettings() {
 
   for (const [key, def] of Object.entries(SETTINGS_REGISTRY)) {
     // skip internal / complex settings that are handled custom in ProfilPage
-    if (["quotes_provider", "quotes_alpaca_key", "quotes_alpaca_secret", "quotes_privacy_accepted"].includes(key)) {
+    if (["quotes_provider", "quotes_privacy_accepted"].includes(key)) {
       continue; 
     }
+    
+    // Kirchensteuer nur bei deutscher Sprache (DE) anzeigen
+    if (["kirchensteuer_aktiv", "kirchensteuer_satz"].includes(key) && settings.language !== "de") {
+      continue;
+    }
+    
     grouped[def.category].push(key as SettingsKeys);
   }
 
@@ -129,8 +135,11 @@ export function DynamicSettings() {
                           <Select value={value} onValueChange={(v) => void updateSetting(key, v as any)}>
                             <SelectTrigger id={`setting-${key}`}><SelectValue /></SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="dd.MM.yyyy">dd.MM.yyyy (31.12.2023)</SelectItem>
-                              <SelectItem value="yyyy-MM-dd">yyyy-MM-dd (2023-12-31)</SelectItem>
+                              <SelectItem value="dd.MM.yyyy">{t("settingsValues.dateFormat.ddMMyyyy")}</SelectItem>
+                              <SelectItem value="dd.MM.yy">{t("settingsValues.dateFormat.ddMMyy")}</SelectItem>
+                              <SelectItem value="dd/MM/yyyy">{t("settingsValues.dateFormat.ddSlashMMSlashyyyy")}</SelectItem>
+                              <SelectItem value="MM/dd/yyyy">{t("settingsValues.dateFormat.MMSlashddSlashyyyy")}</SelectItem>
+                              <SelectItem value="yyyy-MM-dd">{t("settingsValues.dateFormat.yyyyMMdd")}</SelectItem>
                             </SelectContent>
                           </Select>
                         )}

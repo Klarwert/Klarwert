@@ -30,6 +30,7 @@ import { usePeriodStore } from "@/stores/periodStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { getPeriodRange, shiftPeriod, type PeriodType } from "@/lib/periods";
 import { formatDate } from "@/lib/dates";
+import { translateCategoryName } from "@/hooks/useCategories";
 import { formatEur } from "@/lib/money";
 import {
   createCashflowBarOption,
@@ -315,7 +316,7 @@ export function UebersichtPage() {
   );
   const totalNetCashflow = totalCashflowIncome - totalCashflowExpenses;
 
-  const compLabel = comparisonMode === "prev_year" ? "Vorjahr" : t("uebersicht:trend.vsLastPeriod");
+  const compLabel = comparisonMode === "prev_year" ? t("uebersicht:trend.vsLastYear") : t("uebersicht:trend.vsLastPeriod");
 
   function toggleWidget(key: WidgetKey) {
     setVisibleWidgets((current) => {
@@ -337,7 +338,7 @@ export function UebersichtPage() {
               <>
                 <span aria-hidden="true">·</span>
                 <span>
-                  Daten aktuell bis {formatDate(freshness.oldestLastImportAt.slice(0, 10), dateDisplayFormat)}
+                  {t("uebersicht:freshness.dataUntil", { date: formatDate(freshness.oldestLastImportAt.slice(0, 10), dateDisplayFormat) })}
                 </span>
               </>
             )}
@@ -345,7 +346,7 @@ export function UebersichtPage() {
               <>
                 <span aria-hidden="true">·</span>
                 <span>
-                  letzter Import {formatDate(freshness.latestImportAt.slice(0, 10), dateDisplayFormat)}
+                  {t("uebersicht:freshness.lastImport", { date: formatDate(freshness.latestImportAt.slice(0, 10), dateDisplayFormat) })}
                 </span>
               </>
             )}
@@ -370,7 +371,7 @@ export function UebersichtPage() {
                 comparisonMode === "prev_year" ? "bg-petrol text-card" : "text-charcoal hover:bg-accent"
               }`}
             >
-              Vorjahr
+              {t("uebersicht:trend.vsLastYear")}
             </button>
           </div>
           <Button variant="ghost" onClick={() => setSettingsOpen(true)}>
@@ -641,7 +642,9 @@ export function UebersichtPage() {
                       <div className="min-w-0">
                         <div className="truncate text-sm font-medium text-charcoal">{contract.name}</div>
                         <div className="truncate text-xs text-slate">
-                          {contract.categoryName ?? "Ohne Kategorie"}
+                          {contract.categoryName
+                            ? translateCategoryName({ name: contract.categoryName, template_key: contract.categoryTemplateKey })
+                            : t("uebersicht:noCategory")}
                           {dueDate ? ` · ${formatDate(dueDate, dateDisplayFormat)}` : ""}
                         </div>
                       </div>

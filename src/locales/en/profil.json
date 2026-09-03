@@ -57,8 +57,6 @@
     "onboarding_done": "Onboarding completed",
     "kirchensteuer_aktiv": "Church tax active",
     "kirchensteuer_satz": "Church tax rate (%)",
-    "use_rule_templates": "Use default categorization rules",
-    "rule_templates_migrated_to_merchants": "Rule templates migrated",
     "check_updates_on_startup": "Check for updates on startup",
     "notification_level": "Notification level",
     "notify_transfer_detected": "Notify on transfer detection",
@@ -69,7 +67,11 @@
     "quotes_privacy_accepted": "Privacy policy (Quotes) accepted",
     "db_version": "Database version",
     "last_sync": "Last synchronization",
-    "enable_experimental_features": "Enable experimental features"
+    "enable_experimental_features": "Enable experimental features",
+    "dev_mode": "Developer mode"
+  },
+  "settingsDescriptions": {
+    "dev_mode": "Shows experimental features and debug information."
   },
   "settingsValues": {
     "notificationLevel": {
@@ -85,6 +87,9 @@
     },
     "dateFormat": {
       "ddMMyyyy": "dd.MM.yyyy (31.12.2023)",
+      "ddMMyy": "dd.MM.yy (31.12.23)",
+      "ddSlashMMSlashyyyy": "dd/MM/yyyy (31/12/2023)",
+      "MMSlashddSlashyyyy": "MM/dd/yyyy (12/31/2023)",
       "yyyyMMdd": "yyyy-MM-dd (2023-12-31)"
     },
     "language": {
@@ -249,8 +254,25 @@
     "alpacaSignup": "Create a free Alpaca account",
     "apiKeyLabel": "API Key ID",
     "apiSecretLabel": "API Secret Key",
-    "apiKeyStorageNote": "API key and secret are stored exclusively locally (unencrypted) in the app database.",
-    "saveSettings": "Save settings"
+    "apiKeyStorageNote": "API key and secret are stored in the macOS Keychain – not in the app database.",
+    "saveSettings": "Save settings",
+    "providers": {
+      "yahoo": {
+        "label": "Yahoo Finance",
+        "description": "Free, no registration required. Uses the public Yahoo Finance data service (the same endpoints as the open-source yfinance Python package).",
+        "privacyNote": "Only security identifiers (ISIN/ticker) are sent to Yahoo Finance - no quantities, no portfolio values, no account details."
+      },
+      "alpaca": {
+        "label": "Alpaca Markets",
+        "description": "Real-time and historical price data. Requires a free Alpaca account and API key/secret (BYOA - Bring Your Own Account).",
+        "privacyNote": "Only ticker symbols are sent to Alpaca Markets - no quantities, no account data. Alpaca stores API usage data per its own privacy policy."
+      },
+      "manual": {
+        "label": "Manual entry",
+        "description": "No network access. Prices are maintained entirely manually.",
+        "privacyNote": "No network access. No data leaves the device."
+      }
+    }
   },
   "updateChecker": {
     "autoCheckLabel": "Check automatically on startup",

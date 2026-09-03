@@ -1,7 +1,7 @@
 {
   "name": "klarwert",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "engines": {
     "node": ">=24"
@@ -95,6 +95,6 @@
     "typescript": "~5.8.3",
     "typescript-eslint": "^8.68.0",
     "vite": "^7.0.4",
-    "vitest": "^4.1.10"
+    "vitest": "^4.1.11"
   }
 }
