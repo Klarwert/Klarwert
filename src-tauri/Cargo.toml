@@ -32,7 +32,7 @@ rustls = { version = "0.23", default-features = false, features = ["ring"] }
 ring = "0.17"
 # Datenbank verschlüsseln, Sicherungen prüfen. Schon über tauri-plugin-sql dabei.
 sqlx = { version = "0.8", default-features = false, features = ["sqlite", "runtime-tokio"] }
-dirs = "6"
+dirs = "7"
 
 # SQLCipher statt SQLite. macOS bringt die nötige Kryptografie mit, sonst kommt OpenSSL fest eingebaut
 # dazu, damit Klarwert unter Windows und Linux nichts voraussetzt.
