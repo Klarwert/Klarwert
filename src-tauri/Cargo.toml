@@ -1,6 +1,6 @@
 [package]
 name = "klarwert"
-version = "0.2.0"
+version = "0.2.1"
 description = "Lokale Finanz-App ohne Cloud"
 authors = ["Klarwert"]
 edition = "2021"

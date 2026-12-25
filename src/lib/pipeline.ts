@@ -166,7 +166,7 @@ async function searchMerchant(tx: PipelineTx, iban: string, lookups: Lookups): P
   const aliases = await loadAliases(lookups);
   const passes = {
     exact: (a: PreparedAlias) => (a.pattern.type === "iban" ? Number(iban !== "" && a.pattern.value === iban) : patternScore(a.pattern, target, a.is_default === 0)),
-    similar: (a: PreparedAlias) => similarityScore(a.pattern, target),
+    similar: (a: PreparedAlias) => similarityScore(a.pattern, target, a.is_default === 0),
   };
   // Fast alle Muster schauen nur auf den Empfänger. Ihr Ergebnis gilt für jeden Verwendungszweck.
   const onlyName = (a: PreparedAlias) => a.pattern.type !== "iban" && a.pattern.field === "counterparty";

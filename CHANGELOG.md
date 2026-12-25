@@ -3,6 +3,18 @@
 Alle relevanten Änderungen an Klarwert werden in dieser Datei dokumentiert.
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionsschema nach [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] – 2026-12-25
+
+### Hinzugefügt
+- **Rund 1.280 statt 420 Händler** sind von Anfang an dabei: mehr Energieversorger, Vermieter, Versicherungen, Reiseanbieter, Mode, Technik, Software-Abos und regionale Läden. Dazu erkennt Klarwert mehr Arten von Läden am Namen, etwa Praxis, Fahrschule, Hausverwaltung oder Reisebüro.
+
+### Geändert
+- Die Suche nach dem passenden Händler ist trotz der längeren Liste schneller.
+
+### Behoben
+- Eigene Überweisungen an „Bar“, „Oma“ oder „Depot“ landen nicht mehr bei BARMER, HBO Max oder einem Laden.
+- Linux ohne Schlüsselbund: „Alle Daten löschen“ entfernte zwar die Dateien, meldete danach aber einen Fehler.
+
 ## [0.2.0] – 2026-12-25
 
 ### Hinzugefügt

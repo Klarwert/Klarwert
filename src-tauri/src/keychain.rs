@@ -32,6 +32,11 @@ pub fn remove(name: &str) -> Result<(), String> {
     system::remove(service()?, name)
 }
 
+/// Schlanke Linux-Desktops haben gar keinen Schlüsselbund, oder er ist nur gerade nicht erreichbar.
+pub fn is_missing() -> bool {
+    system::is_missing()
+}
+
 #[cfg(not(target_os = "macos"))]
 mod system {
     use keyring::{Entry, Error};
@@ -46,6 +51,10 @@ mod system {
             Err(Error::NoEntry) => Ok(None),
             Err(e) => Err(e.to_string()),
         }
+    }
+
+    pub fn is_missing() -> bool {
+        matches!(Entry::new("klarwert", "test"), Err(Error::NoDefaultStore))
     }
 
     pub fn write(service: &str, name: &str, value: &str) -> Result<(), String> {
@@ -89,6 +98,10 @@ mod system {
             Some(NOT_FOUND) => Ok(None),
             _ => Err(failed(&output)),
         }
+    }
+
+    pub fn is_missing() -> bool {
+        false
     }
 
     /// Der Wert geht über die Eingabe. Als Argument stünde er in der Liste der laufenden Programme.

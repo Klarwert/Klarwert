@@ -1,0 +1,133 @@
+name: Installation prüfen
+
+# Installiert das veröffentlichte Release so, wie es Menschen tun: Datei laden, installieren, starten, entfernen.
+# Dazu der Umstieg von 0.1.2, der letzten Version ohne Verschlüsselung. Die Bildschirmfotos hängen am Lauf unter „Artifacts“.
+# Startet nach jedem Release von selbst und auf Knopfdruck.
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  dateien:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dateien laden und Prüfsummen vergleichen
+        run: |
+          neu=$(gh release view --json tagName --jq .tagName)
+          alt=v0.1.2
+          echo "Neu: $neu, Umstieg von: $alt" | tee -a "$GITHUB_STEP_SUMMARY"
+          for version in "neu=$neu" "alt=$alt"; do
+            ordner=${version%%=*} tag=${version#*=}
+            gh release download "$tag" --dir "$ordner" --pattern '*.deb' --pattern '*.rpm' --pattern '*.AppImage' --pattern '*-setup.exe' --pattern '*.msi'
+            gh api "repos/$GH_REPO/releases/tags/$tag" --jq '.assets[] | select(.digest != null) | "\(.digest | ltrimstr("sha256:"))  \(.name)"' > "$ordner/summen"
+            (cd "$ordner" && sha256sum --check --ignore-missing summen)
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: dateien
+          path: |
+            neu
+            alt
+          retention-days: 1
+          compression-level: 0
+
+  linux:
+    name: ${{ matrix.system }} ${{ matrix.weg }}
+    needs: dateien
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ["ubuntu:22.04", "ubuntu:24.04", "debian:12", "debian:13", "fedora:latest", "opensuse/tumbleweed:latest"]
+        weg: [neu, umstieg]
+        exclude:
+          - { system: "ubuntu:22.04", weg: umstieg }
+          - { system: "debian:12", weg: umstieg }
+          - { system: "debian:13", weg: umstieg }
+          - { system: "opensuse/tumbleweed:latest", weg: umstieg }
+        include:
+          - { system: "ubuntu:24.04", weg: ohne-schluesselbund }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: dateien
+          path: dateien
+      - env:
+          SYSTEM: ${{ matrix.system }}
+          WEG: ${{ matrix.weg }}
+        run: |
+          case "$SYSTEM" in ubuntu* | debian*) art=deb ;; *) art=rpm ;; esac
+          alt=""
+          if [ "$WEG" = umstieg ]; then alt=$(ls dateien/alt/*."$art"); fi
+          if [ "$WEG" = ohne-schluesselbund ]; then ohne=ja; else ohne=nein; fi
+          docker run --rm --shm-size=1g -e OHNE_SCHLUESSELBUND=$ohne -v "$PWD:/pruefung" -w /pruefung "$SYSTEM" bash .github/installation/linux.sh "$(ls dateien/neu/*."$art")" $alt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: bilder-linux-${{ strategy.job-index }}
+          path: bilder
+
+  appimage:
+    name: AppImage
+    needs: dateien
+    timeout-minutes: 15
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: dateien
+          path: dateien
+      - run: sudo .github/installation/linux.sh "$(ls dateien/neu/*.AppImage)"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: bilder-appimage
+          path: bilder
+
+  windows:
+    name: ${{ matrix.system }} ${{ matrix.weg }}
+    needs: dateien
+    timeout-minutes: 15
+    runs-on: ${{ matrix.system }}
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [windows-2025, windows-11-arm]
+        weg: [neu, umstieg, umstieg-msi]
+        exclude:
+          - { system: windows-11-arm, weg: umstieg-msi }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: dateien
+          path: dateien
+      - shell: pwsh
+        env:
+          WEG: ${{ matrix.weg }}
+        run: |
+          $neu = (Get-ChildItem dateien/neu/*-setup.exe).FullName
+          $alt = switch ($env:WEG) { "umstieg" { (Get-ChildItem dateien/alt/*-setup.exe).FullName } "umstieg-msi" { (Get-ChildItem dateien/alt/*.msi).FullName } default { "" } }
+          .github/installation/windows.ps1 -Neu $neu -Alt $alt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: bilder-${{ matrix.system }}-${{ matrix.weg }}
+          path: bilder

@@ -68,13 +68,30 @@ describe("mitgelieferte Händler", () => {
     ["Amazon Prime", "shopping_unterhaltung.tv_video_musik"],
     // Ein bekannter Name geht vor Sammelbegriffen wie „Restaurant“, ein bloßer Namensanfang nicht.
     ["IKEA Restaurant Köln", "wohnen.moebel_haushaltsgeraete"],
+    // So stehen Händler wirklich auf dem Auszug: mit Filiale, Ort, Kartenzusatz oder Zahlungsdienst.
+    ["SumUp *Zeit fuer Brot GmbH", "lebenshaltung.lebensmittel_getraenke"],
+    ["NESPRESSO DEUTSCHLAND GMBH//DUESSELDORF/DE", "lebenshaltung.lebensmittel_getraenke"],
+    ["Hetzner Online GmbH", "shopping_unterhaltung.unterhaltungselektronik_software"],
+    ["VISA EUROPCAR AUTOVERMIETUNG MUENCHEN", "mobilitaet.taxi_oepnv_sharing"],
+    ["Hauptzollamt Dresden", "mobilitaet.kfz_sonstige"],
+    ["enviaM Mitteldeutsche Energie AG", "wohnen.strom"],
+    ["Berliner Wasserbetriebe AoeR", "wohnen.wohnnebenkosten"],
+    ["Vonovia SE", "wohnen.miete_wohngeld"],
+    ["PAYPAL *STEAM GAMES", "shopping_unterhaltung.unterhaltungselektronik_software"],
+    ["DEUTSCHE POST AG FILIALE 512", "lebenshaltung"],
+    ["TURKISH AIRLINES 2351234567890", "reisen.transport"],
+    ["Praxis Dr. med. Beispiel", "gesundheit_wellness.arztbesuch_krankenhaus"],
+    ["Pizzaservice Napoli", "freizeit_hobbies_soziales.restaurant_cafe_bar"],
+    ["Wohnungsbaugenossenschaft Nord eG", "wohnen.miete_wohngeld"],
+    ["Reisebuero Sonnenschein", "reisen.pauschalreise"],
+    ["Abfallwirtschaftsbetrieb Musterkreis", "wohnen.wohnnebenkosten"],
     ["Fitness", "freizeit_hobbies_soziales.sport_fitness"],
     ["Techniker", "versicherung.krankenversicherung"],
   ])("ordnet „%s“ zu", async (counterparty, key) => {
     expect(await categoryOf(counterparty)).toBe(key);
   });
 
-  it.each(["Mobilfunk Nord", "Stern Verlag", "Müller, Sabine", "Otto Schneider", "Karl Globus", "Ferienhaus Nordlicht", "Michaela Shellhorn"])("hält „%s“ nicht für einen Laden", async (counterparty) => {
+  it.each(["Mobilfunk Nord", "Stern Verlag", "Müller, Sabine", "Otto Schneider", "Karl Globus", "Ferienhaus Nordlicht", "Michaela Shellhorn", "Sabine Heine", "Jens Hammer", "Paul Bauer", "Bauer", "Schäfer, Tom", "La Dolce Vita", "WEG Demmlerstraße 5", "Service Center Nord", "Depot", "Miete", "Oma", "Papa", "Urlaub", "Bar", "Rate", "Verein", "Sport", "Berlin"])("hält „%s“ nicht für einen Laden", async (counterparty) => {
     expect(await categoryOf(counterparty)).toBeNull();
   });
 

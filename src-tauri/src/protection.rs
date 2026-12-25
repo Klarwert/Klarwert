@@ -139,6 +139,11 @@ fn place(folder: &Path) -> Place {
     }
 }
 
+/// Liegt der Schlüssel zu vorhandenen Daten im Schlüsselbund?
+pub fn key_in_keychain(folder: &Path) -> bool {
+    folder.join(DATABASE).exists() && place(folder) == Place::Keychain
+}
+
 async fn prepare(folder: &Path, store: &dyn Store) -> Result<Prepared, String> {
     fs::create_dir_all(folder).map_err(|e| e.to_string())?;
     restrict_access(folder);
@@ -563,6 +568,8 @@ mod tests {
         store.set_broken(true);
         let secret = secret_of(prepare(folder.path(), &store).await.unwrap());
         assert_eq!(place(folder.path()), Place::File);
+        write_database(folder.path(), Some(&secret)).await;
+        assert!(!key_in_keychain(folder.path()));
         assert!(secret_of(prepare(folder.path(), &store).await.unwrap()) == secret);
         #[cfg(unix)]
         {
@@ -573,5 +580,6 @@ mod tests {
         store.set_broken(false);
         assert!(secret_of(prepare(folder.path(), &store).await.unwrap()) == secret);
         assert_eq!(place(folder.path()), Place::Keychain);
+        assert!(key_in_keychain(folder.path()));
     }
 }

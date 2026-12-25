@@ -109,15 +109,21 @@ fn forget_preferences(identifier: &str) {
     let _ = Command::new("/usr/bin/defaults").args(["delete", identifier]).stdout(Stdio::null()).stderr(Stdio::null()).status();
 }
 
-fn delete_secrets() -> Result<(), String> {
+/// Ohne Schlüsselbund gibt es dort auch nichts zu löschen. Liegt der Schlüssel aber darin, ist er nur gerade
+/// nicht erreichbar, etwa bei einer Anmeldung aus der Ferne. Das darf nicht als gelöscht gelten.
+fn delete_secrets(identifier: &str) -> Result<(), String> {
+    let expected = dirs::config_dir().is_some_and(|dir| protection::key_in_keychain(&dir.join(identifier)));
+    if keychain::is_missing() && !expected {
+        return Ok(());
+    }
     vault::delete_old_entries()?;
     keychain::remove(protection::KEYCHAIN_NAME)
 }
 
 fn delete_everything(identifier: &str, with_documents: bool) -> Vec<String> {
     let mut problems = Vec::new();
-    // Ohne Schlüsselbund gibt es dort auch nichts zu löschen.
-    if let Err(e) = delete_secrets() {
+    // Zuerst: Wo der Schlüssel liegt, steht im Ordner der App, der gleich mit verschwindet.
+    if let Err(e) = delete_secrets(identifier) {
         problems.push(format!("Schlüsselbund: {e}"));
     }
     #[cfg(target_os = "macos")]

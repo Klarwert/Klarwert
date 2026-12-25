@@ -13,10 +13,16 @@ Ein Release entsteht nur über einen Git-Tag, nie über einen normalen Push nach
    git push origin v0.2.0
    ```
 
-Vor dem ersten Release mit neuen Installationsdateien einmal von Hand prüfen, was kein Test abdeckt: unter Windows und
-Linux installieren, starten, App-Passwort setzen, Sicherung zurückholen, deinstallieren. Dazu einmal über eine vorhandene
-Installation der letzten Version hinweg aktualisieren. Unter Windows den Haken
-„Anwendungsdaten löschen“ einmal mit und einmal ohne ausprobieren.
+Nach dem Veröffentlichen installiert der Ablauf „Installation prüfen“ die Dateien aus dem Release unter Windows, Ubuntu,
+Debian, Fedora und openSUSE: installieren, starten, von 0.1.2 aktualisieren, Daten löschen, entfernen.
+Die Bildschirmfotos hängen am Lauf unter „Artifacts“. Er lässt sich auch von Hand starten:
+
+```bash
+gh workflow run installation.yml
+```
+
+Von Hand bleibt, was kein Test abdeckt: App-Passwort setzen, Sicherung zurückholen und unter Windows beim Entfernen den
+Haken „Anwendungsdaten löschen“ einmal mit und einmal ohne.
 
 Wer lokal baut, testet nie mit der echten Kennung, sonst arbeitet der Bau auf den eigenen Daten:
 

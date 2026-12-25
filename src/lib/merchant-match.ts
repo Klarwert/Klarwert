@@ -97,6 +97,11 @@ export function containsName(targetWords: string, nameWords: string, insideWords
 /** Umgekehrt zählt nur ein Anfang: „Aldi“ passt zu „aldi süd“, „Süd“ allein nicht. */
 export const isStartOfName = (targetWords: string, nameWords: string): boolean => targetWords.length >= 3 && `${nameWords} `.startsWith(`${targetWords} `);
 
+/** Allein meinen diese Wörter eher eine eigene Überweisung („Depot“) als einen Laden, der so anfängt („Depot Gries Deco“). */
+const EVERYDAY_WORDS = new Set(
+  "amt auto baby bank buecher center central depot energie familie fit garten geschenk hamburg haus home ideal kinder kredit miete musik papa plan reise reisen spiele sport stadt treff urlaub verein wohnung zeit".split(" "),
+);
+
 /** Nur der Anfang des Namens stand da. Jeder andere Treffer geht vor, sonst würde „ALDI“ zu ALDI TALK. */
 const START_OF_NAME_SCORE = 0.82;
 
@@ -108,12 +113,13 @@ export interface PreparedPattern {
   value: string;
   normalized: string;
   words: string;
+  trigrams: Set<string>;
   regex: RegExp | null;
 }
 
 export function preparePattern({ match_type, match_field, match_value }: NamePattern): PreparedPattern {
   const normalized = match_type === "name_exact" || match_type === "name_fuzzy" ? normalizeCounterparty(match_value) : "";
-  return { type: match_type, field: match_field, value: match_value, normalized, words: toWords(normalized), regex: match_type === "regex" ? toRegex(match_value) : null };
+  return { type: match_type, field: match_field, value: match_value, normalized, words: toWords(normalized), trigrams: getTrigrams(normalized), regex: match_type === "regex" ? toRegex(match_value) : null };
 }
 
 function toRegex(pattern: string): RegExp | null {
@@ -128,6 +134,7 @@ interface TargetText {
   raw: string;
   normalized: string;
   words: string;
+  trigrams: Set<string>;
 }
 
 export interface MatchTarget {
@@ -141,7 +148,7 @@ const MAX_REGEX_INPUT = 500;
 export function prepareTarget(tx: { counterparty: string; purpose?: string | null }): MatchTarget {
   const text = (raw: string, name = raw): TargetText => {
     const normalized = normalizeCounterparty(name);
-    return { raw: raw.slice(0, MAX_REGEX_INPUT), normalized, words: toWords(normalized) };
+    return { raw: raw.slice(0, MAX_REGEX_INPUT), normalized, words: toWords(normalized), trigrams: getTrigrams(normalized) };
   };
   return { counterparty: text(tx.counterparty, realCounterparty(tx)), purpose: text(tx.purpose ?? "") };
 }
@@ -159,7 +166,7 @@ export function patternScore(pattern: PreparedPattern, target: MatchTarget, insi
       return pattern.words !== "" && texts.some((text) => text.words === pattern.words) ? 0.95 : 0;
     case "name_fuzzy":
       if (texts.some((text) => containsName(text.words, pattern.words, insideWords))) return 0.9;
-      return texts.some((text) => isStartOfName(text.words, pattern.words)) ? START_OF_NAME_SCORE : 0;
+      return texts.some((text) => (insideWords || !EVERYDAY_WORDS.has(text.words)) && isStartOfName(text.words, pattern.words)) ? START_OF_NAME_SCORE : 0;
     case "regex":
       return texts.some((text) => text.raw !== "" && pattern.regex?.test(text.raw)) ? 0.85 : 0;
     default:
@@ -167,11 +174,11 @@ export function patternScore(pattern: PreparedPattern, target: MatchTarget, insi
   }
 }
 
-/** Tippfehler und Abkürzungen. Aufwendig, deshalb erst, wenn sonst nichts passt. */
-export function similarityScore(pattern: PreparedPattern, target: MatchTarget): number {
+/** Tippfehler und Abkürzungen. Aufwendig, deshalb erst, wenn sonst nichts passt. `insideWords` wie bei `patternScore`. */
+export function similarityScore(pattern: PreparedPattern, target: MatchTarget, insideWords: boolean): number {
   if (pattern.type !== "name_fuzzy" || pattern.normalized.length < MIN_INSIDE_WORD) return 0;
-  const names = textsOf(pattern, target).map((text) => text.normalized);
-  return Math.max(0, ...names.filter((name) => name && couldBeSimilar(name, pattern.normalized, 0.8)).map((name) => calculateSimilarity(name, pattern.normalized)));
+  const texts = textsOf(pattern, target).filter((text) => text.normalized && couldBeSimilar(text.normalized, pattern.normalized, 0.8));
+  return Math.max(0, ...texts.map((text) => similarityOf(text, pattern, insideWords)));
 }
 
 /** Höher als dieses Verhältnis der Längen kann die Ähnlichkeit nicht werden. Spart den teuren Vergleich. */
@@ -193,15 +200,7 @@ function getTrigrams(str: string): Set<string> {
 /**
  * Berechnet die Trigramm-Ähnlichkeit (Sørensen-Dice-Koeffizient auf Trigrammen) zwischen 0 und 1.
  */
-export function calculateTrigramSimilarity(a: string, b: string): number {
-  const normA = normalizeCounterparty(a);
-  const normB = normalizeCounterparty(b);
-  if (!normA || !normB) return 0;
-  if (normA === normB) return 1;
-
-  const triA = getTrigrams(normA);
-  const triB = getTrigrams(normB);
-
+function trigramSimilarity(triA: Set<string>, triB: Set<string>): number {
   let intersection = 0;
   for (const t of triA) {
     if (triB.has(t)) intersection += 1;
@@ -246,18 +245,27 @@ export function calculateLevenshteinDistance(a: string, b: string): number {
  * Kombinierter Ähnlichkeitswert (0.0 bis 1.0) basierend auf Trigrammen und Levenshtein.
  */
 export function calculateSimilarity(a: string, b: string): number {
-  const normA = normalizeCounterparty(a);
-  const normB = normalizeCounterparty(b);
+  const prepare = (name: string) => ({ normalized: normalizeCounterparty(name), trigrams: getTrigrams(normalizeCounterparty(name)) });
+  return similarityOf(prepare(a), prepare(b));
+}
+
+type PreparedName = Pick<PreparedPattern, "normalized" | "trigrams">;
+
+/**
+ * Beide Namen sind vorbereitet. Jeder unbekannte Empfänger wird mit über tausend Händlern verglichen.
+ * `partCounts`: Der erste Name darf ein Teil des zweiten sein. Sonst wäre „Oma“ ein Treffer für „hbomax“.
+ */
+function similarityOf({ normalized: normA, trigrams: triA }: PreparedName, { normalized: normB, trigrams: triB }: PreparedName, partCounts = true): number {
   if (!normA || !normB) return 0;
   if (normA === normB) return 1;
 
   // Substring Match Bonus: Wenn einer das exakte Wort des anderen enthält
-  if (normA.includes(normB) || normB.includes(normA)) {
+  if (normA.includes(normB) || (partCounts && normB.includes(normA))) {
     const lenRatio = Math.min(normA.length, normB.length) / Math.max(normA.length, normB.length);
     if (lenRatio >= 0.5) return Math.max(0.88, lenRatio);
   }
 
-  const trigram = calculateTrigramSimilarity(normA, normB);
+  const trigram = trigramSimilarity(triA, triB);
   // Unter diesem Wert kann auch der zweite, aufwendige Vergleich das Ergebnis nicht mehr über 0,6 heben.
   if (0.6 * trigram + 0.4 < 0.6) return 0.6 * trigram;
   const levDist = calculateLevenshteinDistance(normA, normB);
