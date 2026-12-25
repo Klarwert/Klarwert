@@ -3,6 +3,13 @@
 Alle relevanten Änderungen an Klarwert werden in dieser Datei dokumentiert.
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionsschema nach [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1](https://github.com/Klarwert/Klarwert/compare/v0.2.0...v0.2.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* Release in einem Stück veröffentlichen ([a6e7bcf](https://github.com/Klarwert/Klarwert/commit/a6e7bcfdbd9e7a8d3ecf52c108cc54bdb17f606a))
+
 ## [0.2.0] – 2026-12-25
 
 ### Hinzugefügt
