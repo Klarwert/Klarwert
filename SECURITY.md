@@ -54,4 +54,4 @@ Die Installationsdateien sind bisher **nicht** mit einem Zertifikat von Apple od
 
 ## Lieferkette
 
-GitHub Actions sind auf feste Commits gesetzt, npm- und Rust-Pakete über Lockfiles. Dependabot meldet neue Versionen, `npm audit` läuft bei jedem Push, und jedem Release liegt eine Stückliste (SBOM) bei.
+GitHub Actions sind auf feste Commits gesetzt, npm- und Rust-Pakete über Lockfiles. Dependabot meldet neue Versionen, jeder Push prüft beide auf bekannte Schwachstellen (`npm audit` und `npm run check-rust`), und jedem Release liegt eine Stückliste (SBOM) bei.

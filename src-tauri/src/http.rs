@@ -98,6 +98,9 @@ fn client() -> Result<&'static Client, String> {
     CLIENT
         .get_or_init(|| {
             // Schlägt nur fehl, wenn der Updater den Anbieter schon gesetzt hat.
+            // rustls rät zu aws-lc-rs, weil ring keine Verfahren gegen Quantencomputer hat. ring bleibt sicher
+            // und baut überall ohne weitere Werkzeuge.
+            #[allow(deprecated)]
             let _ = rustls::crypto::ring::default_provider().install_default();
             Client::builder()
                 .user_agent("Klarwert")

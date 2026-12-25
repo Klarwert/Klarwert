@@ -20,6 +20,7 @@
     "generate-perf-data": "npx tsx src/test/generatePerformanceFixture.ts",
     "bump-version": "node scripts/bump-version.mjs",
     "check-i18n": "node scripts/check-i18n-completeness.mjs",
+    "check-rust": "node scripts/check-rust-advisories.mjs",
     "verify": "tsc --noEmit && npm run lint && npm run test && vite build"
   },
   "dependencies": {
