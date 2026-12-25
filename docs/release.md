@@ -27,6 +27,10 @@ npx tauri build --config '{"identifier":"com.aj.klarwert.test"}'
 Der Ordner `Dokumente/Klarwert` ist trotzdem derselbe. Sicherungen darin verschlüsselt der Testbau mit seinem Schlüssel,
 deshalb vorher wegkopieren oder in einem eigenen Benutzerkonto testen.
 
+Kleine Updates der Pakete schlägt Dependabot einmal pro Woche gesammelt vor. Neue Hauptversionen zeigt `npm outdated`.
+Meldet `npm run check-rust` eine Schwachstelle, hilft meist `cargo update -p <Paket>` in `src-tauri`. Trifft sie Klarwert
+nicht, kommt sie mit Begründung und Ablaufdatum in `src-tauri/osv-scanner.toml`.
+
 Ändert sich `src/assets/klarwert-icon.svg`, entstehen die App-Symbole mit `npx tauri icon` neu. Gebraucht werden nur die
 fünf Dateien aus `tauri.conf.json` und `icon.png`. Für `icon.icns` braucht die Kachel rundum freien Rand (824 von 1024
 Pixeln), sonst wirkt sie im Dock größer als andere.
