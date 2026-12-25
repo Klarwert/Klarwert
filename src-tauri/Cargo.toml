@@ -31,7 +31,7 @@ rustls = { version = "0.23", default-features = false, features = ["ring"] }
 # Schlüssel ableiten und verpacken. Schon über rustls dabei.
 ring = "0.17"
 # Datenbank verschlüsseln, Sicherungen prüfen. Schon über tauri-plugin-sql dabei.
-sqlx = { version = "0.8", default-features = false, features = ["sqlite", "runtime-tokio"] }
+sqlx = { version = "0.9", default-features = false, features = ["sqlite", "runtime-tokio"] }
 dirs = "6"
 
 # SQLCipher statt SQLite. macOS bringt die nötige Kryptografie mit, sonst kommt OpenSSL fest eingebaut
