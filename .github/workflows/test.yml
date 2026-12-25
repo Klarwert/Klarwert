@@ -2,10 +2,16 @@ name: Tests
 
 on:
   push:
+    # Dependabot öffnet immer einen Pull Request, sonst liefe alles doppelt.
+    branches-ignore: ['dependabot/**']
   pull_request:
 
 permissions:
   contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:

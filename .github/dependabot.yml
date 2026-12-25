@@ -4,6 +4,9 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    # Übernommene Pakete fallen meist in den ersten Tagen auf. Sicherheitsupdates warten nicht.
+    cooldown:
+      default-days: 7
     groups:
       # React und seine Typen müssen immer zusammen und auf derselben Major-Version bleiben –
       # ein Bump nur eines Teils (z.B. react-dom auf 19, react auf 18) ist immer kaputt.
@@ -13,6 +16,21 @@ updates:
           - "react-dom"
           - "@types/react"
           - "@types/react-dom"
+      # Das React-Plugin läuft nur mit der passenden Vite-Version.
+      build:
+        patterns:
+          - "vite"
+          - "@vitejs/*"
+          - "vitest"
+      # npm- und Cargo-Pakete von Tauri brauchen dieselbe Minor-Version, sonst bricht der Bau ab.
+      # Beide Pull Requests zusammen übernehmen.
+      tauri:
+        patterns:
+          - "@tauri-apps/*"
+      kleine-updates:
+        update-types:
+          - "minor"
+          - "patch"
     ignore:
       # React 19 ist ein bewusster, separater Umstieg (Breaking Changes), kein automatisierbarer
       # Dependabot-Bump – siehe geschlossenen PR #6 (react-dom/@types/react-dom-Mismatch).
@@ -29,8 +47,25 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns:
+          - "*"
 
   - package-ecosystem: "cargo"
     directory: "/src-tauri"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      tauri:
+        patterns:
+          - "tauri"
+          - "tauri-*"
+      kleine-updates:
+        update-types:
+          - "minor"
+          - "patch"
