@@ -136,6 +136,12 @@ pub fn restrict_access(path: &Path) {
     let _ = path;
 }
 
+/// Wartet, bis der Inhalt wirklich auf der Platte steht. Windows erlaubt das nur, wenn die Datei zum
+/// Schreiben geöffnet ist.
+pub fn flush(path: &Path) -> std::io::Result<()> {
+    fs::OpenOptions::new().write(true).open(path)?.sync_all()
+}
+
 /// Verschlüsselt eine Datei an Ort und Stelle: aus Klartext (`old` ist `None`) oder mit anderem Schlüssel.
 pub async fn encrypt_in_place(path: &Path, old: Option<&Secret>, new: &Secret) -> Result<(), String> {
     let temporary = with_suffix(path, ".neu");
@@ -145,7 +151,7 @@ pub async fn encrypt_in_place(path: &Path, old: Option<&Secret>, new: &Secret) -
         let _ = remove_if_present(&temporary);
         return Err(e.to_string());
     }
-    fs::File::open(&temporary).and_then(|file| file.sync_all()).map_err(|e| e.to_string())?;
+    flush(&temporary).map_err(|e| e.to_string())?;
     restrict_access(&temporary);
     fs::rename(&temporary, path).map_err(|e| e.to_string())?;
     remove_side_files(path)
@@ -168,7 +174,7 @@ pub async fn copy_consistent(database: &Path, secret: &Secret, target: &Path) ->
         fs::copy(database, &temporary)
     };
     let finished = copied
-        .and_then(|_| fs::File::open(&temporary)?.sync_all())
+        .and_then(|_| flush(&temporary))
         .and_then(|()| fs::rename(&temporary, target));
     if finished.is_err() {
         let _ = remove_if_present(&temporary);

@@ -110,7 +110,7 @@ pub fn write_private(path: &Path, text: &str) -> Result<(), String> {
     fs::write(&temporary, "").map_err(|e| e.to_string())?;
     restrict_access(&temporary);
     fs::write(&temporary, text).map_err(|e| e.to_string())?;
-    fs::File::open(&temporary).and_then(|f| f.sync_all()).map_err(|e| e.to_string())?;
+    database_file::flush(&temporary).map_err(|e| e.to_string())?;
     fs::rename(&temporary, path).map_err(|e| e.to_string())
 }
 
