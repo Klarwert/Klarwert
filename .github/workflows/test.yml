@@ -66,6 +66,28 @@ jobs:
           $data = Join-Path $env:APPDATA "com.aj.klarwert"
           $documents = Join-Path ([Environment]::GetFolderPath("MyDocuments")) "Klarwert/Backups"
           New-Item -ItemType Directory -Force $data, $documents | Out-Null
+          # Umstieg von 0.1.x: Der erste Start muss die unverschlüsselte Datenbank verschlüsseln.
+          $database = Join-Path $data "klarwert.db"
+          node -e "new (require('node:sqlite').DatabaseSync)(process.argv[1]).exec('create table alt (id integer)')" $database
+          $running = Start-Process $app -PassThru
+          $encrypted = $false
+          foreach ($second in 1..60) {
+            Start-Sleep 1
+            if ($running.HasExited) { throw "Klarwert hat sich beim Start beendet" }
+            try {
+              $stream = [IO.File]::Open($database, "Open", "Read", "ReadWrite,Delete")
+              $start = New-Object byte[] 15
+              $read = $stream.Read($start, 0, 15)
+              $stream.Dispose()
+              $encrypted = $read -eq 15 -and [Text.Encoding]::ASCII.GetString($start) -ne "SQLite format 3"
+            } catch { }
+            if ($encrypted) { break }
+          }
+          if (-not $encrypted) { throw "Der erste Start hat die Datenbank nicht verschlüsselt" }
+          Start-Sleep 5
+          if ($running.HasExited) { throw "Klarwert läuft nach dem ersten Start nicht weiter" }
+          taskkill /PID $running.Id /T /F | Out-Null
+          Start-Sleep 3
           Set-Content (Join-Path $data "klarwert.db") "x"
           Set-Content (Join-Path $documents "klarwert-2026-01-01T00-00-00-000Z.db") "x"
           $keep = Start-Process $app -ArgumentList "--delete-all-data --yes --keep-documents" -Wait -PassThru
