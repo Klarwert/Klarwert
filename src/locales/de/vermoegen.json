@@ -1,32 +1,27 @@
 {
   "title": "Vermögen",
   "accounts": "Konten",
-  "valuables": "Wertgegenstände",
   "addAccount": "Konto hinzufügen",
-  "addValuable": "Wertgegenstand hinzufügen",
-  "totalAssets": "Gesamtvermögen",
   "lastImport": "Letzter Import",
-  "noImport": "Noch kein Import",
   "importReminder": "Kein Import seit {{days}} Tagen",
-  "balance": "Kontostand",
+  "balance": {
+    "owned": "Besitz",
+    "debt": "Schulden",
+    "net": "Unterm Strich",
+    "total": "Zusammen"
+  },
   "confirmedBalance": "Bestätigter Stand",
-  "deleteAccount": "Konto löschen",
   "deleteConfirm": "Konto \"{{name}}\" wirklich löschen? Alle zugehörigen Transaktionen werden ebenfalls gelöscht.",
   "deletedAccount": "Konto \"{{name}}\" gelöscht ({{count}} Transaktionen)",
   "deleted": "\"{{name}}\" gelöscht",
   "transactionsAffected": "{{count}} Transaktionen betroffen.",
   "noAccounts": "Noch keine Konten erfasst",
   "noAccountsDesc": "Leg dein erstes Konto oder einen Vermögenswert an, um loszulegen.",
-  "addAsset": "Konto / Vermögenswert",
-  "assetCount": "{{count}} Konten/Vermögenswerte",
-  "balanceCheck": "Saldo-Prüfung bei jedem Import",
-  "importFile": "Datei importieren",
-  "netWorthHistory": "Vermögensentwicklung",
-  "balanceMismatch": "Saldo-Abweichung: berechnet {{calculated}} vs. zuletzt bestätigt {{confirmed}} ({{diff}}).",
+  "addAsset": "Hinzufügen",
+  "balanceMismatch": "Klarwert kommt auf {{calculated}}, zuletzt bestätigt waren {{confirmed}}. Es fehlen vermutlich Buchungen über {{diff}}.",
   "updateNow": "Jetzt aktualisieren",
   "noAccountsFilter": "Keine Konten für diese Filterauswahl.",
-  "editAccount": "Konto bearbeiten",
-  "unconfirmedBalance": "Saldo unbestätigt",
+  "unconfirmedBalance": "Kontostand eintragen",
   "noOwner": "Kein Owner",
   "lastImported": "letzter Import {{date}}",
   "notImported": "noch nicht importiert",
@@ -47,34 +42,23 @@
     "bargeld": "Bargeld",
     "sonstiges": "Sonstiges"
   },
-  "accountDetails": {
-    "name": "Kontoname",
-    "iban": "IBAN",
-    "type": "Kontotyp",
-    "owner": "Inhaber",
-    "defaultSavingsGoal": "Standard-Sparzweck",
-    "import": "Import starten"
-  },
   "create": {
-    "title": "Konto / Vermögenswert anlegen",
+    "title": "Konto anlegen",
     "name": "Name",
     "owner": "Inhaber",
     "defaultSavingsGoal": "Standard-Sparzweck (optional)",
     "noSavingsGoal": "Kein Standard-Sparzweck",
-    "initialValue": "Anfangswert",
     "initialDate": "Datum",
     "save": "Anlegen",
-    "withImport": "Mit Import",
-    "withImportDesc": "Girokonto, Tagesgeld, Kreditkarte, Depot, Darlehen",
-    "valueOnly": "Nur Wertstand",
-    "valueOnlyDesc": "Bausparvertrag, Bargeld, Sonstiges",
     "ibanOptional": "IBAN (optional)",
     "ibanLocked": "Aus deinen Buchungen übernommen, deshalb nicht editierbar.",
-    "ibanDesc": "Grundlage für die sichere Transfer-/Sparen-Erkennung, auch ohne Gegenbuchung.",
+    "ibanDesc": "Damit erkennt Klarwert Umbuchungen und Gespartes sicher.",
     "savingsAccountDesc": "Tagesgeld/Depot gelten als Sparkonto: Überweisungen von einem deiner anderen Konten hierher zählen automatisch als Sparen, eine Entnahme zurück verringert den Sparstand wieder.",
     "continueToImport": "Weiter zum Import",
     "type": "Typ",
-    "value": "Wert"
+    "value": "Wert",
+    "titleValuable": "Bargeld oder Sachwert anlegen",
+    "created": "{{name}} angelegt."
   },
   "edit": {
     "title": "Konto bearbeiten",
@@ -101,14 +85,54 @@
     "edit": "Sparzweck bearbeiten",
     "name": "Name",
     "targetAmount": "Ziel-Betrag",
-    "currentAmount": "Aktuell gespart",
-    "progress": "Fortschritt",
     "noGoals": "Noch keine Sparzwecke angelegt.",
     "addBtn": "Sparzweck",
     "noGoalsSection": "Noch keine Sparzwecke.",
     "deleteLog": "Sparzweck \"{{name}}\" gelöscht",
     "deleteConfirmTitle": "\"{{name}}\" löschen?",
-    "deleteConfirmDesc": "Buchungen verlieren diese Zuordnung, bleiben aber erhalten."
+    "deleteConfirmDesc": "Buchungen verlieren diese Zuordnung, bleiben aber erhalten.",
+    "info": "Wofür du sparst, zum Beispiel Notgroschen oder Urlaub. Ordne eine Buchung einem Sparzweck zu, dann zählt sie als gespart und nicht als Ausgabe. Klarwert merkt sich das für die nächste gleiche Buchung.",
+    "reached": "Ziel erreicht",
+    "reachedIn": "Erreicht im {{month}}, wenn du weiter {{amount}} im Monat sparst",
+    "noPace": "In den letzten drei Monaten kam nichts dazu"
   },
-  "netWorthChartSummary": "Vermögensentwicklung von {{from}} bis {{to}}"
+  "netWorthChartSummary": "Vermögensentwicklung von {{from}} bis {{to}}",
+  "netWorth": {
+    "title": "Dein Vermögen",
+    "allocation": "Worin es steckt",
+    "debt": "Schulden",
+    "groups": {
+      "cash": "Konten",
+      "savings": "Sparen"
+    },
+    "today": "Heute",
+    "sinceStart": "Seit Beginn",
+    "total": "Gesamt",
+    "period": "Zeitraum",
+    "periods": {
+      "1m": "1 M",
+      "6m": "6 M",
+      "1y": "1 J",
+      "5y": "5 J",
+      "max": "Alles"
+    },
+    "span": {
+      "1m": "in einem Monat",
+      "6m": "in sechs Monaten",
+      "1y": "in einem Jahr",
+      "5y": "in fünf Jahren",
+      "since": "seit {{date}}"
+    }
+  },
+  "unconfirmedBalanceInfo": "Klarwert rechnet den Kontostand aus deinen Buchungen aus und braucht dafür einmal den echten Stand von deiner Bank. Danach stimmt auch dein Vermögen.",
+  "setBalance": "Kontostand eintragen",
+  "assetCount_one": "Ein Konto",
+  "assetCount_other": "{{count}} Konten und Werte",
+  "accountGroups": {
+    "cash": "Konten",
+    "savings": "Sparen",
+    "depots": "Depots",
+    "valuables": "Sachwerte",
+    "debt": "Schulden"
+  }
 }

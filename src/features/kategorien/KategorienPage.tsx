@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import * as Icons from "lucide-react";
 import { MoreHorizontal, Pencil, Plus, EyeOff, Trash2, Search } from "lucide-react";
+import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Segmented } from "@/components/ui/segmented";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   DropdownMenu,
@@ -25,16 +26,13 @@ import { SparzweckSection } from "@/features/kategorien/components/SparzweckSect
 import { TagSection } from "@/features/kategorien/components/TagSection";
 import { HaendlerSection } from "@/features/kategorien/components/HaendlerSection";
 import { useGlobalFilterStore } from "@/stores/globalFilterStore";
+import { useNavigationStore } from "@/stores/navigationStore";
+import { todayIso } from "@/lib/dates";
+import { categoryIcon } from "@/lib/categoryStyle";
 import { formatEur } from "@/lib/money";
 import type { Category } from "@/db/types";
 import { toast } from "sonner";
 import { showErrorToast } from "@/lib/errorToast";
-
-function iconComponent(name: string | null) {
-  if (!name) return null;
-  const pascal = name.replace(/(^|-)([a-z])/g, (_, _sep, c: string) => c.toUpperCase());
-  return (Icons as unknown as Record<string, Icons.LucideIcon>)[pascal] ?? null;
-}
 
 export function KategorienPage() {
   const { t } = useTranslation(["kategorien", "app"]);
@@ -43,6 +41,7 @@ export function KategorienPage() {
   const { data: rules } = useRules();
   const selectedAccountId = useGlobalFilterStore((s) => s.selectedAccountId);
   const selectedPersonId = useGlobalFilterStore((s) => s.selectedPersonId);
+  const openTransactions = useNavigationStore((s) => s.openTransactions);
 
   const [activeTab, setActiveTab] = useState<"kategorien" | "sparzwecke" | "tags" | "haendler">("kategorien");
   const [scope, setScope] = useState<"all" | "own">("all");
@@ -125,26 +124,45 @@ export function KategorienPage() {
   }
 
   function renderRow(category: Category, isChild: boolean) {
-    const Icon = !isChild ? iconComponent(category.icon) : null;
+    const Icon = !isChild ? categoryIcon(category.icon) : null;
     const isOwn = category.is_template === 0 && category.is_system === 0;
+    const rules = ruleCount(category.id);
+    // Hauptkategorien zeigen, was samt Unterkategorien zusammenkommt.
+    const members = isChild ? [category] : [category, ...(categories ?? []).filter((c) => c.parent_id === category.id)];
+    const sum = members.reduce((total, c) => total + (yearSums?.get(c.id) ?? 0), 0);
     return (
       <div
         key={category.id}
-        className={`flex items-center gap-2 border-b border-border px-3 py-2 last:border-0 hover:bg-accent ${isChild ? "pl-10" : ""}`}
+        className={`flex min-h-11 items-center gap-2 border-b border-border px-4 py-1.5 last:border-0 hover:bg-accent/60 ${isChild ? "border-border/50 pl-[52px]" : ""}`}
       >
         <button
           type="button"
           onClick={() => setDrawerCategory(category)}
           className="flex flex-1 items-center gap-2 text-left"
         >
-          {Icon && <Icon className="size-4" style={{ color: category.color }} />}
-          <span className="text-sm" style={{ color: isChild ? category.color : undefined }}>
+          {Icon && (
+            <span className="flex size-7 items-center justify-center rounded-[8px] text-white" style={{ backgroundColor: category.color }}>
+              <Icon className="size-4" />
+            </span>
+          )}
+          <span className="text-sm text-ink">
             {translateCategoryName(category)}
           </span>
-          {isOwn && <Pencil className="size-3 text-slate" />}
+          {isOwn && <Pencil className="size-3 text-subtle" />}
         </button>
-        <span className="num text-xs text-slate">{formatEur(yearSums?.get(category.id) ?? 0)}</span>
-        <span className="text-xs text-slate">{t("categories.rules", { count: ruleCount(category.id) })}</span>
+        {rules > 0 && <span className="text-xs text-subtle">{t("categories.rules", { count: rules })}</span>}
+        {sum === 0 ? (
+          <span className="num w-28 px-2 text-right text-sm text-subtle/60">–</span>
+        ) : (
+          <button
+            type="button"
+            title={t("app:common.showTransactions")}
+            onClick={() => openTransactions({ label: translateCategoryName(category), scope: { categoryIds: [category.id] }, period: { type: "year", anchorIso: todayIso() } })}
+            className={`num w-28 rounded-control px-2 py-1 text-right text-sm hover:bg-fill hover:text-brand ${isChild ? "text-subtle" : "font-medium text-ink"}`}
+          >
+            {formatEur(sum)}
+          </button>
+        )}
         {isOwn && (
           <>
             <Button
@@ -186,6 +204,7 @@ export function KategorienPage() {
 
   return (
     <div className="space-y-6">
+      <PageHeader title={t("title")} />
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)} className="w-full">
         <TabsList className="grid w-full grid-cols-4 max-w-2xl">
           <TabsTrigger value="kategorien">{t("categories.title")}</TabsTrigger>
@@ -198,7 +217,7 @@ export function KategorienPage() {
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <div className="relative">
-                <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-slate" />
+                <Search className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-subtle" />
                 <Input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
@@ -208,12 +227,13 @@ export function KategorienPage() {
               </div>
               <Button
                 size="sm"
+                variant="secondary"
                 onClick={() => {
                   setEditingCategory(null);
                   setEditorOpen(true);
                 }}
               >
-                <Plus className="mr-1.5 size-4" />
+                <Plus />
                 {t("categories.addBtn")}
               </Button>
               <DropdownMenu>
@@ -234,32 +254,25 @@ export function KategorienPage() {
               </DropdownMenu>
             </div>
 
-            <div role="radiogroup" className="inline-flex rounded-klein border border-border">
-              {(["all", "own"] as const).map((s, i) => (
-                <button
-                  key={s}
-                  type="button"
-                  role="radio"
-                  aria-checked={scope === s}
-                  onClick={() => setScope(s)}
-                  className={`px-3 py-1.5 text-sm transition-colors ${i > 0 ? "border-l border-border" : ""} ${
-                    scope === s ? "bg-petrol text-card" : "text-charcoal hover:bg-accent"
-                  }`}
-                >
-                  {s === "all" ? t("categories.scopeAll") : t("categories.scopeOwn")}
-                </button>
-              ))}
-            </div>
+            <Segmented
+              label={t("categories.title")}
+              value={scope}
+              options={[
+                { value: "all", label: t("categories.scopeAll") },
+                { value: "own", label: t("categories.scopeOwn") },
+              ]}
+              onChange={setScope}
+            />
           </div>
 
-          <div className="rounded-standard border border-border bg-card">
+          <div className="card overflow-hidden">
             {topLevel.map((parent) => (
               <div key={parent.id}>
                 {renderRow(parent, false)}
                 {childrenOf(parent.id).map((child) => renderRow(child, true))}
               </div>
             ))}
-            {topLevel.length === 0 && <p className="p-3 text-sm text-slate">{t("categories.noResults")}</p>}
+            {topLevel.length === 0 && <p className="p-3 text-sm text-subtle">{t("categories.noResults")}</p>}
           </div>
         </TabsContent>
 

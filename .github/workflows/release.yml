@@ -26,7 +26,7 @@ jobs:
     outputs:
       version: ${{ steps.app_version.outputs.version }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - name: Read app version
         id: app_version
         run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
@@ -57,8 +57,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Ein Paket für Macs mit Apple-Chip und mit Intel
           - platform: 'macos-latest'
-            args: ''
+            args: '--target universal-apple-darwin'
           - platform: 'ubuntu-22.04'
             args: ''
           - platform: 'windows-latest'
@@ -66,15 +67,17 @@ jobs:
 
     runs-on: ${{ matrix.platform }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup Node.js
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
 
       - name: Install Rust stable
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
       - name: Install dependencies (Ubuntu Linux)
         if: matrix.platform == 'ubuntu-22.04'
@@ -86,14 +89,9 @@ jobs:
         run: npm ci
 
       - name: Build Tauri app
-        uses: tauri-apps/tauri-action@v1
+        uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # Signiert Update-Artefakte + erzeugt latest.json automatisch (siehe prompt-auto-update.md).
-          # Secrets müssen einmalig manuell angelegt werden (tauri.conf.json#plugins.updater.pubkey
-          # bleibt bis dahin leer/"active": false) – siehe SECURITY.md bzw. den Kommentar dort.
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: v__VERSION__
           releaseName: 'Klarwert v__VERSION__'
@@ -108,7 +106,7 @@ jobs:
 
       - name: Upload SBOM to release
         if: matrix.platform == 'ubuntu-22.04'
-        uses: softprops/action-gh-release@v3
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3
         with:
           files: bom.json
           # tauri-action löst "v__VERSION__" (oben) selbst intern zur echten Versionsnummer auf -

@@ -1,22 +1,24 @@
 import { useState } from "react";
-import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button } from "@/components/ui/button";
+import { CalendarRange, MoreHorizontal, Plus, X } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
+import { BigNumber } from "@/components/BigNumber";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { Pencil, Trash2, Plus, X } from "lucide-react";
-import { useCollections } from "@/hooks/useCollections";
-import {
-  deleteCollection,
-  getCollectionSummary,
-  getCollectionTransactions,
-  removeTransactionFromCollection,
-} from "@/db/repositories/collections";
-import { CollectionEditorModal } from "@/features/sammlungen/components/CollectionEditorModal";
-import { AddByPeriodModal } from "@/features/sammlungen/components/AddByPeriodModal";
-import { formatEur } from "@/lib/money";
+import { PageHeader } from "@/components/PageHeader";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Progress } from "@/components/ui/progress";
+import { deleteCollection, getCollectionSummary, getCollectionTransactions, removeTransactionFromCollection } from "@/db/repositories/collections";
 import { logSoftDelete } from "@/db/repositories/historyLog";
 import type { Collection } from "@/db/types";
-import { toast } from "sonner";
+import { AddByPeriodModal } from "@/features/sammlungen/components/AddByPeriodModal";
+import { CollectionEditorModal } from "@/features/sammlungen/components/CollectionEditorModal";
+import { useCollections } from "@/hooks/useCollections";
+import { formatDate } from "@/lib/dates";
+import { formatEur } from "@/lib/money";
+import { cn } from "@/lib/utils";
+import { useSettingsStore } from "@/stores/settingsStore";
 
 export function SammlungenPage() {
   const { t } = useTranslation(["sammlungen", "app"]);
@@ -25,29 +27,25 @@ export function SammlungenPage() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<Collection | null>(null);
   const [activeId, setActiveId] = useState<number | null>(null);
-  const [addByPeriodOpen, setAddByPeriodOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Collection | null>(null);
 
   const { data: summaries } = useQuery({
     queryKey: ["collection-summaries", collections?.map((c) => c.id)],
-    queryFn: async () => {
-      const entries = await Promise.all(
-        (collections ?? []).map(async (c) => [c.id, await getCollectionSummary(c.id)] as const),
-      );
-      return Object.fromEntries(entries);
-    },
+    queryFn: async () => Object.fromEntries(await Promise.all((collections ?? []).map(async (c) => [c.id, await getCollectionSummary(c.id)] as const))),
     enabled: !!collections,
   });
 
-  const { data: activeTransactions, refetch: refetchActiveTx } = useQuery({
-    queryKey: ["collection-transactions", activeId],
-    queryFn: () => getCollectionTransactions(activeId!),
-    enabled: activeId !== null,
-  });
+  const active = collections?.find((c) => c.id === activeId) ?? null;
 
   function invalidate() {
     void queryClient.invalidateQueries({ queryKey: ["collections"] });
     void queryClient.invalidateQueries({ queryKey: ["collection-summaries"] });
+    void queryClient.invalidateQueries({ queryKey: ["collection-transactions"] });
+  }
+
+  function edit(collection: Collection | null) {
+    setEditing(collection);
+    setEditorOpen(true);
   }
 
   async function handleDelete() {
@@ -55,140 +53,74 @@ export function SammlungenPage() {
     await deleteCollection(deleteTarget.id);
     await logSoftDelete("collections", deleteTarget.id, t("deletedLog", { name: deleteTarget.name }));
     toast.success(t("deleted", { name: deleteTarget.name }));
-    setDeleteTarget(null);
     if (activeId === deleteTarget.id) setActiveId(null);
+    setDeleteTarget(null);
     invalidate();
   }
 
-  const activeCollection = collections?.find((c) => c.id === activeId) ?? null;
-
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="font-heading text-xl text-charcoal">{t("title")}</h1>
-        <Button
-          size="sm"
-          onClick={() => {
-            setEditing(null);
-            setEditorOpen(true);
-          }}
-        >
-          <Plus className="mr-1.5 size-4" />
-          {t("add")}
+      <PageHeader title={t("title")} details={[t("description")]}>
+        <Button variant="secondary" onClick={() => edit(null)}>
+          <Plus /> {t("add")}
         </Button>
-      </div>
+      </PageHeader>
 
-      <div className="rounded-klein bg-accent p-3 text-xs text-slate">
-        {t("description")}
-      </div>
-
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {collections?.length === 0 && <p className="card p-8 text-center text-sm text-subtle">{t("noCollections")}</p>}
+      <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(260px,1fr))] empty:hidden">
         {collections?.map((c) => {
           const summary = summaries?.[c.id];
-          const progress = c.is_goal && c.target_cents ? Math.min(100, ((summary?.sumCents ?? 0) / c.target_cents) * 100) : null;
+          const sum = summary?.sumCents ?? 0;
+          const goal = c.is_goal ? c.target_cents : null;
           return (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => setActiveId(c.id)}
-              className={`rounded-standard border p-4 text-left ${
-                activeId === c.id ? "border-petrol bg-petrol/5" : "border-border bg-card hover:bg-accent"
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span className="font-medium text-charcoal">{c.name}</span>
-                {c.status === "completed" && <span className="text-xs text-slate">{t("completed")}</span>}
-              </div>
-              <div className="num mt-1 text-lg text-charcoal">
-                {formatEur(summary?.sumCents ?? 0)}
-                {c.is_goal && c.target_cents ? ` / ${formatEur(c.target_cents)}` : ""}
-              </div>
-              <div className="text-xs text-slate">{t("transactions", { count: summary?.count ?? 0 })}</div>
-              {progress !== null && (
-                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-pill bg-accent">
-                  <div className="h-full bg-sage" style={{ width: `${progress}%` }} />
+            <div key={c.id} className={cn("card relative p-5 transition-shadow", activeId === c.id ? "ring-2 ring-brand/70" : "hover:shadow-raised")}>
+              {/* Die ganze Karte ist anklickbar, das Menü liegt darüber. */}
+              <button
+                type="button"
+                aria-expanded={activeId === c.id}
+                onClick={() => setActiveId(activeId === c.id ? null : c.id)}
+                className="block w-full pr-8 text-left focus-visible:outline-none after:absolute after:inset-0 after:rounded-card focus-visible:after:ring-2 focus-visible:after:ring-ring/50"
+              >
+                <span className="block truncate text-sm font-medium text-ink">{c.name}</span>
+                <span className="block text-xs text-subtle">
+                  {t("bookings", { count: summary?.count ?? 0 })}
+                  {c.status === "completed" && ` · ${t("completed")}`}
+                </span>
+                <BigNumber className="mt-3 block text-ink">{formatEur(sum)}</BigNumber>
+              </button>
+              {goal ? (
+                <div className="mt-3 space-y-1.5">
+                  <Progress value={Math.min(100, Math.max(0, (Math.abs(sum) / goal) * 100))} aria-label={c.name} />
+                  <p className="num text-xs text-subtle">{t("goal", { target: formatEur(goal) })}</p>
                 </div>
-              )}
-              <div className="mt-3 flex justify-end gap-1">
-                <span
-                  role="button"
-                  className="rounded p-1 hover:bg-accent"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setEditing(c);
-                    setEditorOpen(true);
-                  }}
-                >
-                  <Pencil className="size-3.5" />
-                </span>
-                <span
-                  role="button"
-                  className="rounded p-1 hover:bg-accent"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setDeleteTarget(c);
-                  }}
-                >
-                  <Trash2 className="size-3.5" />
-                </span>
+              ) : null}
+              <div className="absolute right-3 top-3">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon" aria-label={`${t("app:common.actions")}: ${c.name}`}>
+                      <MoreHorizontal />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={() => edit(c)}>{t("app:common.edit")}</DropdownMenuItem>
+                    <DropdownMenuItem className="text-negative" onSelect={() => setDeleteTarget(c)}>
+                      {t("app:common.delete")}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </div>
-            </button>
+            </div>
           );
         })}
-        {(!collections || collections.length === 0) && (
-          <p className="col-span-full text-sm text-slate">{t("noCollections")}</p>
-        )}
       </div>
 
-      {activeCollection && (
-        <div className="rounded-standard border border-border bg-card p-4">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="font-medium text-charcoal">{activeCollection.name}</h2>
-            <Button size="sm" onClick={() => setAddByPeriodOpen(true)}>
-              {t("addByPeriod")}
-            </Button>
-          </div>
-          <div className="space-y-1">
-            {activeTransactions?.map((tx) => (
-              <div key={tx.id} className="flex items-center justify-between border-b border-border py-1.5 text-sm last:border-0">
-                <span className="text-charcoal">
-                  {tx.booking_date} · {tx.counterparty}
-                </span>
-                <div className="flex items-center gap-2">
-                  <span className="num text-charcoal">{formatEur(tx.amount_cents)}</span>
-                  <button
-                    type="button"
-                    aria-label={t("remove")}
-                    onClick={() => void removeTransactionFromCollection(activeCollection.id, tx.id).then(() => refetchActiveTx())}
-                  >
-                    <X className="size-3.5 text-slate" />
-                  </button>
-                </div>
-              </div>
-            ))}
-            {(!activeTransactions || activeTransactions.length === 0) && (
-              <p className="text-sm text-slate">{t("noTransactions")}</p>
-            )}
-          </div>
-        </div>
-      )}
+      {active && <CollectionBookings key={active.id} collection={active} onChanged={invalidate} />}
 
       <CollectionEditorModal open={editorOpen} collection={editing} onOpenChange={setEditorOpen} onSaved={invalidate} />
-      {activeId !== null && (
-        <AddByPeriodModal
-          open={addByPeriodOpen}
-          collectionId={activeId}
-          onOpenChange={setAddByPeriodOpen}
-          onAdded={() => {
-            invalidate();
-            void refetchActiveTx();
-          }}
-        />
-      )}
       {deleteTarget && (
         <ConfirmDialog
-          open={!!deleteTarget}
-          onOpenChange={(o) => !o && setDeleteTarget(null)}
+          open
+          onOpenChange={(open) => !open && setDeleteTarget(null)}
           title={t("deleteTitle", { name: deleteTarget.name })}
           description={t("deleteDesc")}
           confirmLabel={t("app:common.delete")}
@@ -196,5 +128,39 @@ export function SammlungenPage() {
         />
       )}
     </div>
+  );
+}
+
+function CollectionBookings({ collection, onChanged }: { collection: Collection; onChanged: () => void }) {
+  const { t } = useTranslation(["sammlungen", "app"]);
+  const dateFormat = useSettingsStore((s) => s.dateDisplayFormat);
+  const [adding, setAdding] = useState(false);
+  const { data: bookings } = useQuery({ queryKey: ["collection-transactions", collection.id], queryFn: () => getCollectionTransactions(collection.id) });
+
+  return (
+    <section className="card p-5">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-[15px] font-semibold text-ink">{collection.name}</h2>
+        <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
+          <CalendarRange /> {t("addTransactions")}
+        </Button>
+      </div>
+      <ul className="divide-y divide-border/60">
+        {bookings?.map((tx) => (
+          <li key={tx.id} className="flex items-center gap-3 py-2 text-sm">
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-ink">{tx.counterparty}</span>
+              <span className="block text-xs text-subtle">{formatDate(tx.booking_date, dateFormat)}</span>
+            </span>
+            <span className="num text-ink">{formatEur(tx.amount_cents)}</span>
+            <Button variant="ghost" size="icon" className="size-7" aria-label={`${t("remove")}: ${tx.counterparty}`} onClick={() => void removeTransactionFromCollection(collection.id, tx.id).then(onChanged)}>
+              <X className="text-subtle" />
+            </Button>
+          </li>
+        ))}
+      </ul>
+      {bookings?.length === 0 && <p className="text-sm text-subtle">{t("noTransactions")}</p>}
+      <AddByPeriodModal open={adding} collectionId={collection.id} onOpenChange={setAdding} onAdded={onChanged} />
+    </section>
   );
 }

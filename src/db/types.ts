@@ -146,8 +146,116 @@ export interface DepotPosition {
   shares_amount: string;
   purchase_price_cents: number;
   currency: string;
+  source: DepotPositionSource;
   created_at: string;
   updated_at: string;
+}
+
+/** 'manual' = von Hand gepflegt, 'sync' = Bestand vom Anbieter, 'ledger' = aus Depot-Buchungen berechnet. */
+export type DepotPositionSource = "manual" | "sync" | "ledger";
+
+export type DepotTransactionType =
+  | "buy"
+  | "sell"
+  | "dividend"
+  | "interest"
+  | "fee"
+  | "tax"
+  | "transfer_in"
+  | "transfer_out"
+  | "split";
+
+export interface DepotTransaction {
+  id: number;
+  asset_id: number;
+  /** yyyy-MM-dd */
+  trade_date: string;
+  type: DepotTransactionType;
+  isin: string | null;
+  name: string;
+  /** Immer positiv, die Richtung steckt in `type`. Ausnahme 'split': Zu- bzw. Abgang mit Vorzeichen. */
+  shares: string;
+  /** Geldfluss inkl. Gebühren und Steuern: Kauf negativ, Verkauf und Dividende positiv. */
+  amount_cents: number;
+  fee_cents: number;
+  tax_cents: number;
+  currency: string;
+  source: "manual" | "import" | "sync";
+  external_id: string | null;
+  fingerprint: string;
+  note: string;
+  created_at: string;
+}
+
+export interface SavingsPlan {
+  id: number;
+  asset_id: number;
+  isin: string;
+  name: string;
+  /** Betrag je Ausführung inkl. Gebühr */
+  amount_cents: number;
+  fee_cents: number;
+  interval_months: number;
+  /** yyyy-MM-dd, bestimmt auch den Ausführungstag */
+  start_date: string;
+  booked_until: string | null;
+  created_at: string;
+}
+
+export interface PortfolioTarget {
+  kind: "class" | "security";
+  /** Anlageklasse oder ISIN */
+  key: string;
+  /** Basispunkte, 10.000 = 100 % */
+  weight_bp: number;
+}
+
+export interface WatchlistEntry {
+  isin: string;
+  name: string;
+  created_at: string;
+}
+
+export type AssetClass = "etf" | "stock" | "bond" | "fund" | "crypto" | "commodity" | "other";
+
+export interface Security {
+  isin: string;
+  name: string | null;
+  asset_class: AssetClass;
+  asset_class_source: "auto" | "manual";
+  symbol: string | null;
+  symbol_currency: string | null;
+  quoted_at: string | null;
+  history_from: string | null;
+  updated_at: string;
+}
+
+export type SyncProviderId = "enable_banking" | "comdirect" | "scalable";
+export type BankConnectionStatus = "active" | "expired" | "error";
+
+export interface BankConnection {
+  id: number;
+  provider: SyncProviderId;
+  name: string;
+  status: BankConnectionStatus;
+  config_json: string;
+  valid_until: string | null;
+  last_sync_at: string | null;
+  last_error: string | null;
+  is_deleted: 0 | 1;
+  created_at: string;
+}
+
+export interface BankConnectionAccount {
+  id: number;
+  connection_id: number;
+  external_id: string;
+  name: string;
+  iban: string | null;
+  kind: "cash" | "depot";
+  currency: string;
+  asset_id: number | null;
+  last_synced_at: string | null;
 }
 
 export interface DepotPrice {
@@ -274,6 +382,8 @@ export interface Contract {
   detected_at: string;
   is_dismissed: 0 | 1;
   is_deleted: 0 | 1;
+  /** Letzter Tag für die Kündigung, wenn eingetragen */
+  cancel_by: string | null;
 }
 
 export interface RecurringPayment {
@@ -310,6 +420,8 @@ export interface Transaction {
   amount_cents: number;
   source: TransactionSource;
   external_id: string | null;
+  /** Kennung der Buchung beim Sync-Anbieter (siehe Migration 035), unabhängig von external_id. */
+  sync_id?: string | null;
   extra_fields_json: string | null;
   custom_values?: Record<number, string>; // custom_field_id -> value
   fingerprint: string;

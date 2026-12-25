@@ -32,11 +32,29 @@ export async function autoArchiveStaleContracts(): Promise<void> {
   }
 }
 
-export async function listContracts(): Promise<Contract[]> {
+export type ContractWithPayment = Contract & { last_payment_date: string | null };
+
+export async function listContracts(): Promise<ContractWithPayment[]> {
   await autoArchiveStaleContracts();
   const db = await getDb();
-  return db.select<Contract[]>(
-    "select * from contracts where is_deleted = 0 and current_amount_cents != 0 order by detected_at desc",
+  return db.select<ContractWithPayment[]>(
+    `select c.*, (select max(booking_date) from transactions where contract_id = c.id and is_deleted = 0) as last_payment_date
+     from contracts c where c.is_deleted = 0 and c.current_amount_cents != 0 order by c.detected_at desc`,
+  );
+}
+
+export interface CancelDeadline {
+  id: number;
+  name: string;
+  cancel_by: string;
+}
+
+/** Verträge, die in den nächsten Wochen gekündigt werden müssten, die dringendsten zuerst. */
+export async function listCancelDeadlines(today: string, until: string): Promise<CancelDeadline[]> {
+  const db = await getDb();
+  return db.select<CancelDeadline[]>(
+    "select id, name, cancel_by from contracts where is_deleted = 0 and status != 'ended' and cancel_by between $1 and $2 order by cancel_by",
+    [today, until],
   );
 }
 
@@ -54,7 +72,7 @@ export async function updateContractStatus(id: number, status: Contract["status"
 
 export async function updateContract(
   id: number,
-  updates: { name?: string; current_amount_cents?: number; interval?: string; category_id?: number | null; status?: Contract["status"] }
+  updates: { name?: string; current_amount_cents?: number; interval?: string; category_id?: number | null; status?: Contract["status"]; cancel_by?: string | null }
 ): Promise<void> {
   const db = await getDb();
   const sets: string[] = [];

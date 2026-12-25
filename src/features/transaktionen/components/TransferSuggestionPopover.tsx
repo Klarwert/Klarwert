@@ -26,25 +26,27 @@ export function TransferSuggestionPopover({ transactionId, label, onConfirm, onD
     queryFn: () => getCategorizationLogForTransaction(transactionId),
   });
 
-  // Konfidenz-Konvention (pipeline.ts): 1.0 = Stufe 1 IBAN-Vollmatch, 0.9 = Stufe 2 Gegenbuchungsmatch.
+  // Die Konfidenz vergibt pipeline.ts: 1 sicher, 0,8 nur eigener Name, sonst Gegenbuchung.
   const detectionLabel =
-    log?.matched_by === "transfer"
-      ? log.confidence >= 1.0
+    log?.matched_by !== "transfer"
+      ? t("transferSuggestion.detectedGeneric")
+      : log.confidence >= 1
         ? t("transferSuggestion.detectedByIban")
-        : t("transferSuggestion.detectedByAmount")
-      : t("transferSuggestion.detectedGeneric");
+        : log.confidence === 0.8
+          ? t("transferSuggestion.detectedByName")
+          : t("transferSuggestion.detectedByAmount");
 
   return (
     <Popover>
       <PopoverTrigger asChild onClick={(e) => e.stopPropagation()}>
         <button type="button">
-          <Badge variant="outline" className="border-dashed text-slate">
+          <Badge variant="outline" className="border-dashed text-subtle">
             {label}
           </Badge>
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-48 space-y-2" onClick={(e) => e.stopPropagation()}>
-        <p className="text-xs text-slate">{detectionLabel}</p>
+      <PopoverContent className="w-64 space-y-3" onClick={(e) => e.stopPropagation()}>
+        <p className="text-sm text-ink">{detectionLabel}</p>
         <div className="flex gap-2">
           <Button size="sm" onClick={onConfirm}>
             {t("transferSuggestion.confirmShort")}

@@ -62,3 +62,24 @@ tatsächlich ausgeliefert wird.
 - Die beiden Fetch-URLs müssen bei jedem neuen Tag an zwei Stellen synchron aktualisiert werden
   (`MerchantUpdateCheckDialog.tsx`, `CommunityUpdateChecker.tsx`) - ein Refactoring auf eine
   gemeinsame Konstante (analog `APP_REPO` in der Website) ist ein sinnvoller kleiner Folge-Schritt.
+
+## Ergänzung vom 25.12.2026: Branch `stable`
+
+Mit einem fest eingetragenen Tag kamen neue Händler und Bankformate erst mit der nächsten
+App-Version an. Damit war die Aktualisierung in der App wirkungslos.
+
+Die App liest deshalb nur noch den Branch `stable`. Er enthält nur die gebauten Dateien. Im
+Community-Repository schreibt sie der Ablauf „Freigeben“ dorthin, den jemand mit Schreibrecht von
+Hand startet (Actions → Freigeben → Run workflow). Er prüft und baut vorher, und jede Freigabe ist
+ein eigener Commit. Zurück geht es, indem man den vorherigen Stand auf `main` wiederherstellt und
+noch einmal freigibt.
+
+Gibt es `stable` nicht, gibt es nichts Neues, und die mitgelieferte Liste gilt weiter. Auf den alten
+Tag `v2026-09-04` greift die App nicht mehr zurück: Sie bringt inzwischen selbst rund 350 Händler
+mit, der Tag kennt 16.
+
+Der Grundsatz bleibt: `main` erreicht niemanden, freigeben muss immer ein Mensch. Ein Rollback ist
+sogar schneller, weil er keine neue App-Version braucht. Die App prüft die Daten vor dem Übernehmen gegen ihr Schema, sortiert gefährliche reguläre
+Ausdrücke aus und lässt eigene Änderungen unangetastet.
+
+Wer „Updates von selbst suchen“ einschaltet, bekommt neue Daten einmal pro Woche.

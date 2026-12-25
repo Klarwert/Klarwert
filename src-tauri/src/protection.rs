@@ -1,0 +1,577 @@
+//! Entscheidet, woher der Schlüssel der Datenbank kommt.
+//!
+//! - Normalfall: Das Geheimnis liegt im Schlüsselbund des Systems. Der Nutzer merkt nichts davon.
+//! - Mit App-Passwort: Es liegt nur noch mit diesem Passwort verpackt in `schutz.json`.
+//! - Ohne Schlüsselbund (manche Linux-Systeme): Es liegt offen in `schutz.json`, lesbar nur für den
+//!   eigenen Benutzer. Das schützt Kopien und Sicherungen, nicht den Rechner selbst.
+//!
+//! In allen Fällen hilft der Wiederherstellungscode, wenn der übliche Weg versperrt ist.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+use serde::{Deserialize, Serialize};
+use tauri::{AppHandle, Manager};
+use tauri_plugin_sql::DatabaseKey;
+
+use crate::backups;
+use crate::database_file::{self, encrypt_in_place, kind, opens, restrict_access, Kind, DATABASE};
+use crate::ensure_main_window;
+use crate::keychain;
+use crate::secret::{Sealed, Secret};
+use crate::vault;
+
+const FILE: &str = "schutz.json";
+pub const KEYCHAIN_NAME: &str = "recovery-code";
+
+#[derive(Default)]
+pub struct Unlocked {
+    /// Das Geheimnis, solange Klarwert entsperrt ist
+    secret: Mutex<Option<Secret>>,
+    /// Lässt immer nur einen Vorgang an Schlüssel und Datei. Zwei gleichzeitige erste Starts legten sonst
+    /// zwei Schlüssel an.
+    pub turn: tauri::async_runtime::Mutex<()>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(tag = "art", rename_all = "lowercase")]
+enum Stored {
+    Password(Sealed),
+    File { code: String },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Place {
+    Keychain,
+    Password,
+    File,
+}
+
+enum Prepared {
+    Ready(Secret),
+    Locked,
+    /// Verschlüsselte Daten, aber kein Schlüssel auf diesem Gerät
+    NeedsCode,
+    /// Es gibt einen Schlüssel, aber die Datenbank lässt sich damit nicht lesen: Sie ist beschädigt
+    /// oder stammt von einem anderen Gerät. Sicherungen lassen sich trotzdem zurückholen.
+    Unreadable(Secret, Option<String>),
+    /// Der Schlüsselbund ist gesperrt oder der Zugriff wurde abgelehnt.
+    NoKeychain(String),
+}
+
+#[derive(Serialize)]
+pub struct Status {
+    state: &'static str,
+    place: Place,
+    detail: Option<String>,
+    /// Kennung des Schlüssels, solange Klarwert entsperrt ist
+    key_id: Option<String>,
+}
+
+/// Der Schlüsselbund, austauschbar für Tests.
+pub trait Store: Sync {
+    fn read(&self) -> Result<Option<String>, String>;
+    fn write(&self, code: &str) -> Result<(), String>;
+    fn remove(&self) -> Result<(), String>;
+}
+
+pub struct Keychain;
+
+impl Store for Keychain {
+    fn read(&self) -> Result<Option<String>, String> {
+        keychain::read(KEYCHAIN_NAME)
+    }
+    fn write(&self, code: &str) -> Result<(), String> {
+        keychain::write(KEYCHAIN_NAME, code)
+    }
+    fn remove(&self) -> Result<(), String> {
+        keychain::remove(KEYCHAIN_NAME)
+    }
+}
+
+fn read_stored(folder: &Path) -> Result<Option<Stored>, String> {
+    match fs::read_to_string(folder.join(FILE)) {
+        Ok(text) => serde_json::from_str(&text).map(Some).map_err(|e| format!("{FILE} ist beschädigt: {e}")),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+fn write_stored(folder: &Path, stored: &Stored) -> Result<(), String> {
+    write_private(&folder.join(FILE), &serde_json::to_string(stored).map_err(|e| e.to_string())?)
+}
+
+/// Ersetzt eine Datei in einem Zug. Lesen darf sie nur der eigene Benutzer.
+pub fn write_private(path: &Path, text: &str) -> Result<(), String> {
+    let temporary = path.with_extension("neu");
+    // Rechte vor dem Inhalt setzen, sonst wäre er einen Moment lang für andere lesbar.
+    fs::write(&temporary, "").map_err(|e| e.to_string())?;
+    restrict_access(&temporary);
+    fs::write(&temporary, text).map_err(|e| e.to_string())?;
+    fs::File::open(&temporary).and_then(|f| f.sync_all()).map_err(|e| e.to_string())?;
+    fs::rename(&temporary, path).map_err(|e| e.to_string())
+}
+
+/// Erst schreiben, dann zurücklesen. Manche Linux-Systeme nehmen den Eintrag an und vergessen ihn.
+fn keep_in_keychain(store: &dyn Store, secret: &Secret) -> bool {
+    let code = secret.code();
+    store.write(&code).is_ok() && store.read().is_ok_and(|read| read.as_deref() == Some(code.as_str()))
+}
+
+/// Legt das Geheimnis ohne Passwort ab: im Schlüsselbund, sonst in der Datei.
+fn keep(folder: &Path, store: &dyn Store, secret: &Secret) -> Result<Place, String> {
+    if keep_in_keychain(store, secret) {
+        database_file::remove_if_present(&folder.join(FILE))?;
+        return Ok(Place::Keychain);
+    }
+    write_stored(folder, &Stored::File { code: secret.code() })?;
+    Ok(Place::File)
+}
+
+fn place(folder: &Path) -> Place {
+    match read_stored(folder) {
+        Ok(Some(Stored::File { .. })) => Place::File,
+        Ok(None) => Place::Keychain,
+        // Eine beschädigte Datei gab es nur, wenn ein Passwort oder die Datei selbst im Spiel war.
+        Ok(Some(Stored::Password(_))) | Err(_) => Place::Password,
+    }
+}
+
+async fn prepare(folder: &Path, store: &dyn Store) -> Result<Prepared, String> {
+    fs::create_dir_all(folder).map_err(|e| e.to_string())?;
+    restrict_access(folder);
+    let database = folder.join(DATABASE);
+    let found = kind(&database)?;
+
+    let secret = match read_stored(folder) {
+        Err(_) => return Ok(Prepared::NeedsCode),
+        Ok(Some(Stored::Password(_))) => return Ok(Prepared::Locked),
+        Ok(Some(Stored::File { code })) => {
+            let Some(secret) = Secret::from_code(&code) else {
+                return Ok(Prepared::NeedsCode);
+            };
+            // Inzwischen kann es einen Schlüsselbund geben.
+            keep(folder, store, &secret)?;
+            secret
+        }
+        Ok(None) => match store.read() {
+            Ok(Some(code)) => match Secret::from_code(&code) {
+                Some(secret) => secret,
+                None if found == Kind::Encrypted => return Ok(Prepared::NeedsCode),
+                None => create(folder, store)?,
+            },
+            Ok(None) if found == Kind::Encrypted => return Ok(Prepared::NeedsCode),
+            Err(e) if found == Kind::Encrypted => return Ok(Prepared::NoKeychain(e)),
+            Ok(None) | Err(_) => create(folder, store)?,
+        },
+    };
+    open_or_encrypt(&database, found, secret).await
+}
+
+fn create(folder: &Path, store: &dyn Store) -> Result<Secret, String> {
+    let secret = Secret::random()?;
+    keep(folder, store, &secret)?;
+    Ok(secret)
+}
+
+async fn open_or_encrypt(database: &Path, found: Kind, secret: Secret) -> Result<Prepared, String> {
+    match found {
+        Kind::Missing => {}
+        // Daten aus einer Version vor 0.2. Bei einem Fehler bleiben sie, wie sie sind.
+        Kind::Plain => {
+            if let Err(e) = encrypt_in_place(database, None, &secret).await {
+                return Ok(Prepared::Unreadable(secret, Some(e)));
+            }
+        }
+        Kind::Encrypted if opens(database, &secret).await => {}
+        Kind::Encrypted => return Ok(Prepared::Unreadable(secret, None)),
+    }
+    Ok(Prepared::Ready(secret))
+}
+
+fn unlock_with_password(folder: &Path, password: &str) -> Result<Option<Secret>, String> {
+    match read_stored(folder)? {
+        Some(Stored::Password(sealed)) => Ok(Secret::unseal(&sealed, password)),
+        _ => Err("Es ist kein Passwort festgelegt".to_string()),
+    }
+}
+
+/// Der Code ersetzt ein vergessenes Passwort: Danach gilt wieder der Schlüsselbund.
+async fn unlock_with_code(folder: &Path, store: &dyn Store, code: &str) -> Result<Option<Secret>, String> {
+    let Some(secret) = Secret::from_code(code) else {
+        return Ok(None);
+    };
+    let database = folder.join(DATABASE);
+    let found = kind(&database)?;
+    match open_or_encrypt(&database, found, secret).await? {
+        Prepared::Ready(secret) => {
+            keep(folder, store, &secret)?;
+            Ok(Some(secret))
+        }
+        _ => Ok(None),
+    }
+}
+
+/// Letzter Ausweg ohne Schlüssel und Sicherung. Die alte Datei bleibt liegen, falls der Code später
+/// doch noch auftaucht.
+fn start_over(folder: &Path, store: &dyn Store) -> Result<Secret, String> {
+    let seconds = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    let database = folder.join(DATABASE);
+    if kind(&database)? != Kind::Missing {
+        fs::rename(&database, folder.join(format!("klarwert-unlesbar-{seconds}.db"))).map_err(|e| e.to_string())?;
+    }
+    database_file::remove_side_files(&database)?;
+    database_file::remove_if_present(&folder.join(FILE))?;
+    // Mit dem neuen Schlüssel wären die alten Zugänge ohnehin unlesbar.
+    vault::delete_file(folder)?;
+    create(folder, store)
+}
+
+/// Erst liegt das Geheimnis am neuen Ort, dann verschwindet es am alten.
+fn change_password(folder: &Path, store: &dyn Store, secret: &Secret, password: Option<&str>) -> Result<Place, String> {
+    let Some(password) = password else {
+        return keep(folder, store, secret);
+    };
+    let before = place(folder);
+    write_stored(folder, &Stored::Password(secret.seal(password)?))?;
+    if before == Place::Keychain {
+        if let Err(e) = store.remove() {
+            // Läge der Schlüssel dort weiter offen, wäre der Schutz nur vorgetäuscht.
+            keep(folder, store, secret)?;
+            return Err(e);
+        }
+    }
+    Ok(Place::Password)
+}
+
+/// Sicherungen aus Versionen vor 0.2 sind noch lesbar für jeden. Klappt das Verschlüsseln nicht,
+/// bleiben sie, wie sie sind, und der nächste Start versucht es wieder.
+async fn encrypt_old_backups(folders: Vec<PathBuf>, secret: Secret) {
+    for backup in backups::list(&folders) {
+        if kind(&backup) == Ok(Kind::Plain) {
+            if let Err(e) = encrypt_in_place(&backup, None, &secret).await {
+                eprintln!("Sicherung nicht verschlüsselt: {e}");
+            }
+        }
+    }
+}
+
+// --- Befehle für die Oberfläche -----------------------------------------------------
+
+pub fn config_folder(app: &AppHandle) -> Result<PathBuf, String> {
+    app.path().app_config_dir().map_err(|e| e.to_string())
+}
+
+fn current(app: &AppHandle) -> Result<Option<Secret>, String> {
+    app.state::<Unlocked>().secret.lock().map(|s| s.clone()).map_err(|e| e.to_string())
+}
+
+pub fn required(app: &AppHandle) -> Result<Secret, String> {
+    current(app)?.ok_or_else(|| "Klarwert ist gesperrt".to_string())
+}
+
+fn set_current(app: &AppHandle, secret: Option<Secret>) -> Result<(), String> {
+    *app.state::<DatabaseKey>().0.lock().map_err(|e| e.to_string())? = secret.as_ref().map(Secret::database_key);
+    *app.state::<Unlocked>().secret.lock().map_err(|e| e.to_string())? = secret;
+    Ok(())
+}
+
+pub async fn lock(app: &AppHandle) -> Result<(), String> {
+    tauri_plugin_sql::close_all(app).await;
+    set_current(app, None)
+}
+
+/// Mit App-Passwort bleibt der Schlüssel, wie er ist. Ihn neu zu verpacken bräuchte das Passwort.
+pub fn can_adopt(folder: &Path) -> bool {
+    place(folder) != Place::Password
+}
+
+/// Übernimmt den Schlüssel eines anderen Geräts.
+pub fn adopt(app: &AppHandle, secret: Secret) -> Result<(), String> {
+    let folder = config_folder(app)?;
+    keep(&folder, &Keychain, &secret)?;
+    vault::delete_file(&folder)?;
+    set_current(app, Some(secret))
+}
+
+/// Bereitet die Datenbank vor. Die Oberfläche ruft das vor allem anderen auf.
+#[tauri::command]
+pub async fn protection_status(app: AppHandle, webview: tauri::Webview) -> Result<Status, String> {
+    ensure_main_window(&webview)?;
+    let state = app.state::<Unlocked>();
+    let _turn = state.turn.lock().await;
+    let folder = config_folder(&app)?;
+    let prepared = match current(&app)? {
+        // Nach dem Neuladen der Oberfläche, zum Beispiel nach dem Zurückholen einer Sicherung
+        Some(secret) => open_or_encrypt(&folder.join(DATABASE), kind(&folder.join(DATABASE))?, secret).await?,
+        None => prepare(&folder, &Keychain).await?,
+    };
+    let (name, detail) = match prepared {
+        Prepared::Ready(secret) => {
+            set_current(&app, Some(secret))?;
+            ("ready", None)
+        }
+        Prepared::Unreadable(secret, e) => {
+            set_current(&app, Some(secret))?;
+            ("unreadable", e)
+        }
+        Prepared::Locked => ("locked", None),
+        Prepared::NeedsCode => ("needs_code", None),
+        Prepared::NoKeychain(e) => ("no_keychain", Some(e)),
+    };
+    let key_id = current(&app)?.map(|secret| secret.id());
+    Ok(Status { state: name, place: place(&folder), detail, key_id })
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Unlock {
+    Ready,
+    Wrong,
+    Unreadable,
+}
+
+#[tauri::command]
+pub async fn protection_unlock(app: AppHandle, webview: tauri::Webview, password: Option<String>, code: Option<String>) -> Result<Unlock, String> {
+    ensure_main_window(&webview)?;
+    let state = app.state::<Unlocked>();
+    let _turn = state.turn.lock().await;
+    let folder = config_folder(&app)?;
+    let secret = match (password, code) {
+        (Some(password), None) => unlock_with_password(&folder, &password)?,
+        (None, Some(code)) => unlock_with_code(&folder, &Keychain, &code).await?,
+        _ => return Err("Passwort oder Code fehlt".to_string()),
+    };
+    let Some(secret) = secret else {
+        return Ok(Unlock::Wrong);
+    };
+    let database = folder.join(DATABASE);
+    match open_or_encrypt(&database, kind(&database)?, secret).await? {
+        Prepared::Ready(secret) => set_current(&app, Some(secret)).map(|()| Unlock::Ready),
+        Prepared::Unreadable(secret, _) => set_current(&app, Some(secret)).map(|()| Unlock::Unreadable),
+        _ => Ok(Unlock::Wrong),
+    }
+}
+
+#[tauri::command]
+pub async fn protection_start_over(app: AppHandle, webview: tauri::Webview) -> Result<(), String> {
+    ensure_main_window(&webview)?;
+    let state = app.state::<Unlocked>();
+    let _turn = state.turn.lock().await;
+    tauri_plugin_sql::close_all(&app).await;
+    let secret = start_over(&config_folder(&app)?, &Keychain)?;
+    set_current(&app, Some(secret))
+}
+
+#[tauri::command]
+pub async fn protection_lock(app: AppHandle, webview: tauri::Webview) -> Result<(), String> {
+    ensure_main_window(&webview)?;
+    let state = app.state::<Unlocked>();
+    let _turn = state.turn.lock().await;
+    if place(&config_folder(&app)?) != Place::Password {
+        return Err("Ohne Passwort lässt sich Klarwert nicht sperren".to_string());
+    }
+    lock(&app).await
+}
+
+/// Prüft das bisherige Passwort. Ohne Passwort gibt es nichts zu prüfen.
+fn confirm(folder: &Path, password: Option<&str>) -> Result<bool, String> {
+    match place(folder) {
+        Place::Password => Ok(unlock_with_password(folder, password.unwrap_or_default())?.is_some()),
+        _ => Ok(true),
+    }
+}
+
+/// Setzt, ändert oder entfernt (`next` fehlt) das App-Passwort. `false`: Das bisherige stimmt nicht.
+#[tauri::command]
+pub async fn protection_set_password(
+    app: AppHandle,
+    webview: tauri::Webview,
+    current: Option<String>,
+    next: Option<String>,
+) -> Result<bool, String> {
+    ensure_main_window(&webview)?;
+    let state = app.state::<Unlocked>();
+    let _turn = state.turn.lock().await;
+    let (folder, secret) = (config_folder(&app)?, required(&app)?);
+    if !confirm(&folder, current.as_deref())? {
+        return Ok(false);
+    }
+    change_password(&folder, &Keychain, &secret, next.as_deref()).map(|_| true)
+}
+
+/// Erst wenn der Code sicher abgelegt ist. Bis dahin bleiben die alten Sicherungen als Rückweg lesbar.
+#[tauri::command]
+pub async fn protection_encrypt_old_backups(app: AppHandle, webview: tauri::Webview) -> Result<(), String> {
+    ensure_main_window(&webview)?;
+    encrypt_old_backups(backups::folders(&app), required(&app)?).await;
+    Ok(())
+}
+
+/// Der Wiederherstellungscode, `None` bei falschem Passwort.
+#[tauri::command]
+pub async fn protection_code(app: AppHandle, webview: tauri::Webview, password: Option<String>) -> Result<Option<String>, String> {
+    ensure_main_window(&webview)?;
+    let secret = required(&app)?;
+    Ok(confirm(&config_folder(&app)?, password.as_deref())?.then(|| secret.code()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_folder::TestFolder;
+    use sqlx::sqlite::SqliteConnectOptions;
+    use sqlx::{Connection, Executor, SqliteConnection};
+
+    /// Ein Schlüsselbund im Speicher. `broken`: Es gibt keinen, oder er ist gesperrt.
+    #[derive(Default)]
+    struct Fake {
+        value: Mutex<Option<String>>,
+        broken: Mutex<bool>,
+    }
+
+    impl Fake {
+        fn check(&self) -> Result<(), String> {
+            if *self.broken.lock().unwrap() { Err("gesperrt".to_string()) } else { Ok(()) }
+        }
+        fn set_broken(&self, broken: bool) {
+            *self.broken.lock().unwrap() = broken;
+        }
+    }
+
+    impl Store for Fake {
+        fn read(&self) -> Result<Option<String>, String> {
+            self.check()?;
+            Ok(self.value.lock().unwrap().clone())
+        }
+        fn write(&self, code: &str) -> Result<(), String> {
+            self.check()?;
+            *self.value.lock().unwrap() = Some(code.to_string());
+            Ok(())
+        }
+        fn remove(&self) -> Result<(), String> {
+            self.check()?;
+            *self.value.lock().unwrap() = None;
+            Ok(())
+        }
+    }
+
+    async fn write_database(folder: &Path, secret: Option<&Secret>) {
+        let mut options = SqliteConnectOptions::new().filename(folder.join(DATABASE)).create_if_missing(true);
+        if let Some(secret) = secret {
+            options = options.pragma("key", format!("\"{}\"", secret.database_key()));
+        }
+        let mut db = SqliteConnection::connect_with(&options).await.unwrap();
+        db.execute("create table t (a); insert into t values (1)").await.unwrap();
+        db.close().await.unwrap();
+    }
+
+    fn secret_of(prepared: Prepared) -> Secret {
+        match prepared {
+            Prepared::Ready(secret) => secret,
+            Prepared::Locked => panic!("gesperrt"),
+            Prepared::NeedsCode => panic!("Code nötig"),
+            Prepared::Unreadable(..) => panic!("nicht lesbar"),
+            Prepared::NoKeychain(e) => panic!("{e}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn alte_daten_werden_beim_ersten_start_verschluesselt() {
+        let (folder, store) = (TestFolder::new(), Fake::default());
+        write_database(folder.path(), None).await;
+        let secret = secret_of(prepare(folder.path(), &store).await.unwrap());
+        assert_eq!(kind(&folder.path().join(DATABASE)), Ok(Kind::Encrypted));
+        assert_eq!(place(folder.path()), Place::Keychain);
+        // Der nächste Start findet denselben Schlüssel.
+        assert!(secret_of(prepare(folder.path(), &store).await.unwrap()) == secret);
+    }
+
+    #[tokio::test]
+    async fn mit_passwort_steht_der_schluessel_nirgends_offen() {
+        let (folder, store) = (TestFolder::new(), Fake::default());
+        let secret = secret_of(prepare(folder.path(), &store).await.unwrap());
+        write_database(folder.path(), Some(&secret)).await;
+
+        assert_eq!(change_password(folder.path(), &store, &secret, Some("Geheim123")).unwrap(), Place::Password);
+        assert_eq!(store.read().unwrap(), None);
+        assert!(!fs::read_to_string(folder.path().join(FILE)).unwrap().contains(&secret.code()));
+        assert!(matches!(prepare(folder.path(), &store).await.unwrap(), Prepared::Locked));
+        assert!(unlock_with_password(folder.path(), "falsch").unwrap().is_none());
+        assert!(unlock_with_password(folder.path(), "Geheim123").unwrap() == Some(secret.clone()));
+        assert!(!confirm(folder.path(), None).unwrap());
+
+        assert_eq!(change_password(folder.path(), &store, &secret, None).unwrap(), Place::Keychain);
+        assert!(secret_of(prepare(folder.path(), &store).await.unwrap()) == secret);
+    }
+
+    #[tokio::test]
+    async fn der_code_hilft_bei_vergessenem_passwort_und_leerem_schluesselbund() {
+        let (folder, store) = (TestFolder::new(), Fake::default());
+        let secret = secret_of(prepare(folder.path(), &store).await.unwrap());
+        write_database(folder.path(), Some(&secret)).await;
+        change_password(folder.path(), &store, &secret, Some("vergessen")).unwrap();
+
+        let foreign = Secret::random().unwrap().code();
+        assert!(unlock_with_code(folder.path(), &store, &foreign).await.unwrap().is_none());
+        assert!(matches!(prepare(folder.path(), &store).await.unwrap(), Prepared::Locked));
+        assert!(unlock_with_code(folder.path(), &store, &secret.code()).await.unwrap() == Some(secret.clone()));
+        assert_eq!(place(folder.path()), Place::Keychain);
+
+        store.remove().unwrap();
+        assert!(matches!(prepare(folder.path(), &store).await.unwrap(), Prepared::NeedsCode));
+        assert!(unlock_with_code(folder.path(), &store, &secret.code()).await.unwrap().is_some());
+        assert!(secret_of(prepare(folder.path(), &store).await.unwrap()) == secret);
+    }
+
+    #[tokio::test]
+    async fn eine_beschaedigte_datenbank_ist_kein_falsches_passwort() {
+        let (folder, store) = (TestFolder::new(), Fake::default());
+        let secret = secret_of(prepare(folder.path(), &store).await.unwrap());
+        fs::write(folder.path().join(DATABASE), [42u8; 9000]).unwrap();
+        assert!(matches!(prepare(folder.path(), &store).await.unwrap(), Prepared::Unreadable(found, _) if found == secret));
+
+        fs::write(folder.path().join("zugaenge.tresor"), "alt").unwrap();
+        let fresh = start_over(folder.path(), &store).unwrap();
+        assert!(!folder.path().join("zugaenge.tresor").exists());
+        assert!(fresh != secret);
+        assert!(secret_of(prepare(folder.path(), &store).await.unwrap()) == fresh);
+        // Eine Datei aus der Zeit vor 0.2, die sich nicht umwandeln lässt, ist auch kein Grund für einen Absturz.
+        fs::write(folder.path().join(DATABASE), [b"SQLite format 3\0".as_slice(), &[7u8; 5000]].concat()).unwrap();
+        assert!(matches!(prepare(folder.path(), &store).await.unwrap(), Prepared::Unreadable(_, Some(_))));
+        // Die unlesbare Datei bleibt liegen.
+        let kept = fs::read_dir(folder.path()).unwrap().flatten().any(|e| e.file_name().to_string_lossy().starts_with("klarwert-unlesbar-"));
+        assert!(kept);
+    }
+
+    #[tokio::test]
+    async fn ein_gesperrter_schluesselbund_ueberschreibt_nichts() {
+        let (folder, store) = (TestFolder::new(), Fake::default());
+        let secret = secret_of(prepare(folder.path(), &store).await.unwrap());
+        write_database(folder.path(), Some(&secret)).await;
+        store.set_broken(true);
+        assert!(matches!(prepare(folder.path(), &store).await.unwrap(), Prepared::NoKeychain(_)));
+        store.set_broken(false);
+        assert!(secret_of(prepare(folder.path(), &store).await.unwrap()) == secret);
+    }
+
+    #[tokio::test]
+    async fn ohne_schluesselbund_genuegt_eine_datei_bis_es_einen_gibt() {
+        let (folder, store) = (TestFolder::new(), Fake::default());
+        store.set_broken(true);
+        let secret = secret_of(prepare(folder.path(), &store).await.unwrap());
+        assert_eq!(place(folder.path()), Place::File);
+        assert!(secret_of(prepare(folder.path(), &store).await.unwrap()) == secret);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = fs::metadata(folder.path().join(FILE)).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600);
+        }
+        store.set_broken(false);
+        assert!(secret_of(prepare(folder.path(), &store).await.unwrap()) == secret);
+        assert_eq!(place(folder.path()), Place::Keychain);
+    }
+}

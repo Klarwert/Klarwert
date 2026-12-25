@@ -7,6 +7,7 @@ import {
   isNumericAmount,
   isParsableDate,
 } from "@/lib/import/detect";
+import { isAccountHeader } from "@/lib/import/heuristics";
 import { parseAmountWithFormat } from "@/lib/money";
 import { parseGermanDateToIso } from "@/lib/dates";
 
@@ -27,7 +28,9 @@ export const MAX_IMPORT_FILE_BYTES = 20 * 1024 * 1024;
 function cellToString(value: unknown): string {
   if (value === null || value === undefined) return "";
   if (typeof value === "string") return value.trim();
-  if (typeof value === "number" || typeof value === "boolean") return String(value).trim();
+  // Excel liefert echte Zahlen mit Punkt. Eine angehängte Null verhindert, dass „12.345“ als Tausender gilt.
+  if (typeof value === "number") return /\.\d{3}$/.test(String(value)) ? `${value}0` : String(value);
+  if (typeof value === "boolean") return String(value);
   if (value instanceof Date) return value.toISOString().slice(0, 10);
   return "";
 }
@@ -63,8 +66,7 @@ export async function parseRawGrid(file: File): Promise<RawGridResult> {
   const buffer = await file.arrayBuffer();
   const encoding = detectEncoding(buffer);
   const text = new TextDecoder(encoding).decode(buffer);
-  const firstLine = text.split(/\r?\n/, 1)[0] ?? "";
-  const delimiter = detectDelimiter(firstLine);
+  const delimiter = detectDelimiter(text);
   const parsed = Papa.parse<unknown[]>(text, { delimiter, skipEmptyLines: true });
   return {
     grid: parsed.data.map((r) => (Array.isArray(r) ? r.map(cellToString) : [])),
@@ -82,11 +84,13 @@ function looksLikeHeaderRow(row: string[]): boolean {
 }
 
 /**
- * Kriterium: erste Zeile, ab der alle Folgezeilen dieselbe Spaltenanzahl haben UND die
+ * Zuerst zählen bekannte Spaltennamen. Sonst gilt: erste Zeile, ab der alle Folgezeilen dieselbe Spaltenanzahl haben UND die
  * Zelleninhalte wie Spaltennamen aussehen (keine Daten/Beträge). Liefert `null` bei
  * Mehrdeutigkeit (z. B. DKB: Kontoname-/Kontostand-Zeilen vor der echten Kopfzeile).
  */
 export function detectHeaderRowIndex(grid: string[][]): number | null {
+  const named = grid.slice(0, 40).findIndex(isAccountHeader);
+  if (named !== -1) return named;
   for (let r = 0; r < grid.length; r += 1) {
     const len = grid[r].length;
     if (len <= 1 || !looksLikeHeaderRow(grid[r])) continue;

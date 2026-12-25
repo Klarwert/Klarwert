@@ -1,7 +1,10 @@
+import { todayIso } from "@/lib/dates";
 import { getDb } from "@/db/client";
+import { listBudgets } from "@/db/repositories/budgets";
+import { getCumulativeSaving } from "@/db/repositories/sparzwecke";
 import type { NotificationItem, NotificationPriority, NotificationType } from "@/db/types";
 import i18n from "@/i18n";
-import { formatEur } from "@/lib/money";
+import { formatEurAlways } from "@/lib/money";
 import { translateCategoryName } from "@/hooks/useCategories";
 
 const t = (key: string, options?: Record<string, unknown>): string =>
@@ -51,8 +54,8 @@ export async function createOrUpdateNotification(input: {
   const refId = input.ref_id ?? null;
 
   // Use conflict resolution or manual upsert for partial index
-  const existing = await db.select<{ id: number }[]>(
-    `select id from notifications 
+  const existing = await db.select<{ id: number; message: string }[]>(
+    `select id, message from notifications
      where type = $1 
        and coalesce(ref_table, '') = coalesce($2, '') 
        and coalesce(ref_id, 0) = coalesce($3, 0) 
@@ -61,16 +64,20 @@ export async function createOrUpdateNotification(input: {
   );
 
   if (existing.length > 0) {
+    // Nur eine echte Änderung macht die Meldung wieder neu, nicht jede Prüfung.
+    if (existing[0].message === input.message) return;
     await db.execute(
-      "update notifications set message = $1, priority = $2, created_at = datetime('now') where id = $3",
+      "update notifications set message = $1, priority = $2, created_at = datetime('now'), is_read = 0 where id = $3",
       [input.message, priority, existing[0].id],
     );
   } else {
-    await db.execute(
+    const inserted = await db.execute(
       `insert into notifications (type, ref_table, ref_id, message, priority) 
-       values ($1, $2, $3, $4, $5)`,
+       values ($1, $2, $3, $4, $5) on conflict do nothing`,
       [input.type, refTable, refId, input.message, priority],
     );
+    // Zwei gleichzeitige Prüfungen (z. B. Start und Abruf) finden denselben Anlass: nur eine meldet ihn.
+    if (inserted.rowsAffected === 0) return;
     await triggerOsNotification(input.type, input.message, priority);
   }
 }
@@ -123,8 +130,8 @@ async function notifyOnceIfNew(input: {
   priority?: NotificationPriority;
 }): Promise<void> {
   const db = await getDb();
-  const existing = await db.select<{ id: number }[]>(
-    `select id from notifications
+  const existing = await db.select<{ id: number; message: string }[]>(
+    `select id, message from notifications
      where type = $1
        and coalesce(ref_table, '') = coalesce($2, '')
        and coalesce(ref_id, 0) = coalesce($3, 0)
@@ -185,64 +192,20 @@ export async function checkSystemNotifications(): Promise<void> {
     }
   }
 
-  // 2. Budget Notifications (80% & Exceeded)
-  // Check active budget periods
-  const currentMonth = new Date().toISOString().substring(0, 7);
-  const budgets = await db.select<{
-    id: number;
-    category_id: number;
-    limit_cents: number;
-    category_name: string;
-    category_template_key: string | null;
-  }[]>(
-    `select b.id, b.category_id, b.limit_cents, c.name as category_name, c.template_key as category_template_key
-     from budgets b
-     join categories c on c.id = b.category_id
-     where b.is_deleted = 0 and c.is_deleted = 0`,
-  );
-
-  for (const b of budgets) {
-    // Sum expense transactions in category for this month
-    const childCategories = await db.select<{ id: number }[]>(
-      "select id from categories where parent_id = $1 and is_deleted = 0",
-      [b.category_id],
-    );
-    const catIds = [b.category_id, ...childCategories.map((c) => c.id)];
-    const placeholders = catIds.map((_, idx) => `$${idx + 2}`).join(", ");
-
-    const txRows = await db.select<{ sum_cents: number | null }[]>(
-      `select sum(amount_cents) as sum_cents from transactions 
-       where is_deleted = 0 
-         and exclude_from_stats = 0 
-         and amount_cents < 0 
-         and substr(booking_date, 1, 7) = $1
-         and category_id in (${placeholders})`,
-      [currentMonth, ...catIds],
-    );
-
-    const spentCents = Math.abs(txRows[0]?.sum_cents ?? 0);
-    const ratio = b.limit_cents > 0 ? spentCents / b.limit_cents : 0;
-    const categoryName = translateCategoryName({ name: b.category_name, template_key: b.category_template_key });
-
-    if (ratio >= 1.0) {
-      await createOrUpdateNotification({
-        type: "budget_exceeded",
-        ref_table: "budgets",
-        ref_id: b.id,
-        message: t("budgetExceeded", { category: categoryName, percent: (ratio * 100).toFixed(0) }),
-        priority: "critical",
-      });
-      markValid("budget_exceeded", "budgets", b.id);
-    } else if (ratio >= 0.8) {
-      await createOrUpdateNotification({
-        type: "budget_80",
-        ref_table: "budgets",
-        ref_id: b.id,
-        message: t("budget80", { category: categoryName, percent: (ratio * 100).toFixed(0) }),
-        priority: "warning",
-      });
-      markValid("budget_80", "budgets", b.id);
-    }
+  // 2. Budgets ab 80 % und überschritten
+  for (const b of await listBudgets(todayIso())) {
+    if (b.usage < 0.8) continue;
+    const over = b.usage >= 1;
+    const type = over ? "budget_exceeded" : "budget_80";
+    const category = translateCategoryName({ name: b.categoryName, template_key: b.categoryTemplateKey });
+    await createOrUpdateNotification({
+      type,
+      ref_table: "budgets",
+      ref_id: b.id,
+      message: t(over ? "budgetExceeded" : "budget80", { category, percent: (b.usage * 100).toFixed(0) }),
+      priority: over ? "critical" : "warning",
+    });
+    markValid(type, "budgets", b.id);
   }
 
   // 3. Saldo-Abweichung (berechneter Saldo vs. zuletzt bestätigter Bankstand)
@@ -252,13 +215,13 @@ export async function checkSystemNotifications(): Promise<void> {
   for (const acc of accounts) {
     if (acc.last_confirmed_balance_cents === null) continue;
     const anchorRows = await db.select<{ valued_at: string; value_cents: number }[]>(
-      "select valued_at, value_cents from value_history where asset_id = $1 and source = 'anchor' order by valued_at asc limit 1",
+      "select valued_at, value_cents from value_history where asset_id = $1 and source = 'anchor' order by valued_at desc, id desc limit 1",
       [acc.id],
     );
     const anchor = anchorRows[0];
     if (!anchor) continue;
     const sumRows = await db.select<{ sum_cents: number | null }[]>(
-      "select sum(amount_cents) as sum_cents from transactions where is_deleted = 0 and asset_id = $1 and booking_date >= $2",
+      "select sum(amount_cents) as sum_cents from transactions where is_deleted = 0 and asset_id = $1 and booking_date > $2",
       [acc.id, anchor.valued_at],
     );
     const calculated = anchor.value_cents + (sumRows[0]?.sum_cents ?? 0);
@@ -268,7 +231,7 @@ export async function checkSystemNotifications(): Promise<void> {
         type: "balance_mismatch",
         ref_table: "assets",
         ref_id: acc.id,
-        message: t("balanceMismatch", { name: acc.name, calculated: formatEur(calculated), confirmed: formatEur(acc.last_confirmed_balance_cents) }),
+        message: t("balanceMismatch", { name: acc.name, calculated: formatEurAlways(calculated), confirmed: formatEurAlways(acc.last_confirmed_balance_cents) }),
         priority: "warning",
       });
       markValid("balance_mismatch", "assets", acc.id);
@@ -306,18 +269,9 @@ export async function checkSystemNotifications(): Promise<void> {
   );
   for (const c of contracts) {
     if (c.is_dismissed) continue;
-    if (c.status === "detected") {
-      await createOrUpdateNotification({
-        type: "contract_detected",
-        ref_table: "contracts",
-        ref_id: c.id,
-        message: t("contractDetected", { name: c.name }),
-        priority: "info",
-      });
-      markValid("contract_detected", "contracts", c.id);
-    } else if (c.status === "price_changed") {
-      const from = c.previous_amount_cents !== null ? formatEur(c.previous_amount_cents) : "?";
-      const to = formatEur(c.current_amount_cents);
+    if (c.status === "price_changed") {
+      const from = c.previous_amount_cents !== null ? formatEurAlways(c.previous_amount_cents) : "?";
+      const to = formatEurAlways(c.current_amount_cents);
       await createOrUpdateNotification({
         type: "price_change",
         ref_table: "contracts",
@@ -337,19 +291,20 @@ export async function checkSystemNotifications(): Promise<void> {
     }
   }
 
-  // 6. Unbestätigte Transfer-Erkennungen
-  const suggestedTransfers = await db.select<{ id: number; counterparty: string; amount_cents: number }[]>(
-    "select id, counterparty, amount_cents from transactions where is_deleted = 0 and is_transfer = 1 and transfer_status = 'suggested'",
+  // 6. Eine Meldung für alle neuen Verträge und eine für alle möglichen Umbuchungen, statt je Fund eine
+  const newContracts = contracts.filter((c) => !c.is_dismissed && c.status === "detected").length;
+  const suggested = await db.select<{ count: number }[]>(
+    `select count(*) as count from transactions t
+     where t.is_deleted = 0 and t.is_transfer = 1 and t.transfer_status = 'suggested' and (t.transfer_pair_id is null or t.amount_cents < 0)`,
   );
-  for (const tx of suggestedTransfers) {
-    await createOrUpdateNotification({
-      type: "transfer_detected",
-      ref_table: "transactions",
-      ref_id: tx.id,
-      message: t("transferDetected", { counterparty: tx.counterparty, amount: formatEur(Math.abs(tx.amount_cents)) }),
-      priority: "info",
-    });
-    markValid("transfer_detected", "transactions", tx.id);
+  for (const [type, key, count] of [
+    ["contract_detected", "contractsDetected", newContracts],
+    ["transfer_detected", "transfersDetected", suggested[0]?.count ?? 0],
+  ] as const) {
+    if (count === 0) continue;
+    // Der feste Bezug verhindert Doppelte, wenn zwei Prüfungen gleichzeitig laufen: null wäre für den Index nie gleich.
+    await createOrUpdateNotification({ type, ref_table: "summary", ref_id: 0, message: t(key, { count }), priority: "info" });
+    markValid(type, "summary", 0);
   }
 
   // 7. Sparzweck-Ziel erreicht
@@ -358,17 +313,13 @@ export async function checkSystemNotifications(): Promise<void> {
   );
   for (const s of sparzwecke) {
     if (!s.target_cents) continue;
-    const sumRows = await db.select<{ total: number | null }[]>(
-      "select sum(-amount_cents) as total from transactions where sparzweck_id = $1 and is_saving = 1 and is_deleted = 0 and exclude_from_stats = 0",
-      [s.id],
-    );
-    const cumulative = sumRows[0]?.total ?? 0;
+    const cumulative = await getCumulativeSaving(s.id);
     if (cumulative >= s.target_cents) {
       await createOrUpdateNotification({
         type: "sparzweck_reached",
         ref_table: "sparzwecke",
         ref_id: s.id,
-        message: t("sparzweckReached", { name: s.name, amount: formatEur(cumulative), target: formatEur(s.target_cents) }),
+        message: t("sparzweckReached", { name: s.name, amount: formatEurAlways(cumulative), target: formatEurAlways(s.target_cents) }),
         priority: "info",
       });
       markValid("sparzweck_reached", "sparzwecke", s.id);

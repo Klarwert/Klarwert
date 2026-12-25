@@ -23,9 +23,9 @@ export function StepDots({ total, current, variant }: StepDotsProps) {
               "h-1 w-5 rounded-pill transition-colors",
               highlighted
                 ? variant === "cumulative"
-                  ? "bg-sage"
-                  : "bg-brick"
-                : "bg-slate/25",
+                  ? "bg-positive"
+                  : "bg-negative"
+                : "bg-subtle/25",
             )}
           />
         );

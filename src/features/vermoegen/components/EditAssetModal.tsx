@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/select";
 import { usePersons } from "@/hooks/usePersons";
 import { useSparzwecke } from "@/hooks/useSparzwecke";
+import { rescanTransfersAndSavings } from "@/lib/pipeline";
 import { updateAsset, type AssetWithOwners } from "@/db/repositories/assets";
 import type { AccountType, ValuableType } from "@/db/types";
 import { toast } from "sonner";
@@ -75,6 +76,8 @@ export function EditAssetModal({ asset, onOpenChange, onSaved }: EditAssetModalP
         iban: asset.kind === "account" ? iban : undefined,
         owner_ids: ownerIds,
       });
+      // Mit IBAN, Name und Kontoart lassen sich mehr Umbuchungen und Gespartes erkennen.
+      if (asset.kind === "account") await rescanTransfersAndSavings();
       toast.success(t("app:common.success"));
       onSaved();
       onOpenChange(false);
@@ -112,7 +115,7 @@ export function EditAssetModal({ asset, onOpenChange, onSaved }: EditAssetModalP
                 placeholder="DE12 3456 7890 1234 5678 90"
                 onChange={(e) => setIban(e.target.value)}
               />
-              <p className="text-xs text-slate">
+              <p className="text-xs text-subtle">
                 {t("create.ibanDesc")}
               </p>
             </div>
@@ -148,7 +151,7 @@ export function EditAssetModal({ asset, onOpenChange, onSaved }: EditAssetModalP
               </Select>
             )}
             {asset.kind === "account" && (accountType === "tagesgeld" || accountType === "depot") && (
-              <p className="text-xs text-slate">
+              <p className="text-xs text-subtle">
                 {t("create.savingsAccountDesc")}
               </p>
             )}

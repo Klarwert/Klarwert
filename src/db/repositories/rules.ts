@@ -1,5 +1,6 @@
 import { getDb, runInTransaction } from "@/db/client";
 import type { Rule, RuleCondition, RuleField, RuleOperator } from "@/db/types";
+import { parseAmountOrNaN } from "@/lib/money";
 import { logOperation } from "./operations";
 
 export interface RuleGroupWithConditions {
@@ -143,7 +144,7 @@ export async function previewRuleMatches(groups: RuleConditionGroupInput[]): Pro
     for (const c of group.conditions) {
       if (!c.value.trim()) continue;
       if (c.field === "amount") {
-        const cents = Math.round(Number.parseFloat(c.value.replace(",", ".")) * 100);
+        const cents = parseAmountOrNaN(c.value);
         if (Number.isNaN(cents)) continue;
         if (c.operator === "approx") {
           const tolerance = Math.abs(cents) * 0.05;
@@ -151,7 +152,7 @@ export async function previewRuleMatches(groups: RuleConditionGroupInput[]): Pro
           params.push(cents - tolerance, cents + tolerance);
           i += 2;
         } else if (c.operator === "between") {
-          const centsTo = Math.round(Number.parseFloat((c.value_to ?? "").replace(",", ".")) * 100);
+          const centsTo = parseAmountOrNaN(c.value_to ?? "");
           if (Number.isNaN(centsTo)) continue;
           clauses.push(`amount_cents between $${i} and $${i + 1}`);
           params.push(Math.min(cents, centsTo), Math.max(cents, centsTo));

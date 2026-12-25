@@ -1,11 +1,11 @@
 {
-  "title": "Profil & Einstellungen",
-  "subtitle": "Verwalte Personen, Einstellungen, Backups und Daten.",
+  "title": "Einstellungen",
   "tabs": {
-    "general": "Allgemein",
-    "persons": "Personen & Konten",
-    "import": "Import & Kurse",
-    "system": "Daten & System"
+    "allgemein": "Allgemein",
+    "haushalt": "Haushalt",
+    "banken": "Banken & Kurse",
+    "sicherheit": "Sicherheit",
+    "daten": "Daten & App"
   },
   "persons": {
     "title": "Personen",
@@ -14,76 +14,60 @@
       "child": "Kind"
     },
     "birthYear": "Geburtsjahr",
-    "kirchensteuer": "Kirchensteuerpflichtig",
-    "bundesland": "Bundesland:",
-    "aliases": "Auch bekannt als (für Transfer-Erkennung)",
-    "addAlias": "Alias hinzufügen",
-    "aliasHint": "Wird für die Transfer- und Konto-Erkennung benötigt.",
-    "add": "Person hinzufügen",
+    "aliases": "Auch bekannt als",
+    "aliasHint": "Steht der Name auf Kontoauszügen anders da, zum Beispiel „Vogel, A.“, trag die Schreibweise hier ein. Dann erkennt Klarwert Überweisungen an dich selbst.",
     "remove": "Person entfernt",
-    "lastPersonError": "Die letzte Person kann nicht entfernt werden.",
-    "ownerMatrix": "Person-Konto-Zuordnung",
+    "ownerMatrix": "Wem gehört welches Konto?",
     "showHidden": "Auch ausgeblendete anzeigen",
-    "bundeslandPlaceholder": "Bundesland wählen…",
     "aliasRemove": "Alias {{alias}} entfernen",
     "aliasPlaceholder": "+ Namensvariante",
-    "namePlaceholder": "Name neuer Person…",
-    "aliasMandatoryPlaceholder": "Wie steht der Name in Bank-Buchungen? (Pflicht)",
-    "addBtn": "Person",
+    "addBtn": "Weitere Person",
     "added": "Person hinzugefügt",
     "addError": "Fehler beim Hinzufügen: {{error}}",
-    "minOwnerError": "Mindestens ein Person-Owner ist erforderlich.",
+    "minOwnerError": "Jedes Konto braucht mindestens eine Person.",
     "account": "Konto",
-    "birthYearError": "Geburtsjahr muss zwischen 1900 und {{year}} liegen."
-  },
-  "settings": {
-    "title": "Allgemein",
-    "language": "Sprache",
-    "currency": "Währung",
-    "dateFormat": "Datumsformat",
-    "importReminder": "Import-Erinnerung (Tage)"
+    "birthYearError": "Geburtsjahr muss zwischen 1900 und {{year}} liegen.",
+    "name": "Name",
+    "unhide": "Wieder einblenden",
+    "birthYearInfo": "Nur für die Rechner „Finanziell frei“ und „Entnahmeplan“: So wissen sie, wie lange das Geld reichen soll.",
+    "addShort": "Hinzufügen",
+    "roleLabel": "Erwachsen oder Kind",
+    "removeTitle": "{{name}} entfernen?",
+    "removeText": "Konten und Buchungen bleiben. Sie gehören dann nur noch den übrigen Personen.",
+    "removeConfirm": "Entfernen"
   },
   "settingsCategories": {
-    "general": "Allgemein",
     "notifications": "Benachrichtigungen",
-    "quotes": "Kursdaten",
-    "experimental": "Experimentell",
-    "data": "Daten"
+    "look": "Darstellung",
+    "tax": "Steuern"
   },
   "settingsKeys": {
     "currency": "Währung",
     "date_display_format": "Datumsformat",
     "language": "Sprache",
-    "onboarding_done": "Onboarding abgeschlossen",
-    "kirchensteuer_aktiv": "Kirchensteuer aktiv",
-    "kirchensteuer_satz": "Kirchensteuersatz (%)",
-    "check_updates_on_startup": "Beim Start auf Updates prüfen",
-    "notification_level": "Benachrichtigungslevel",
-    "notify_transfer_detected": "Bei Transfer-Erkennung benachrichtigen",
-    "import_reminder_days": "Import-Erinnerung (Tage)",
-    "notify_contract_detected": "Bei Vertragserkennung benachrichtigen",
-    "quotes_enabled": "Kursdatenbank aktivieren",
-    "quotes_provider": "Kursdaten-Anbieter",
-    "quotes_privacy_accepted": "Datenschutzerklärung (Kurse) akzeptiert",
-    "db_version": "Datenbank-Version",
-    "last_sync": "Letzte Synchronisation",
-    "enable_experimental_features": "Experimentelle Funktionen aktivieren",
-    "dev_mode": "Entwicklermodus"
-  },
-  "settingsDescriptions": {
-    "dev_mode": "Zeigt experimentelle Funktionen und Debug-Informationen an."
+    "kirchensteuer_aktiv": "Ich zahle Kirchensteuer",
+    "kirchensteuer_satz": "Kirchensteuersatz",
+    "notification_level": "Hinweise zeigen",
+    "notify_transfer_detected": "Mögliche Umbuchungen melden",
+    "import_reminder_days": "An neue Kontoauszüge erinnern (Tage)",
+    "notify_contract_detected": "Neue Verträge melden",
+    "theme": "Erscheinungsbild",
+    "privacy_mode": "Beträge verdecken",
+    "accent_color": "Akzentfarbe",
+    "palette": "Farbwelt"
   },
   "settingsValues": {
     "notificationLevel": {
-      "all": "Alle Warnungen & Hinweise",
-      "warning": "Warnungen & Kritisch",
-      "critical": "Nur Kritisch",
-      "none": "Keine Benachrichtigungen"
+      "all": "Alle",
+      "warning": "Nur Warnungen",
+      "critical": "Nur sehr Wichtiges",
+      "none": "Keine"
     },
     "currency": {
       "EUR": "Euro (€)",
       "USD": "US-Dollar ($)",
-      "CHF": "Schweizer Franken (CHF)"
+      "CHF": "Schweizer Franken (CHF)",
+      "GBP": "Britisches Pfund (£)"
     },
     "dateFormat": {
       "ddMMyyyy": "dd.MM.yyyy (31.12.2023)",
@@ -95,75 +79,88 @@
     "language": {
       "de": "Deutsch",
       "en": "English"
+    },
+    "theme": {
+      "system": "Wie das System",
+      "light": "Hell",
+      "dark": "Dunkel"
+    },
+    "churchTax": {
+      "8": "8 % (Bayern, Baden-Württemberg)",
+      "9": "9 % (übrige Länder)"
+    },
+    "accent": {
+      "blue": "Blau",
+      "green": "Smaragd",
+      "violet": "Violett",
+      "copper": "Kupfer",
+      "platinum": "Platin",
+      "match": "Passend zur Farbwelt",
+      "rose": "Rosé",
+      "gold": "Gold",
+      "own": "Eigene Farbe"
+    },
+    "palette": {
+      "night": "Nacht",
+      "graphite": "Graphit",
+      "champagne": "Champagner",
+      "midnight": "Mitternacht",
+      "amethyst": "Amethyst",
+      "copper": "Kupfer",
+      "coral": "Koralle"
     }
   },
   "data": {
-    "title": "Daten & Backup",
-    "dbPath": "Datenbank-Speicherort",
-    "dbPathHint": "Die aktive Datenbankdatei. Lösche diese Datei nicht, um Datenverlust zu vermeiden.",
-    "backupDir": "Lokales Backup-Verzeichnis (Automatisch)",
-    "backupDirHint": "Hier legt Klarwert automatische Backups (z. B. vor Updates) ab und speichert CSV-Exporte.",
     "openFolder": "Ordner öffnen",
-    "exportJson": "Als JSON exportieren",
-    "exportCsv": "Alle Tabellen als CSV",
-    "importJson": "JSON-Backup importieren",
-    "exportSuccess": "Backup erfolgreich heruntergeladen",
-    "exportCsvSuccess": "CSV-Export erfolgreich im Klarwert-Ordner (Dokumente) gespeichert",
-    "importSuccess": "Backup erfolgreich wiederhergestellt",
-    "hint": "Zusätzlich zu automatischen Backups können Daten jederzeit als offene Formate gesichert werden."
+    "exportJson": "Alles in einer Datei",
+    "exportCsv": "Als Tabellen (CSV)",
+    "importJson": "Backup-Datei öffnen",
+    "exportSuccess": "Backup gespeichert",
+    "exportCsvSuccess": "Gespeichert unter {{path}}",
+    "hint": "Auf Wunsch mit eigenem Passwort geschützt.",
+    "restoreTitle": "Backup wiederherstellen?",
+    "restoreText": "Das Backup vom {{date}} enthält {{count}} Buchungen. Es ersetzt alle jetzigen Daten. Vorher legt Klarwert eine Kopie der jetzigen Daten an.",
+    "restoreConfirm": "Wiederherstellen",
+    "jsonFile": "Klarwert-Backup",
+    "password": "Passwort",
+    "passwordOptional": "Passwort (freiwillig)",
+    "passwordRepeat": "Passwort wiederholen",
+    "passwordNew": "Mit Passwort kann niemand sonst die Datei lesen. Ohne Passwort ist sie offen lesbar.",
+    "passwordOpen": "Diese Datei ist geschützt. Gib das Passwort ein, das du beim Sichern gewählt hast.",
+    "passwordShort": "Mindestens {{count}} Zeichen",
+    "passwordDiffers": "Die beiden Passwörter sind noch verschieden.",
+    "passwordWarning": "Merk es dir gut. Ohne das Passwort lässt sich die Datei nie wieder öffnen.",
+    "passwordUnlock": "Öffnen",
+    "saveEncrypted": "Geschützt speichern",
+    "saveOpen": "Ohne Passwort speichern",
+    "dbPath": "Speicherort deiner Daten",
+    "dbPathHint": "Hier liegt die verschlüsselte Datenbank. Ändere oder verschiebe dort nichts, solange Klarwert läuft."
   },
   "danger": {
-    "title": "Gefahrenzone",
-    "description": "Löscht alle gespeicherten Daten (Konten, Transaktionen, Kategorien, Regeln).",
-    "button": "Alle Daten löschen",
-    "confirmTitle": "Alle Daten unwiderruflich löschen?",
-    "confirmDescription": "Gib 'löschen' ein, um das Zurücksetzen der App zu bestätigen.",
-    "confirmButton": "Endgültig löschen",
-    "confirmInput": "löschen",
-    "success": "Alle Daten wurden gelöscht.",
-    "error": "Fehler beim Löschen: {{error}}"
+    "title": "Klarwert auf diesem Gerät",
+    "description": "Von vorn anfangen, die App entfernen oder alles restlos löschen.",
+    "button": "Auswählen"
   },
-  "about": {
-    "title": "Über Klarwert",
-    "version": "Version {{version}} (Lokale Desktop Finanz-App)",
-    "description": "100 % lokal, private SQLite-Datenbank, kein Login, keine Cloud."
-  },
-  "customFields": "Benutzerdefinierte Felder",
-  "bankTemplates": "Bank-Vorlagen",
+  "customFields": "Eigene Felder",
+  "bankTemplates": "Bankformate",
   "communityData": {
-    "title": "Community-Daten",
-    "description": "Händler-Kategorien und Bank-Profile, kuratiert von der Klarwert-Community."
+    "title": "Händler und Bankformate der Community",
+    "description": "Hilft Klarwert, Buchungen und Kontoauszüge zu erkennen. Von dir wird dabei nichts übertragen."
   },
   "quotes": {
-    "title": "Kursdaten (Wertpapiere)",
-    "description": "Optionaler Abruf von Schlusskursen für deine Depot-Positionen. Standardmäßig deaktiviert."
-  },
-  "updates": {
-    "title": "App-Updates"
+    "title": "Wertpapierkurse",
+    "description": "Für den aktuellen Wert und die Rendite deiner Depots."
   },
   "community": {
-    "check": "Community-Update prüfen",
-    "desc": "Lädt Händler-Kategorien und Bankprofile aus dem Community-Repo. Keine Kontodaten verlassen dein Gerät.",
-    "available": "Verfügbare Updates",
-    "bankProfiles": "Bank-Profile ({{version}})",
-    "merchants": "Händler-Regeln ({{version}})",
-    "applyMerchants": "Regel-Update prüfen",
-    "applyBankProfiles": "Übernehmen",
-    "noDetails": "Keine Details (Formatfehler)",
-    "noAssignment": "Keine Zuordnung",
-    "preview": "Vorschau",
-    "hide": "Ausblenden",
-    "merchantsSuccess": "Händler-Datenbank aktualisiert (Stand {{version}}).",
-    "merchantsError": "Händler-Datenbank Update fehlgeschlagen: {{error}}",
-    "bankProfilesSuccess": "Bank-Profile importiert: {{parts}} (Stand {{version}}).",
-    "bankProfilesError": "Bank-Profile-Update fehlgeschlagen: {{error}}",
-    "parts": {
-      "new": "{{count}} neu",
-      "updated": "{{count}} aktualisiert",
-      "skipped": "{{count}} übersprungen (eigene Anpassung)",
-      "none": "keine Änderung"
-    },
-    "bankProfilesHint": "Bankprofile werden beim nächsten Import automatisch angeboten, wenn der Spalten-Fingerabdruck deiner CSV-Datei übereinstimmt."
+    "found": "{{merchants}} Händler und {{banks}} Bankvorlagen, Stand {{version}}",
+    "keepsOwn": "Was du selbst angepasst hast, bleibt unverändert.",
+    "preview": "Alle ansehen",
+    "apply": "Übernehmen",
+    "later": "Nicht jetzt",
+    "success": "Händler und Bankvorlagen sind aktuell.",
+    "loadError": "Die Community-Daten konnten nicht geladen werden. Prüfe deine Internetverbindung und versuche es noch einmal. ({{error}})",
+    "applyError": "Die Community-Daten konnten nicht übernommen werden: {{error}}",
+    "upToDate": "Du hast schon den neuesten Stand."
   },
   "templates": {
     "removed": "Vorlage entfernt",
@@ -172,16 +169,13 @@
     "noTemplatesFound": "Die Datei enthält keine Bank-Vorlagen.",
     "importError": "Import fehlgeschlagen",
     "importSuccess": "Vorlagen importiert",
-    "description": "Bank-Vorlagen legen fest, wie Klarwert eine CSV-Datei deiner Bank liest (welche Spalte Datum, Betrag, Empfänger usw. ist). Mitgelieferte Vorlagen sind geschützt – bearbeite sie, um automatisch eine eigene Kopie anzulegen.",
-    "builtin": "Standard",
-    "modified": "angepasst",
-    "columnsMapped": "Spalten gemappt",
-    "copyAndEdit": "Kopieren & Bearbeiten",
-    "noneFound": "Noch keine Vorlagen vorhanden.",
-    "new": "Neue Vorlage",
+    "description": "Legen fest, welche Spalte in der Datei deiner Bank welche Bedeutung hat. Die mitgelieferten bleiben unverändert, beim Bearbeiten entsteht eine Kopie.",
+    "builtin": "Mitgeliefert",
+    "modified": "Angepasst",
+    "copyAndEdit": "Anpassen",
+    "noneFound": "Noch keine Bankformate.",
+    "new": "Neues Format",
     "importFromTitle": "Bank-Vorlagen aus Datei",
-    "importPreviewTitle": "Vorlagen-Import Vorschau",
-    "importPreviewDesc": "Es wurden {{count}} Vorlagen gefunden. Welche sollen gespeichert werden?",
     "deleteTitle": "Vorlage löschen?",
     "deleteDesc": "\"{{name}}\" wird nicht mehr zur automatischen Erkennung beim Import verwendet.",
     "editorModal": {
@@ -220,9 +214,16 @@
       "errorNameRequired": "Bitte einen Namen für die Vorlage vergeben.",
       "errorColumnRequired": "Bitte mindestens eine Spalte mit Namen eintragen.",
       "errorRolesRequired": "Mindestens 'Datum' und 'Betrag' müssen einer Spalte zugeordnet sein."
-    }
+    },
+    "columnsMapped_one": "{{count}} Spalte zugeordnet",
+    "columnsMapped_other": "{{count}} Spalten zugeordnet"
   },
   "customFieldsManager": {
+    "empty": "Noch keine eigenen Felder.",
+    "type": "Typ: {{type}}",
+    "hint": "Zusätzliche Angaben zu Buchungen. Sie entstehen beim Import, wenn du eine Spalte als eigenes Feld übernimmst.",
+    "deleteConfirm": "Alle Werte, die du dort eingetragen hast, gehen verloren.",
+    "deleteTitle": "Feld „{{name}}“ löschen?",
     "dataTypes": {
       "text": "Text",
       "integer": "Ganzzahl",
@@ -230,59 +231,81 @@
       "boolean": "Ja/Nein",
       "date": "Datum",
       "datetime": "Datum + Uhrzeit"
-    },
-    "empty": "Noch keine benutzerdefinierten Felder. Felder werden beim Import von Spalten angelegt, die du als „Als Extra-Feld importieren\" markierst.",
-    "type": "Typ: {{type}}",
-    "hint": "Neue Felder werden automatisch angelegt, wenn du beim Datei-Import Spalten als „Als Extra-Feld importieren\" markierst.",
-    "deleteConfirm": "Feld wirklich löschen? Alle zugehörigen Daten gehen verloren."
+    }
   },
   "quoteSettings": {
-    "loading": "Lädt…",
-    "privacyTitle": "Datenschutzhinweis – bitte lesen",
-    "privacyNote": "Kursabfragen werden in der lokalen Datenbank gecacht. Der Abruf erfolgt maximal einmal pro Tag pro Wertpapier. Das ist der einzige optionale Netzwerkzugriff dieser App – alle anderen Daten bleiben ausschließlich lokal auf deinem Gerät.",
-    "acceptAndEnable": "Ich habe verstanden – Aktivieren",
+    "privacyTitle": "Kurse automatisch laden?",
+    "privacyNote": "Klarwert lädt sie nach dem Zeitplan oben, höchstens alle vier Stunden, und speichert sie auf deinem Gerät.",
+    "acceptAndEnable": "Einschalten",
     "cancel": "Abbrechen",
-    "title": "Automatische Kursdaten",
-    "activeStatus": "Aktiv — {{provider}}",
-    "disabledStatus": "Deaktiviert — Kurse werden manuell gepflegt",
-    "disable": "Deaktivieren",
-    "enable": "Aktivieren",
-    "enabledToast": "Kursdaten aktiviert.",
-    "disabledToast": "Kursdaten deaktiviert.",
+    "title": "Kurse automatisch laden",
     "settingsSavedToast": "Kursdaten-Einstellungen gespeichert.",
     "providerLabel": "Datenanbieter",
-    "alpacaSignup": "Kostenlosen Alpaca-Account anlegen",
     "apiKeyLabel": "API Key ID",
     "apiSecretLabel": "API Secret Key",
-    "apiKeyStorageNote": "API Key und Secret werden im macOS-Schlüsselbund (Keychain) gespeichert – nicht in der App-Datenbank.",
-    "saveSettings": "Einstellungen speichern",
+    "apiKeyStorageNote": "Beide Schlüssel liegen verschlüsselt auf diesem Gerät, nicht in Sicherungen.",
+    "saveSettings": "Zugang speichern",
     "providers": {
       "yahoo": {
         "label": "Yahoo Finance",
-        "description": "Kostenlos, keine Registrierung. Nutzt den öffentlichen Yahoo Finance Datendienst (dieselben Endpunkte wie das Open-Source yfinance Python-Paket).",
-        "privacyNote": "An Yahoo Finance werden ausschließlich Wertpapier-Kennungen (ISIN/Ticker) übertragen – keine Stückzahlen, keine Kurswerte aus deinem Portfolio, keine Kontoverbindungen."
+        "description": "Kostenlos und ohne Anmeldung. Yahoo bietet dafür keine offizielle Schnittstelle an und sieht automatische Abrufe in seinen Nutzungsbedingungen nicht vor. Der Abruf kann ausfallen.",
+        "privacyNote": "Yahoo erfährt deine IP-Adresse und welche Wertpapiere du hältst, aber keine Stückzahlen, Beträge oder Kontodaten."
       },
       "alpaca": {
         "label": "Alpaca Markets",
-        "description": "Echtzeit- und Historische Kursdaten. Erfordert einen kostenlosen Alpaca-Account und API Key/Secret (BYOA – Bring Your Own Account).",
-        "privacyNote": "An Alpaca Markets werden ausschließlich Ticker-Symbole übertragen – keine Stückzahlen, keine Kontodaten. Alpaca speichert API-Nutzungsdaten gemäß ihrer Datenschutzerklärung."
-      },
-      "manual": {
-        "label": "Manuelle Eingabe",
-        "description": "Kein Netzwerkzugriff. Kurse werden ausschließlich manuell gepflegt.",
-        "privacyNote": "Kein Netzwerkzugriff. Keine Daten verlassen das Gerät."
+        "description": "US-Kurse in Dollar. Braucht einen kostenlosen Alpaca-Zugang und ist nur sinnvoll, wenn deine Währung US-Dollar ist.",
+        "privacyNote": "Alpaca erfährt deine IP-Adresse und welche Wertpapiere du hältst, aber keine Stückzahlen, Beträge oder Kontodaten."
       }
     }
   },
   "updateChecker": {
-    "autoCheckLabel": "Automatisch beim Start prüfen",
-    "autoCheckHint": "Fragt beim Start einmal GitHub nach einer neueren Version.",
-    "checkButton": "Nach Updates suchen",
+    "autoCheckLabel": "Updates von selbst suchen",
+    "autoCheckHint": "Fragt GitHub beim Start nach neuen Versionen und holt einmal pro Woche neue Händler und Bankformate. Über dich wird dabei nichts übertragen.",
+    "checkButton": "Suchen",
     "checkUnavailable": "Update-Prüfung aktuell nicht möglich (z. B. kein Internet).",
     "upToDate": "Du hast die neueste Version.",
     "versionAvailable": "Version {{version}} ist verfügbar.",
-    "installing": "Wird installiert…",
-    "downloadAndInstall": "Herunterladen und installieren",
-    "updateFailed": "Update fehlgeschlagen: {{error}}"
+    "download": "Zum Download",
+    "title": "Updates",
+    "app": "Klarwert {{version}}",
+    "appHint": "Klarwert installiert nichts von selbst, es zeigt dir nur den Download.",
+    "checking": "Sucht …"
+  },
+  "more": "Erweitert",
+  "settingsHints": {
+    "privacy_mode": "Zum Beispiel unterwegs oder beim Teilen des Bildschirms.",
+    "currency": "Ändert nur das Zeichen. Klarwert rechnet nichts um.",
+    "import_reminder_days": "So lange nach der letzten Buchung eines Kontos.",
+    "kirchensteuer_aktiv": "Für die Steuer auf Dividenden und Gewinne im Depot und in den Rechnern."
+  },
+  "backup": {
+    "autoTitle": "Automatische Sicherungen",
+    "autoText": "Verschlüsselte Kopien deiner Daten, mit denen du jederzeit zu einem früheren Stand zurückkommst.",
+    "interval": "Von selbst sichern",
+    "intervals": {
+      "daily": "Täglich",
+      "weekly": "Wöchentlich",
+      "off": "Nur vor Updates"
+    },
+    "last": "Zuletzt am {{date}} um {{time}} Uhr",
+    "never": "Noch keine Sicherung vorhanden",
+    "now": "Jetzt sichern",
+    "done": "Gesichert",
+    "keepInfo": "Klarwert behält die letzten zehn Sicherungen und dazu ein Jahr lang eine aus jedem Monat. Vor jedem Update und jeder Wiederherstellung kommt eine dazu.",
+    "folder": "Zweite Kopie in einem eigenen Ordner",
+    "folderHint": "Schützt dich, wenn der Rechner kaputtgeht. Zum Beispiel in deiner Cloud oder auf einem USB-Stick. Lesen kann sie dort niemand.",
+    "folderChoose": "Ordner wählen",
+    "folderChange": "Ändern",
+    "folderForget": "Nicht mehr nutzen",
+    "folderMissing": "Gerade nicht erreichbar. Steckt der Stick, ist die Cloud verbunden?",
+    "copyFailed": "Gesichert, aber die zweite Kopie hat nicht geklappt. Ist der Ordner erreichbar?",
+    "restoreAuto": "Sicherung zurückholen",
+    "choose": "Auswählen",
+    "fileTitle": "Backup zum Mitnehmen",
+    "fileText": "Für den Umzug auf einen anderen Rechner oder zum Aufheben. Zugangsdaten sind nie dabei.",
+    "saveFile": "Speichern",
+    "openFile": "Datei öffnen",
+    "openHint": "Du siehst erst, was in der Datei steckt, bevor sie etwas ersetzt.",
+    "csvHint": "Jede Tabelle als eigene Datei, lesbar in Excel und Numbers. Die Dateien sind nicht verschlüsselt."
   }
 }

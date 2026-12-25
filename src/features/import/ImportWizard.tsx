@@ -1,287 +1,111 @@
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-} from "@/components/ui/dialog";
+import { useEffect, useRef } from "react";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { StepDots } from "@/components/StepDots";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatEur } from "@/lib/money";
-import { FileSelectionStep } from "./components/FileSelectionStep";
-import { HeaderConfirmStep } from "./components/HeaderConfirmStep";
-import { MappingStep } from "./components/MappingStep";
-import { AccountMappingStep } from "./components/AccountMappingStep";
+import { AccountsStep } from "./components/AccountsStep";
+import { ColumnsStep } from "./components/ColumnsStep";
+import { FileStep } from "./components/FileStep";
+import { HeaderStep } from "./components/HeaderStep";
 import { PreviewStep } from "./components/PreviewStep";
 import { ProgressStep } from "./components/ProgressStep";
 import { ResultStep } from "./components/ResultStep";
-import { useImportWizard, STEP_DOT_INDEX } from "./hooks/useImportWizard";
+import { useImportWizard, type ImportWizardOptions } from "./useImportWizard";
 
-export interface ImportWizardProps {
-  open: boolean;
-  assetId: number;
-  onOpenChange: (open: boolean) => void;
-  onCompleted: () => void;
-  forceMappingMode?: boolean;
+interface ImportWizardProps extends ImportWizardOptions {
+  /** In einer Anleitung schon gewählte Datei */
+  file?: File;
+  /** Öffnet die Anleitungen, wie man an die Datei kommt */
+  onShowGuides?: () => void;
 }
 
-export function ImportWizard({ open, assetId, onOpenChange, onCompleted, forceMappingMode }: ImportWizardProps) {
-  const wizard = useImportWizard({
-    open,
-    assetId,
-    onOpenChange,
-    onCompleted,
-    forceMappingMode,
-  });
+/** Kontoauszug einlesen: Datei wählen, Vorschau prüfen, fertig. Nachgefragt wird nur, was unklar ist. */
+export function ImportWizard({ file, onShowGuides, ...options }: ImportWizardProps) {
+  const wizard = useImportWizard(options);
+  const { t, step, busy, selectFile } = wizard;
+  const { onClose } = options;
 
-  const {
-    t,
-    CORE_ROLE_OPTIONS,
-    EXTRA_ROLE_LABELS,
-    step,
-    setStep,
-    selectedAssetId,
-    setSelectedAssetId,
-    file,
-    rawGrid,
-    rawPreviewLines,
-    headerRowIndex,
-    parsedFile,
-    balanceHint,
-    fileError,
-    dragOver,
-    setDragOver,
-    matchedProfileName,
-    roleByColumn,
-    setRoleByColumn,
-    dataTypeByColumn,
-    setDataTypeByColumn,
-    setHasManuallyEditedMapping,
-    mode,
-    setMode,
-    balanceInput,
-    setBalanceInput,
-    balanceUnknown,
-    setBalanceUnknown,
-    isFirstImport,
-    result,
-    multiResult,
-    useMultiAccount,
-    accountMapDraft,
-    setAccountMapDraft,
-    newAccountNames,
-    setNewAccountNames,
-    savingAccountMapping,
-    pendingAmountChanges,
-    setPendingAmountChanges,
-    progressPhase,
-    progressDone,
-    progressTotal,
-    accountAssets,
-    roleToIndex,
-    accountLabels,
-    previewRows,
-    autoDetectDataType,
-    applyMappingForHeaders,
-    handleFileSelected,
-    handleContinueFromStep1,
-    handleSelectHeaderRow,
-    mappingComplete,
-    mappingReason,
-    handleContinueFromStep2,
-    accountMappingComplete,
-    handleContinueFromAccountMapping,
-    handleRunImport,
-    executeImport,
-    handleClose,
-  } = wizard;
+  const startedWith = useRef<File | null>(null);
+  useEffect(() => {
+    if (!file || startedWith.current === file) return;
+    startedWith.current = file;
+    selectFile(file);
+  }, [file, selectFile]);
+
+  const failed = wizard.result?.status === "failed";
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex h-[90vh] w-[95vw] max-w-none flex-col p-0">
-        <DialogHeader className="shrink-0 border-b border-border px-6 py-4">
-          <DialogTitle>{t("import.title")}</DialogTitle>
-          <div className="flex justify-center pt-2">
-            <StepDots total={5} current={STEP_DOT_INDEX[step]} variant="current" />
-          </div>
+    <Dialog open onOpenChange={(open) => !open && step !== "progress" && onClose()}>
+      <DialogContent className="flex max-h-[90vh] max-w-[860px] flex-col gap-0 p-0">
+        <DialogHeader className="shrink-0 px-6 pb-3 pt-5">
+          <DialogTitle>{t(`import.steps.${step}.title`)}</DialogTitle>
+          <DialogDescription className={step === "progress" || step === "result" ? "sr-only" : undefined}>{t(`import.steps.${step}.description`)}</DialogDescription>
         </DialogHeader>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
-          {step === "file" && (
-            <FileSelectionStep
-              accountAssets={accountAssets}
-              selectedAssetId={selectedAssetId}
-              setSelectedAssetId={setSelectedAssetId}
-              dragOver={dragOver}
-              setDragOver={setDragOver}
-              file={file}
-              fileError={fileError}
-              parsedFile={parsedFile}
-              onFileSelected={(f) => { void handleFileSelected(f); }}
-            />
-          )}
-
-          {step === "headerConfirm" && (
-            <HeaderConfirmStep
-              rawPreviewLines={rawPreviewLines}
-              onSelectHeaderRow={(idx) => void handleSelectHeaderRow(idx)}
-            />
-          )}
-
-          {step === "mapping" && parsedFile && (
-            <MappingStep
-              parsedFile={parsedFile}
-              rawGrid={rawGrid}
-              headerRowIndex={headerRowIndex}
-              matchedProfileName={matchedProfileName}
-              roleByColumn={roleByColumn}
-              setRoleByColumn={setRoleByColumn}
-              dataTypeByColumn={dataTypeByColumn}
-              setDataTypeByColumn={setDataTypeByColumn}
-              setHasManuallyEditedMapping={setHasManuallyEditedMapping}
-              autoDetectDataType={autoDetectDataType}
-              applyMappingForHeaders={applyMappingForHeaders}
-              accountLabels={accountLabels}
-              mappingComplete={mappingComplete}
-              coreRoleOptions={CORE_ROLE_OPTIONS}
-              extraRoleLabels={EXTRA_ROLE_LABELS}
-            />
-          )}
-
-          {step === "accountMapping" && (
-            <AccountMappingStep
-              accountLabels={accountLabels}
-              accountMapDraft={accountMapDraft}
-              setAccountMapDraft={setAccountMapDraft}
-              accountAssets={accountAssets}
-              newAccountNames={newAccountNames}
-              setNewAccountNames={setNewAccountNames}
-            />
-          )}
-
-          {step === "preview" && parsedFile && (
-            <PreviewStep
-              matchedProfileName={matchedProfileName}
-              roleByColumn={roleByColumn}
-              setStep={setStep}
-              previewRows={previewRows}
-              useMultiAccount={useMultiAccount}
-              accountLabels={accountLabels}
-              parsedFile={parsedFile}
-              roleToIndex={roleToIndex}
-              accountMapDraft={accountMapDraft}
-              accountAssets={accountAssets}
-              mode={mode}
-              setMode={setMode}
-              isFirstImport={isFirstImport}
-              balanceInput={balanceInput}
-              setBalanceInput={setBalanceInput}
-              balanceUnknown={balanceUnknown}
-              setBalanceUnknown={setBalanceUnknown}
-              balanceHint={balanceHint}
-            />
-          )}
-
-          {step === "progress" && (
-            <ProgressStep
-              parsedFile={parsedFile}
-              matchedProfileName={matchedProfileName}
-              useMultiAccount={useMultiAccount}
-              accountMapDraft={accountMapDraft}
-              progressPhase={progressPhase}
-              progressDone={progressDone}
-              progressTotal={progressTotal}
-            />
-          )}
-
-          {step === "result" && (
-            <ResultStep
-              t={t}
-              result={result}
-              multiResult={multiResult}
-              accountAssets={accountAssets}
-            />
-          )}
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-5">
+          {step === "file" && <FileStep wizard={wizard} onShowGuides={onShowGuides} />}
+          {step === "header" && <HeaderStep wizard={wizard} />}
+          {step === "columns" && <ColumnsStep wizard={wizard} />}
+          {step === "accounts" && <AccountsStep wizard={wizard} />}
+          {step === "preview" && <PreviewStep wizard={wizard} />}
+          {step === "progress" && <ProgressStep wizard={wizard} />}
+          {step === "result" && <ResultStep wizard={wizard} />}
         </div>
 
-        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border px-6 py-4">
-          {step === "file" && (
-            <>
-              {!rawGrid && <span className="text-xs text-slate">Bitte zuerst eine Datei auswählen.</span>}
-              <Button onClick={() => void handleContinueFromStep1()} disabled={!rawGrid}>
-                Weiter
+        {step !== "progress" && step !== "file" && (
+          <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border px-6 py-4">
+            {step !== "result" && (
+              <Button variant="ghost" disabled={busy} onClick={() => wizard.setStep("file")}>
+                {t("import.file.otherFile")}
               </Button>
-            </>
-          )}
-          {step === "mapping" && (
-            <>
-              {mappingReason() && <span className="text-xs text-brick">{mappingReason()}</span>}
-              <Button onClick={() => void handleContinueFromStep2()} disabled={!!mappingReason()}>
-                Weiter
+            )}
+            {step === "columns" && (
+              <Button disabled={busy || !wizard.canConfirmColumns} onClick={wizard.confirmColumns}>
+                {options.editFormatOnly ? t("common.save") : t("import.next")}
               </Button>
-            </>
-          )}
-          {step === "accountMapping" && (
-            <>
-              {!accountMappingComplete() && (
-                <span className="text-xs text-brick">Bitte jeden Wert einem Konto zuordnen.</span>
-              )}
-              <Button
-                onClick={() => void handleContinueFromAccountMapping()}
-                disabled={!accountMappingComplete() || savingAccountMapping}
-              >
-                Weiter
+            )}
+            {step === "accounts" && (
+              <Button disabled={busy || !wizard.canConfirmAccounts} onClick={wizard.confirmAccounts}>
+                {t("import.next")}
               </Button>
-            </>
-          )}
-          {step === "preview" && (
-            <Button
-              onClick={() => void handleRunImport()}
-              disabled={!useMultiAccount && isFirstImport && !balanceUnknown && !balanceInput.trim()}
-            >
-              Import starten
-            </Button>
-          )}
-          {step === "result" && (result?.status === "failed" || multiResult?.status === "failed") && (
-            <>
-              <Button variant="ghost" onClick={handleClose}>
-                Schließen
+            )}
+            {step === "preview" && (
+              <Button disabled={busy || !wizard.canStart} onClick={wizard.start}>
+                {busy && <Loader2 className="animate-spin" />}
+                {t("import.preview.start", { count: wizard.preview?.parsed.length ?? 0 })}
               </Button>
-              <Button onClick={() => setStep("file")}>{t("import.file.otherFile")}</Button>
-            </>
-          )}
-          {step === "result" && (result?.status === "success" || multiResult?.status === "success") && (
-            <Button onClick={handleClose}>{t("import.result.done")}</Button>
-          )}
-        </div>
+            )}
+            {step === "result" && failed && (
+              <Button variant="ghost" onClick={() => wizard.setStep("file")}>
+                {t("import.file.otherFile")}
+              </Button>
+            )}
+            {step === "result" && <Button onClick={onClose}>{failed ? t("common.close") : t("import.result.done")}</Button>}
+          </div>
+        )}
       </DialogContent>
 
-      <Dialog open={!!pendingAmountChanges} onOpenChange={(open) => !open && setPendingAmountChanges(null)}>
+      <Dialog open={wizard.amountChanges !== null} onOpenChange={(open) => !open && wizard.setAmountChanges(null)}>
         <DialogContent className="max-w-[520px]">
           <DialogHeader>
-            <DialogTitle>{t("import.result.amountsChanged")}</DialogTitle>
+            <DialogTitle>{t("import.changes.title")}</DialogTitle>
+            <DialogDescription>{t("import.changes.description", { count: wizard.amountChanges?.length ?? 0 })}</DialogDescription>
           </DialogHeader>
-          <p className="text-sm text-slate">
-            {pendingAmountChanges?.length}{" "}
-            {pendingAmountChanges?.length === 1 ? "Buchung hat" : "Buchungen haben"} sich seit dem letzten Import im
-            Betrag geändert. Verwendungszweck/Empfänger werden in jedem Fall aktualisiert – wie soll mit dem
-            geänderten Betrag umgegangen werden?
-          </p>
-          <ul className="max-h-[240px] space-y-1.5 overflow-y-auto rounded-klein border border-border p-2 text-sm">
-            {pendingAmountChanges?.map((c) => (
-              <li key={c.external_id} className="flex items-center justify-between gap-3">
-                <span className="truncate text-charcoal">{c.counterparty}</span>
-                <span className="num shrink-0 text-slate">
-                  {formatEur(c.oldAmountCents)} → {formatEur(c.newAmountCents)}
+          <ul className="max-h-[240px] space-y-1.5 overflow-y-auto text-sm">
+            {wizard.amountChanges?.map((change, i) => (
+              <li key={i} className="flex items-center justify-between gap-3">
+                <span className="truncate text-ink">{change.counterparty}</span>
+                <span className="num shrink-0 text-subtle">
+                  {formatEur(change.oldAmountCents)} → {formatEur(change.newAmountCents)}
                 </span>
               </li>
             ))}
           </ul>
           <DialogFooter>
-            <Button variant="ghost" onClick={() => void executeImport(false)}>
-              Alten Betrag beibehalten
+            <Button variant="ghost" onClick={() => wizard.runNow(false)}>
+              {t("import.changes.keep")}
             </Button>
-            <Button onClick={() => void executeImport(true)}>{t("import.result.acceptNewAmount")}</Button>
+            <Button onClick={() => wizard.runNow(true)}>{t("import.changes.apply")}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

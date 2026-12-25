@@ -1,237 +1,96 @@
-import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
-import { TooltipHelp } from "@/components/TooltipHelp";
-import { FormattedEuroInput } from "./FormattedEuroInput";
-import EChartsReact from "echarts-for-react";
-import { formatEur, useCurrencySymbol } from "@/lib/money";
+import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
+import { Card } from "@/components/Card";
+import { LineChart } from "@/components/charts/LineChart";
+import { Segmented } from "@/components/ui/segmented";
 import type { Person } from "@/db/types";
+import { formatAxisAmount, formatEur, formatEurCompact } from "@/lib/money";
+import { calculateFire } from "@/lib/rechner/fire";
+import { euroText, numberText, toCents, toNumber, type Calculator } from "../useInputs";
+import { CalculatorLayout, EuroField, FieldRow, MoreFields, NumberField, ResultStrip, ResultTile, SelectField, SwitchField } from "./fields";
 
-export interface FireTabProps {
-  t: any;
-  persons: Person[] | undefined;
+export const fireDefaults = (taxRate: string) => ({
+  fireMode: "when_free", fireMonthlyNet: euroText(2_500), fireReturn: "6", fireInflation: "2", fireSwr: numberText(3.5), fireTax: taxRate, fireTeilfreistellung: true, fireCapital: euroText(50_000),
+  fireSavingsRate: euroText(800), fireTargetAge: "60", fireCapitalDepletion: false, firePersonId: "all",
+});
 
-  fireMode: "when_free" | "how_much";
-  setFireMode: (v: "when_free" | "how_much") => void;
-  fireMonthlyNet: string;
-  setFireMonthlyNet: (v: string) => void;
-  fireSavingsRate: string;
-  setFireSavingsRate: (v: string) => void;
-  fireTargetAge: string;
-  setFireTargetAge: (v: string) => void;
-  fireCapital: string;
-  setFireCapital: (v: string) => void;
-  fireReturn: string;
-  setFireReturn: (v: string) => void;
-  fireInflation: string;
-  setFireInflation: (v: string) => void;
-  fireSwr: string;
-  setFireSwr: (v: string) => void;
-  fireTax: string;
-  setFireTax: (v: string) => void;
-  fireTeilfreistellung: boolean;
-  setFireTeilfreistellung: (v: boolean) => void;
-  fireCapitalDepletion: boolean;
-  setFireCapitalDepletion: (v: boolean) => void;
-  firePersonId: string;
-  setFirePersonId: (v: string) => void;
-  fireResult: any;
-  fireChartOption: any;
+/** Alter der gewählten Person, sonst ein mittlerer Wert. */
+export function ageOf(persons: Person[] | undefined, id: string): number {
+  const born = persons?.find((p) => String(p.id) === id)?.birth_year;
+  return born ? new Date().getFullYear() - born : 35;
 }
 
-export function FireTab({
-  t,
-  persons,
+export function FireTab({ values: v, set, persons }: Calculator<ReturnType<typeof fireDefaults>> & { persons: Person[] | undefined }) {
+  const { t } = useTranslation("rechner");
+  const mode = v.fireMode === "how_much" ? "how_much" : "when_free";
+  const currentAge = ageOf(persons, v.firePersonId);
+  const result = useMemo(() => calculateFire({
+    mode,
+    monthlyNetIncomeCents: toCents(v.fireMonthlyNet),
+    expectedReturnPercent: toNumber(v.fireReturn, -20, 50),
+    inflationPercent: toNumber(v.fireInflation, -10, 50),
+    swrPercent: toNumber(v.fireSwr, 0, 100),
+    taxRatePercent: toNumber(v.fireTax, 0, 60),
+    teilfreistellung: v.fireTeilfreistellung,
+    currentCapitalCents: toCents(v.fireCapital),
+    monthlySavingsRateCents: toCents(v.fireSavingsRate),
+    targetAge: Math.round(toNumber(v.fireTargetAge, 1, 120)),
+    capitalDepletion: v.fireCapitalDepletion,
+    currentAge,
+  }), [v, mode, currentAge]);
+  const points = result.yearlyPoints;
 
-  fireMode,
-  setFireMode,
-  fireMonthlyNet,
-  setFireMonthlyNet,
-  fireSavingsRate,
-  setFireSavingsRate,
-  fireTargetAge,
-  setFireTargetAge,
-  fireCapital,
-  setFireCapital,
-  fireReturn,
-  setFireReturn,
-  fireInflation,
-  setFireInflation,
-  fireSwr,
-  setFireSwr,
-  fireTax,
-  setFireTax,
-  fireTeilfreistellung,
-  setFireTeilfreistellung,
-  fireCapitalDepletion,
-  setFireCapitalDepletion,
-  firePersonId,
-  setFirePersonId,
-  fireResult,
-  fireChartOption,
-}: FireTabProps) {
-  const currency = useCurrencySymbol();
   return (
-    <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
-      <div className="space-y-4 rounded-standard border border-border bg-card p-5">
-        <h2 className="text-sm font-semibold text-charcoal">{t("fire.title")}</h2>
-
-        <div className="space-y-1.5">
-          <Label>{t("fire.mode")}</Label>
-          <Select value={fireMode} onValueChange={(v: any) => setFireMode(v)}>
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="when_free">{t("fire.modes.when_free")}</SelectItem>
-              <SelectItem value="how_much">{t("fire.modes.how_much")}</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-1.5">
-            <Label>{t("fire.monthlyNet", { currency })}</Label>
-            <TooltipHelp text={t("fire.monthlyNetTooltip")} />
-          </div>
-          <FormattedEuroInput value={fireMonthlyNet} onChange={setFireMonthlyNet} />
-        </div>
-
-        {fireMode === "when_free" ? (
-          <div className="space-y-1.5">
-            <Label>{t("fire.savingsRate", { currency })}</Label>
-            <FormattedEuroInput value={fireSavingsRate} onChange={setFireSavingsRate} />
-          </div>
+    <CalculatorLayout title={t("common.inputs")} inputs={
+      <>
+        <Segmented label={t("fire.mode")} value={mode} onChange={(fireMode) => set({ fireMode })} options={[{ value: "when_free", label: t("fire.modes.when_free") }, { value: "how_much", label: t("fire.modes.how_much") }]} />
+        <EuroField label={t("fire.monthlyNet")} info={t("fire.monthlyNetTooltip")} value={v.fireMonthlyNet} onChange={(fireMonthlyNet) => set({ fireMonthlyNet })} />
+        <EuroField label={t("fire.capital")} value={v.fireCapital} onChange={(fireCapital) => set({ fireCapital })} />
+        {mode === "when_free" ? (
+          <EuroField label={t("fire.savingsRate")} value={v.fireSavingsRate} onChange={(fireSavingsRate) => set({ fireSavingsRate })} />
         ) : (
-          <div className="space-y-1.5">
-            <Label>{t("fire.targetAge")}</Label>
-            <Input value={fireTargetAge} onChange={(e) => setFireTargetAge(e.target.value)} />
-          </div>
+          <NumberField label={t("fire.targetAge")} unit={t("common.years")} value={v.fireTargetAge} onChange={(fireTargetAge) => set({ fireTargetAge })} />
         )}
-
-        <div className="space-y-1.5">
-          <Label>{t("fire.capital", { currency })}</Label>
-          <FormattedEuroInput value={fireCapital} onChange={setFireCapital} />
-        </div>
-
-        <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-1.5">
-            <Label>{t("fire.return")}</Label>
-            <div className="relative">
-              <Input value={fireReturn} onChange={(e) => setFireReturn(e.target.value)} />
-              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate">
-                %
-              </span>
-            </div>
-          </div>
-          <div className="space-y-1.5">
-            <Label>{t("fire.inflation")}</Label>
-            <div className="relative">
-              <Input value={fireInflation} onChange={(e) => setFireInflation(e.target.value)} />
-              <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate">
-                %
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-1.5">
-            <Label>{t("fire.swr")}</Label>
-            <TooltipHelp text={t("fire.swrTooltip")} />
-          </div>
-          <div className="relative">
-            <Input value={fireSwr} onChange={(e) => setFireSwr(e.target.value)} />
-            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate">%</span>
-          </div>
-        </div>
-
-        <div className="space-y-1.5">
-          <div className="flex items-center gap-1.5">
-            <Label>{t("fire.tax")}</Label>
-            <TooltipHelp text={t("fire.taxTooltip")} />
-          </div>
-          <div className="relative">
-            <Input value={fireTax} onChange={(e) => setFireTax(e.target.value)} />
-            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate">%</span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 pt-2">
-          <Switch
-            id="teilfreistellung"
-            checked={fireTeilfreistellung}
-            onCheckedChange={setFireTeilfreistellung}
-          />
-          <Label htmlFor="teilfreistellung" className="text-xs font-normal">
-            {t("fire.teilfreistellung")}
-          </Label>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Switch
-            id="capitalDepletion"
-            checked={fireCapitalDepletion}
-            onCheckedChange={setFireCapitalDepletion}
-          />
-          <Label htmlFor="capitalDepletion" className="text-xs font-normal">
-            {t("fire.capitalDepletion")}
-          </Label>
-        </div>
-
         {persons && persons.length > 0 && (
-          <div className="space-y-1.5 border-t border-border pt-4">
-            <Label>{t("fire.person")}</Label>
-            <Select value={firePersonId} onValueChange={setFirePersonId}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">{t("fire.personAll")}</SelectItem>
-                {persons.map((p) => (
-                  <SelectItem key={p.id} value={p.id.toString()}>
-                    {p.name} {p.birth_year ? `(${t("fire.result.personYears", { years: new Date().getFullYear() - p.birth_year })})` : ""}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <SelectField
+            label={t("fire.person")}
+            value={v.firePersonId}
+            onChange={(firePersonId) => set({ firePersonId })}
+            options={[{ value: "all", label: t("fire.personAll") }, ...persons.map((p) => ({ value: String(p.id), label: p.birth_year ? `${p.name} (${t("fire.result.personYears", { years: ageOf(persons, String(p.id)) })})` : p.name }))]}
+          />
         )}
-      </div>
-
-      <div className="space-y-6">
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div className="rounded-standard border border-border bg-card p-4">
-            <span className="text-xs text-slate">{t("fire.result.targetYearAge")}</span>
-            <div className="mt-1 text-xl font-bold text-charcoal">
-              {t("fire.result.yearAgeValue", { year: fireResult.fireYear, age: fireResult.fireAge })}
-            </div>
-            <span className="text-xs text-petrol">{t("fire.result.inYears", { count: fireResult.yearsToFire })}</span>
-          </div>
-          <div className="rounded-standard border border-border bg-card p-4">
-            <span className="text-xs text-slate">{t("fire.result.requiredCapital")}</span>
-            <div className="mt-1 text-xl font-bold text-charcoal">
-              {formatEur(fireResult.requiredCapitalCents)}
-            </div>
-          </div>
-          <div className="rounded-standard border border-border bg-card p-4">
-            <span className="text-xs text-slate">{t("fire.result.requiredSavingsRate")}</span>
-            <div className="mt-1 text-xl font-bold text-charcoal">
-              {t("fire.result.perMonth", { amount: formatEur(fireResult.monthlySavingsRateCents) })}
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-standard border border-border bg-card p-5">
-          <h3 className="mb-3 text-sm font-semibold text-charcoal">
-            {t("common.capitalCurve")}
-          </h3>
-          <div className="h-[300px]">
-            <EChartsReact option={fireChartOption} style={{ height: "100%", width: "100%" }} />
-          </div>
-        </div>
-      </div>
-    </div>
+        <MoreFields label={t("common.more")}>
+          <FieldRow>
+            <NumberField label={t("fire.return")} info={t("fire.returnTooltip")} value={v.fireReturn} onChange={(fireReturn) => set({ fireReturn })} />
+            <NumberField label={t("fire.inflation")} value={v.fireInflation} onChange={(fireInflation) => set({ fireInflation })} />
+            <NumberField label={t("fire.swr")} info={t("fire.swrTooltip")} value={v.fireSwr} onChange={(fireSwr) => set({ fireSwr })} />
+            <NumberField label={t("fire.tax")} info={t("fire.taxTooltip")} value={v.fireTax} onChange={(fireTax) => set({ fireTax })} />
+          </FieldRow>
+          <SwitchField label={t("fire.teilfreistellung")} info={t("fire.teilfreistellungTooltip")} checked={v.fireTeilfreistellung} onChange={(fireTeilfreistellung) => set({ fireTeilfreistellung })} />
+          <SwitchField label={t("fire.capitalDepletion")} info={t("fire.capitalDepletionTooltip")} checked={v.fireCapitalDepletion} onChange={(fireCapitalDepletion) => set({ fireCapitalDepletion })} />
+        </MoreFields>
+      </>
+    }>
+      <ResultStrip>
+        <ResultTile label={t("fire.result.targetYearAge")} value={String(result.fireYear)} note={t("fire.result.inYears", { count: result.yearsToFire, age: result.fireAge })} />
+        <ResultTile label={t("fire.result.requiredCapital")} value={formatEurCompact(result.requiredCapitalCents)} />
+        <ResultTile label={t("fire.result.requiredSavingsRate")} value={formatEurCompact(result.monthlySavingsRateCents)} note={t("common.perMonth")} />
+      </ResultStrip>
+      <Card title={t("common.capitalCurve")}>
+        <LineChart
+          labels={points.map((p) => String(p.year))}
+          series={[
+            { name: t("common.capital"), color: 1, values: points.map((p) => p.totalCents) },
+            { name: t("common.contributions"), color: "subtle", values: points.map((p) => p.contributionsCents) },
+          ]}
+          extraRows={(i) => [{ name: t("common.growth"), value: formatEur(points[i].growthCents), strong: true }]}
+          label={t("common.capitalCurve")}
+          height={300}
+          zeroBased
+          format={formatEur}
+          formatAxis={formatAxisAmount}
+        />
+      </Card>
+    </CalculatorLayout>
   );
 }

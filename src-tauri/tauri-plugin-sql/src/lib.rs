@@ -34,6 +34,20 @@ use std::collections::HashMap;
 #[derive(Default)]
 pub struct DbInstances(pub RwLock<HashMap<String, DbPool>>);
 
+/// Klarwert (angepasst): Schlüssel der Datenbank in der Form `x'…'`. Die App setzt ihn nach dem
+/// Entsperren. Ohne ihn lässt sich keine Datenbank öffnen.
+#[derive(Default)]
+pub struct DatabaseKey(pub std::sync::Mutex<Option<String>>);
+
+/// Klarwert (angepasst): Schließt die Datenbank vollständig, zum Beispiel beim Sperren.
+pub async fn close_all<R: Runtime>(app: &tauri::AppHandle<R>) {
+    let instances = app.state::<DbInstances>();
+    let mut instances = instances.0.write().await;
+    for (_, pool) in instances.drain() {
+        pool.close().await;
+    }
+}
+
 #[derive(Serialize)]
 #[serde(untagged)]
 pub(crate) enum LastInsertId {
@@ -164,6 +178,7 @@ impl Builder {
                     drop(lock);
 
                     app.manage(instances);
+                    app.manage(DatabaseKey::default());
                     app.manage(Migrations(Mutex::new(
                         self.migrations.take().unwrap_or_default(),
                     )));

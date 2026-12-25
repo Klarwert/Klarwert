@@ -1,141 +1,81 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor, act } from "@testing-library/react";
-import { ImportWizard } from "./ImportWizard";
-import { I18nextProvider } from "react-i18next";
-import i18n from "@/i18n";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { __setTestDatabase, getDb } from "@/db/client";
+import { resetDatabase } from "@/db/migrate";
+import { listAssets } from "@/db/repositories/assets";
+import { listImportProfiles } from "@/db/repositories/importProfiles";
+import "@/i18n";
+import { createSqliteTestDatabase } from "@/test/sqliteTestDb";
+import { ImportWizard } from "./ImportWizard";
 
-// Mocking external dependencies
-vi.mock("@/hooks/useAssets", () => ({
-  useAssets: () => ({ data: [{ id: 1, name: "Girokonto", currency: "EUR" }] }),
-}));
+beforeEach(async () => {
+  __setTestDatabase(createSqliteTestDatabase());
+  await resetDatabase();
+});
 
-vi.mock("@/hooks/usePersons", () => ({
-  usePersons: () => ({ data: [] }),
-}));
+function open(options: Partial<Parameters<typeof ImportWizard>[0]> = {}) {
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <ImportWizard assetId={null} newAccount={{ name: "Hausbank", type: "giro" }} onCompleted={vi.fn()} onClose={vi.fn()} {...options} />
+    </QueryClientProvider>,
+  );
+}
 
-vi.mock("@/db/repositories/assets", () => ({
-  createAsset: vi.fn().mockResolvedValue(2),
-}));
+function choose(name: string, lines: string[]) {
+  const input = document.querySelector<HTMLInputElement>("input[type=file]")!;
+  fireEvent.change(input, { target: { files: [new File([lines.join("\n")], name)] } });
+}
 
-vi.mock("@/db/repositories/valueHistory", () => ({
-  getAnchor: vi.fn().mockResolvedValue(null),
-}));
+const transactions = async () =>
+  (await getDb()).select<{ booking_date: string; counterparty: string; amount_cents: number }[]>(
+    "select booking_date, counterparty, amount_cents from transactions order by booking_date",
+  );
 
-vi.mock("@/db/repositories/importProfiles", () => ({
-  findByFingerprint: vi.fn().mockResolvedValue({
-    id: 99,
-    name: "Mock Profile",
-    column_map_json: {
-      date: "Datum",
-      amount: "Betrag",
-      counterparty: "Empfänger",
-      purpose: "Zweck"
-    }
-  }),
-  createImportProfile: vi.fn().mockReturnValue(1),
-  updateImportProfile: vi.fn(),
-  listAccountMapForProfile: vi.fn().mockReturnValue([]),
-  setAccountMapping: vi.fn(),
-}));
+describe("Import eines Kontoauszugs", () => {
+  it("bekannte Spalten: von der Datei direkt zur Vorschau und ins neue Konto", async () => {
+    open();
+    choose("umsaetze.csv", ["Buchungstag;Betrag;Empfänger;Verwendungszweck", "02.11.2026;-42,50;Supermarkt;Einkauf", "03.11.2026;2.750,10;Arbeitgeber GmbH;Gehalt"]);
 
-vi.mock("@/lib/import/runImport", () => ({
-  runImport: vi.fn().mockResolvedValue({
-    status: "success",
-    transactionsImported: 2,
-    transactionsUpdated: 0,
-    transactionsSkipped: 0,
-    ignoredRows: 0,
-    errors: [],
-  }),
-  runMultiAccountImport: vi.fn().mockResolvedValue({
-    status: "success",
-    transactionsImported: 2,
-    transactionsUpdated: 0,
-    transactionsSkipped: 0,
-    ignoredRows: 0,
-    errors: [],
-    accountCreationErrors: [],
-  }),
-  detectBankAccountLabels: vi.fn().mockReturnValue(["DE123"]),
-  detectAmountChanges: vi.fn().mockReturnValue([]),
-  detectAmountChangesMultiAccount: vi.fn().mockReturnValue([]),
-  parseRows: vi.fn().mockReturnValue([]),
-}));
+    const start = await screen.findByRole("button", { name: "2 Buchungen importieren" });
+    expect(start).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Heutiger Kontostand"), { target: { value: "5.000,00" } });
+    expect(start).toBeEnabled();
+    fireEvent.click(start);
 
-describe("ImportWizard", () => {
-  let queryClient: QueryClient;
-
-  beforeEach(() => {
-    queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
-    vi.clearAllMocks();
+    expect(await screen.findByText("2 neue Buchungen")).toBeInTheDocument();
+    expect((await listAssets()).map((a) => [a.name, a.account_type])).toEqual([["Hausbank", "giro"]]);
+    expect(await transactions()).toEqual([
+      { booking_date: "2026-11-02", counterparty: "Supermarkt", amount_cents: -4250 },
+      { booking_date: "2026-11-03", counterparty: "Arbeitgeber GmbH", amount_cents: 275010 },
+    ]);
+    // Was von selbst erkannt wird, braucht keine gespeicherte Zuordnung.
+    expect((await listImportProfiles()).filter((p) => !p.is_builtin)).toHaveLength(0);
   });
 
-  const renderWizard = () => {
-    return render(
-      <QueryClientProvider client={queryClient}>
-        <I18nextProvider i18n={i18n}>
-          <ImportWizard open={true} assetId={1} onOpenChange={vi.fn()} onCompleted={vi.fn()} />
-        </I18nextProvider>
-      </QueryClientProvider>
-    );
-  };
+  it("unbekannte Spalten: fragt nach und merkt sich die Zuordnung", async () => {
+    open();
+    choose("tagebuch.csv", ["Tag;Euro;Wer;Wofür genau", "02.11.2026;-42,50;Laden;Einkauf am Montag"]);
+    expect(await screen.findByText("Was steht in welcher Spalte?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Weiter" }));
+    expect(await screen.findByText("Stimmt das so?")).toBeInTheDocument();
+    expect((await listImportProfiles()).filter((p) => !p.is_builtin).map((p) => p.name)).toEqual(["Hausbank (eigene Zuordnung)"]);
+  });
 
-  it("durchläuft den gesamten Import-Prozess", async () => {
-    renderWizard();
+  it("Kreditkarte ohne Minus: dreht das Vorzeichen um", async () => {
+    open({ newAccount: { name: "Karte", type: "kreditkarte" } });
+    choose("karte.csv", ["Datum;Beschreibung;Betrag", "02.11.2026;Supermarkt;42,50", "03.11.2026;Tankstelle;60,00"]);
+    expect(await screen.findByRole("switch", { name: "Vorzeichen umdrehen" })).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "Weiß ich gerade nicht" }));
+    fireEvent.click(screen.getByRole("button", { name: "2 Buchungen importieren" }));
+    await waitFor(async () => expect((await transactions()).map((r) => r.amount_cents)).toEqual([-4250, -6000]));
+  });
 
-    // 1. Datei wählen
-    const fileInput = document.querySelector("input[type=file]") as HTMLInputElement;
-    const fileContent = "Datum,Betrag,Empfänger,Zweck\n01.01.2024,100.00,ALDI,Dies ist ein sehr langer Verwendungszweck";
-    const file = new File([fileContent], "test.csv", { type: "text/csv" });
-    Object.defineProperty(fileInput, "files", { value: [file] });
-    fireEvent.change(fileInput);
-
-    // 2. Erwartet Wechsel zum Mapping-Schritt
-    let weiterBtn1: HTMLElement | null = null;
-    await waitFor(() => {
-      weiterBtn1 = screen.getByRole("button", { name: /Weiter/i });
-      expect(weiterBtn1).not.toBeDisabled();
-    }, { timeout: 2000 });
-    
-    if (weiterBtn1) {
-      act(() => {
-        fireEvent.click(weiterBtn1!);
-      });
-    }
-
-    // 3. Erwartet Wechsel zum Preview-Schritt
-    let weiterBtn2: HTMLElement | null = null;
-    await waitFor(() => {
-      weiterBtn2 = screen.getByRole("button", { name: /Weiter/i });
-      expect(weiterBtn2).not.toBeDisabled();
-    }, { timeout: 2000 });
-    
-    if (weiterBtn2) {
-      act(() => {
-        fireEvent.click(weiterBtn2!);
-      });
-    }
-
-    // 4. Zusammenfassung (PreviewStep)
-    const importStartBtn = await screen.findByRole("button", { name: /Import starten/i });
-    expect(importStartBtn).not.toBeNull();
-    
-    // Balance bypass klicken
-    const unknownBtn = await screen.findByRole("button", { name: /Weiß ich gerade nicht/i });
-    act(() => {
-      fireEvent.click(unknownBtn);
-    });
-
-    expect(importStartBtn).not.toBeDisabled();
-    act(() => {
-      fireEvent.click(importStartBtn);
-    });
-
-    // 5. ResultStep
-    const closeBtn = await screen.findByRole("button", { name: /Fertig/i });
-    expect(closeBtn).not.toBeNull();
+  it("sagt bei falschen Dateien, was zu tun ist", async () => {
+    open();
+    choose("auszug.pdf", ["%PDF"]);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Ein PDF kann Klarwert nicht lesen");
+    choose("depot.csv", ["Datum;Typ;ISIN;Stück;Kurs", "02.11.2026;Kauf;IE00B4L5Y983;1;100,00"]);
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("aus einem Depot"));
   });
 });

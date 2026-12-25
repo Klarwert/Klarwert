@@ -9,6 +9,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Segmented } from "@/components/ui/segmented";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import {
   Select,
@@ -17,53 +18,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import * as Icons from "lucide-react";
+import { categoryIcon, COLOR_SWATCHES, ICON_CHOICES } from "@/lib/categoryStyle";
 import { useCategories } from "@/hooks/useCategories";
 import { createCategory, updateCategory, getCategoryAliases, addCategoryAlias, removeCategoryAlias } from "@/db/repositories/categories";
-import type { Category } from "@/db/types";
+import type { Category, CategoryDirection } from "@/db/types";
 import { toast } from "sonner";
 import { X, Plus } from "lucide-react";
 import { showErrorToast } from "@/lib/errorToast";
 import { useTranslation } from "react-i18next";
-
-// Eigene, deutlich abgegrenzte Palette für Kategorie-Icons – bewusst getrennt von den 6 semantischen
-// Statusfarben (chartColors: petrol/petrolLight/sage/brick/gold/slate), die für Vorzeichen/Zustand
-// reserviert bleiben. Vorher überschnitten sich mehrere Einträge hier exakt mit diesen Statusfarben
-// (siehe Bugfix-Runde 3, Punkt 6).
-const COLOR_SWATCHES = [
-  "#2f6b63",
-  "#c9a44f",
-  "#7aa662",
-  "#4e8d7c",
-  "#3f7d4e",
-  "#5f7a9e",
-  "#c07a4a",
-  "#4a6fa5",
-  "#2e6e5e",
-  "#8a5fa0",
-  "#3e8fa3",
-  "#55606a",
-  "#a9724f",
-];
-
-const ICON_CHOICES = [
-  "home",
-  "baby",
-  "shopping-basket",
-  "heart-pulse",
-  "banknote",
-  "shield",
-  "ticket",
-  "car",
-  "piggy-bank",
-  "shopping-bag",
-  "plane",
-  "landmark",
-  "star",
-  "gift",
-  "briefcase",
-  "book",
-];
 
 interface CategoryEditorModalProps {
   open: boolean;
@@ -78,6 +40,7 @@ export function CategoryEditorModal({ open, category, onOpenChange, onSaved }: C
   const topLevel = (categories ?? []).filter((c) => c.parent_id === null);
 
   const [level, setLevel] = useState<"parent" | "child">("parent");
+  const [direction, setDirection] = useState<CategoryDirection>("ausgabe");
   const [name, setName] = useState("");
   const [color, setColor] = useState(COLOR_SWATCHES[0]);
   const [icon, setIcon] = useState(ICON_CHOICES[0]);
@@ -92,6 +55,7 @@ export function CategoryEditorModal({ open, category, onOpenChange, onSaved }: C
     if (!open) return;
     if (category) {
       setLevel(category.parent_id ? "child" : "parent");
+      setDirection(category.direction);
       setName(category.name);
       setColor(category.color);
       setIcon(category.icon ?? ICON_CHOICES[0]);
@@ -103,6 +67,7 @@ export function CategoryEditorModal({ open, category, onOpenChange, onSaved }: C
       }
     } else {
       setLevel("parent");
+      setDirection("ausgabe");
       setName("");
       setColor(COLOR_SWATCHES[0]);
       setIcon(ICON_CHOICES[0]);
@@ -124,6 +89,7 @@ export function CategoryEditorModal({ open, category, onOpenChange, onSaved }: C
           color: level === "parent" ? color : undefined,
           icon: level === "parent" ? icon : null,
           parent_id: level === "child" ? parentId : null,
+          direction: level === "parent" ? direction : undefined,
         });
       } else {
         await createCategory({
@@ -131,6 +97,7 @@ export function CategoryEditorModal({ open, category, onOpenChange, onSaved }: C
           color: level === "parent" ? color : (categories?.find((c) => c.id === parentId)?.color ?? color),
           icon: level === "parent" ? icon : null,
           parent_id: level === "child" ? parentId : null,
+          direction,
         });
       }
       toast.success(t("app:common.success"));
@@ -143,9 +110,7 @@ export function CategoryEditorModal({ open, category, onOpenChange, onSaved }: C
     }
   }
 
-  const IconPreview = (Icons as unknown as Record<string, Icons.LucideIcon>)[
-    icon.replace(/(^|-)([a-z])/g, (_, _sep, c) => c.toUpperCase())
-  ];
+  const IconPreview = categoryIcon(icon);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -198,22 +163,34 @@ export function CategoryEditorModal({ open, category, onOpenChange, onSaved }: C
           {level === "parent" && (
             <>
               <div className="space-y-1.5">
+                <Label>{t("categories.direction")}</Label>
+                <div>
+                  <Segmented
+                    label={t("categories.direction")}
+                    value={direction}
+                    options={[
+                      { value: "ausgabe", label: t("categories.expense") },
+                      { value: "einnahme", label: t("categories.income") },
+                    ]}
+                    onChange={setDirection}
+                  />
+                </div>
+              </div>
+              <div className="space-y-1.5">
                 <Label>{t("categories.icon")}</Label>
                 <div className="grid grid-cols-8 gap-2">
                   {ICON_CHOICES.map((name) => {
-                    const Comp = (Icons as unknown as Record<string, Icons.LucideIcon>)[
-                      name.replace(/(^|-)([a-z])/g, (_, _sep, c) => c.toUpperCase())
-                    ];
+                    const Comp = categoryIcon(name);
                     return (
                       <button
                         key={name}
                         type="button"
                         onClick={() => setIcon(name)}
-                        className={`flex size-8 items-center justify-center rounded-klein border ${
-                          icon === name ? "border-petrol bg-petrol/10" : "border-border"
+                        className={`flex size-8 items-center justify-center rounded-control border ${
+                          icon === name ? "border-brand bg-brand/10" : "border-border"
                         }`}
                       >
-                        {Comp && <Comp className="size-4" />}
+                        <Comp className="size-4" />
                       </button>
                     );
                   })}
@@ -235,7 +212,7 @@ export function CategoryEditorModal({ open, category, onOpenChange, onSaved }: C
                 </div>
               </div>
               {IconPreview && (
-                <div className="flex items-center gap-2 text-sm text-slate">
+                <div className="flex items-center gap-2 text-sm text-subtle">
                   {t("rules.preview", { count: ""}).replace(" ( Treffer)", "").replace(" ()", "")}: <IconPreview className="size-4" style={{ color }} /> {name || t("categories.addBtn")}
                 </div>
               )}
@@ -256,7 +233,7 @@ export function CategoryEditorModal({ open, category, onOpenChange, onSaved }: C
                   <button
                     type="button"
                     aria-label={`Alias '${alias}' entfernen`}
-                    className="text-slate hover:text-brick"
+                    className="text-subtle hover:text-negative"
                     onClick={() => {
                       void (async () => {
                         await removeCategoryAlias(category.id, alias);
@@ -312,10 +289,10 @@ export function CategoryEditorModal({ open, category, onOpenChange, onSaved }: C
         )}
         <DialogFooter>
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
-            Abbrechen
+            {t("app:common.cancel")}
           </Button>
           <Button onClick={() => void handleSubmit()} disabled={submitting || !name.trim()}>
-            Speichern
+            {t("app:common.save")}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -18,8 +18,8 @@ import { normalizeString } from "@/lib/stringNormalization";
 
 interface AufraeumModusProps {
   open: boolean;
-  dateFrom: string;
-  dateTo: string;
+  dateFrom: string | undefined;
+  dateTo: string | undefined;
   assetId?: number | null;
   personId?: number | null;
   onOpenChange: (open: boolean) => void;
@@ -188,7 +188,7 @@ export function AufraeumModus({ open, dateFrom, dateTo, assetId, personId, onOpe
       <DialogContent className="flex h-[85vh] w-[90vw] max-w-[900px] flex-col p-0">
         <div className="flex shrink-0 items-center justify-between border-b border-border px-6 py-4">
           <div className="flex-1">
-            <p className="text-sm text-charcoal">
+            <p className="text-sm text-ink">
               {phase === "stapel" ? t("cleanup.phase1") : t("cleanup.phase2")} ({index + 1} {t("cleanup.of")} {currentTotalCount})
             </p>
             <Progress value={currentTotalCount ? ((index + 1) / currentTotalCount) * 100 : 0} className="mt-1 h-1.5" />
@@ -204,12 +204,12 @@ export function AufraeumModus({ open, dateFrom, dateTo, assetId, personId, onOpe
         </div>
 
         <div className="flex-1 overflow-y-auto p-8">
-          {loading && <p className="text-sm text-slate">{t("app:common.loading")}</p>}
+          {loading && <p className="text-sm text-subtle">{t("app:common.loading")}</p>}
 
           {!loading && (finished || items.length === 0) && (
             <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
-              <h2 className="font-heading text-xl text-charcoal">{t("cleanup.allDone")}</h2>
-              <p className="text-sm text-slate">
+              <h2 className="font-semibold tracking-tight text-xl text-ink">{t("cleanup.allDone")}</h2>
+              <p className="text-sm text-subtle">
                 {t("cleanup.stats", { categorized: categorizedCount, rules: rulesCreatedCount })}
               </p>
               <Button className="mt-4" onClick={handleClose}>
@@ -223,17 +223,17 @@ export function AufraeumModus({ open, dateFrom, dateTo, assetId, personId, onOpe
               <div className="text-center">
                 {phase === "einzeln" && currentSingle && (
                   <>
-                    <p className="text-xs text-slate">{formatDate(currentSingle.booking_date, dateDisplayFormat)}</p>
-                    <h2 className="font-heading text-2xl text-charcoal">{currentSingle.counterparty}</h2>
-                    {currentSingle.purpose && <p className="mt-1 text-sm text-slate">{currentSingle.purpose}</p>}
-                    <p className="num mt-2 text-xl text-charcoal">{formatEur(currentSingle.amount_cents)}</p>
+                    <p className="text-xs text-subtle">{formatDate(currentSingle.booking_date, dateDisplayFormat)}</p>
+                    <h2 className="font-semibold tracking-tight text-2xl text-ink">{currentSingle.counterparty}</h2>
+                    {currentSingle.purpose && <p className="mt-1 text-sm text-subtle">{currentSingle.purpose}</p>}
+                    <p className="num mt-2 text-xl text-ink">{formatEur(currentSingle.amount_cents)}</p>
                   </>
                 )}
                 {phase === "stapel" && currentGroup && (
                   <>
-                    <p className="text-xs font-semibold text-petrol mb-1">{t("cleanup.uncategorizedCount", { count: currentGroup.length })}</p>
-                    <h2 className="font-heading text-2xl text-charcoal">{currentGroup[0].counterparty}</h2>
-                    <p className="mt-1 text-sm text-slate">{t("cleanup.examplePurpose")}: {currentGroup[0].purpose || t("cleanup.noPurpose")}</p>
+                    <p className="text-xs font-semibold text-brand mb-1">{t("cleanup.uncategorizedCount", { count: currentGroup.length })}</p>
+                    <h2 className="font-semibold tracking-tight text-2xl text-ink">{currentGroup[0].counterparty}</h2>
+                    <p className="mt-1 text-sm text-subtle">{t("cleanup.examplePurpose")}: {currentGroup[0].purpose || t("cleanup.noPurpose")}</p>
                     <div className="mt-4 flex items-center justify-center gap-2">
                       <Checkbox 
                         id="createRule" 
@@ -271,7 +271,7 @@ export function AufraeumModus({ open, dateFrom, dateTo, assetId, personId, onOpe
               />
               
               {suggestedCategoryId !== null && (
-                <p className="text-center text-xs text-slate mt-2">
+                <p className="text-center text-xs text-subtle mt-2">
                   ({t("cleanup.suggestedBecause")})
                 </p>
               )}

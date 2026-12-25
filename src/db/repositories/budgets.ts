@@ -1,5 +1,6 @@
 import { getDb } from "@/db/client";
 import { getPeriodRange, shiftPeriod, type PeriodType } from "@/lib/periods";
+import { FLOW_SQL } from "./flows";
 import { logOperation } from "./operations";
 
 export interface Budget {
@@ -92,10 +93,7 @@ async function spentForPeriod(
        and t.booking_date >= $1
        and t.booking_date <= $2
        and t.category_id in (${placeholders})
-       and t.amount_cents < 0
-       and t.is_transfer = 0
-       and t.is_saving = 0
-       and t.exclude_from_stats = 0
+       and ${FLOW_SQL.expense}
        ${assetFilter.clause ? `and ${assetFilter.clause}` : ""}`,
     [period.from, period.to, ...categoryIds, ...assetFilter.params],
   );

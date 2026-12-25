@@ -112,10 +112,10 @@ export function SteuerThemaEditorModal({
 
             <div className="space-y-2">
               <Label>{t("editor.categories")}</Label>
-              <div className="max-h-[220px] overflow-y-auto rounded-klein border border-border p-3">
+              <div className="max-h-[220px] overflow-y-auto rounded-control border border-border p-3">
                 {groups.map((group) => (
                   <div key={group.parent.id} className="mb-3 last:mb-0">
-                    <label className="flex items-center gap-2 text-sm font-medium text-charcoal">
+                    <label className="flex items-center gap-2 text-sm font-medium text-ink">
                       <Checkbox
                         checked={categoryIds.includes(group.parent.id)}
                         onCheckedChange={(checked) => toggleCategory(group.parent.id, checked === true)}
@@ -126,7 +126,7 @@ export function SteuerThemaEditorModal({
                       {group.options
                         .filter((option) => option.category.id !== group.parent.id)
                         .map((option) => (
-                          <label key={option.category.id} className="flex items-center gap-2 text-sm text-slate">
+                          <label key={option.category.id} className="flex items-center gap-2 text-sm text-subtle">
                             <Checkbox
                               checked={categoryIds.includes(option.category.id)}
                               onCheckedChange={(checked) => toggleCategory(option.category.id, checked === true)}
@@ -163,7 +163,7 @@ export function SteuerThemaEditorModal({
                 {keywords.map((keyword) => (
                   <span
                     key={keyword}
-                    className="inline-flex items-center gap-1 rounded-klein bg-paper px-2.5 py-1 text-xs text-charcoal"
+                    className="inline-flex items-center gap-1 rounded-control bg-fill px-2.5 py-1 text-xs text-ink"
                   >
                     {keyword}
                     <button
@@ -174,7 +174,7 @@ export function SteuerThemaEditorModal({
                     </button>
                   </span>
                 ))}
-                {keywords.length === 0 && <span className="text-xs text-slate">{t("editor.noKeywords")}</span>}
+                {keywords.length === 0 && <span className="text-xs text-subtle">{t("editor.noKeywords")}</span>}
               </div>
             </div>
           </div>

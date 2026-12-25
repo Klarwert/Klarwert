@@ -1,0 +1,54 @@
+{
+  "title": "Feedback & Mitmachen",
+  "description": "Klarwert wird von den Menschen besser, die es benutzen. Programmieren musst du dafür nicht.",
+  "back": "Zurück",
+  "continue": "Weiter auf GitHub",
+  "asChange": "Direkt als Änderung einreichen",
+  "public": "Du siehst im Browser noch einmal alles, bevor du es abschickst. Der Beitrag ist öffentlich, und du brauchst ein kostenloses Konto bei GitHub.",
+  "menu": {
+    "bug": {
+      "title": "Etwas funktioniert nicht",
+      "hint": "Ein Fehler, eine unverständliche Meldung oder eine veraltete Anleitung"
+    },
+    "idea": {
+      "title": "Idee oder Wunsch",
+      "hint": "Was dir fehlt oder einfacher sein könnte"
+    },
+    "bank": {
+      "title": "Bankdatei vorschlagen",
+      "hint": "Damit Klarwert die Dateien deiner Bank bei allen erkennt"
+    },
+    "merchants": {
+      "title": "Händler vorschlagen",
+      "hint": "Deine Zuordnungen für alle, ohne Beträge und Kontodaten"
+    }
+  },
+  "report": {
+    "bug": {
+      "question": "Was hast du gemacht, was kam heraus, und was hast du erwartet?",
+      "placeholder": "Ich wollte meinen Kontoauszug importieren. Nach dem Klick auf „Weiter“ kam …"
+    },
+    "idea": {
+      "question": "In welcher Situation fehlt dir etwas?",
+      "placeholder": "Ich möchte sehen, wie viel mein Urlaub gekostet hat, obwohl …"
+    },
+    "details": "Dazu kommen nur die Version ({{version}}) und dein System ({{system}}).",
+    "personal": "Das sieht nach Kontodaten oder einer E-Mail-Adresse aus. Nimm sie bitte heraus, denn der Beitrag ist öffentlich.",
+    "copy": "Text kopieren",
+    "copied": "Text kopiert"
+  },
+  "bank": {
+    "description": "Wähle eine Datei, die du bei deiner Bank heruntergeladen hast. Kennt Klarwert ihren Aufbau noch nicht, öffnet sich der Import. Ordne dort die Spalten zu, danach kannst du den Aufbau für alle vorschlagen.",
+    "file": "Datei hier ablegen oder auswählen",
+    "fileHint": "CSV oder Excel. Deine Buchungen bleiben auf deinem Computer.",
+    "known": "Diese Datei erkennt Klarwert schon von selbst. Du kannst sie einfach importieren.",
+    "notShareable": "In den Spaltennamen dieser Datei stehen Daten statt Überschriften. Deshalb lässt sich ihr Aufbau nicht teilen.",
+    "name": "Von welcher Bank ist die Datei?",
+    "namePlaceholder": "Zum Beispiel Sparda-Bank",
+    "shared": "Geteilt werden nur die Namen der Spalten und ihre Bedeutung:",
+    "noBookings": "Die Beispielzeile ist erfunden, keine deiner Buchungen ist dabei.",
+    "offer": "Hilf anderen mit derselben Bank",
+    "offerHint": "Klarwert kannte diese Datei noch nicht. Schlag ihren Aufbau vor, dann klappt es bei allen von selbst.",
+    "offerButton": "Ansehen"
+  }
+}

@@ -1,10 +1,9 @@
+import { hideAmountsInText } from "@/lib/money";
 import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, AlertTriangle, Bell, Check, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { useNavigationStore } from "@/stores/navigationStore";
-import { useUiStore } from "@/stores/uiStore";
 import {
   archiveNotification,
   checkSystemNotifications,
@@ -15,45 +14,21 @@ import {
 } from "@/db/repositories/notifications";
 import type { NotificationItem, NotificationPriority } from "@/db/types";
 import { useTranslation } from "react-i18next";
-import { formatDate } from "@/lib/dates";
+import { formatDate, timestampToIsoDate, timestampToTime } from "@/lib/dates";
 import { useSettingsStore } from "@/stores/settingsStore";
+import { useOpenNotification } from "./useOpenNotification";
 
 function PriorityIcon({ priority }: { priority: NotificationPriority }) {
-  if (priority === "critical") return <AlertCircle className="size-4 shrink-0 text-brick" />;
-  if (priority === "warning") return <AlertTriangle className="size-4 shrink-0 text-amber-500" />;
-  return <Info className="size-4 shrink-0 text-petrol" />;
-}
-
-function getNavigationPage(type: string): "vermoegen" | "vertraege" | "transaktionen" | "budgets" | "sammlungen" | "uebersicht" {
-  switch (type) {
-    case "import_reminder":
-    case "balance_mismatch":
-    case "import_failed":
-      return "vermoegen";
-    case "contract_detected":
-    case "price_change":
-    case "contract_ended":
-      return "vertraege";
-    case "transfer_detected":
-      return "transaktionen";
-    case "budget_80":
-    case "budget_exceeded":
-      return "budgets";
-    case "sparzweck_reached":
-      return "sammlungen";
-    case "own_account_suggestion":
-      return "vermoegen";
-    default:
-      return "uebersicht";
-  }
+  if (priority === "critical") return <AlertCircle className="size-4 shrink-0 text-negative" />;
+  if (priority === "warning") return <AlertTriangle className="size-4 shrink-0 text-warning" />;
+  return <Info className="size-4 shrink-0 text-brand" />;
 }
 
 export function NotificationBellPopover() {
   const { t } = useTranslation("benachrichtigungen");
   const dateDisplayFormat = useSettingsStore((s) => s.dateDisplayFormat);
   const queryClient = useQueryClient();
-  const navigate = useNavigationStore((s) => s.navigate);
-  const requestOpenCreateAsset = useUiStore((s) => s.requestOpenCreateAsset);
+  const openNotification = useOpenNotification();
 
   // Trigger system notification check on mount
   useEffect(() => {
@@ -79,12 +54,7 @@ export function NotificationBellPopover() {
       void queryClient.invalidateQueries({ queryKey: ["notifications"] });
       void queryClient.invalidateQueries({ queryKey: ["notifications-unread"] });
     }
-    if (item.type === "own_account_suggestion" && item.ref_table?.startsWith("own_account_iban:")) {
-      const iban = item.ref_table.slice("own_account_iban:".length);
-      requestOpenCreateAsset({ iban, ibanLocked: true });
-    }
-    const page = getNavigationPage(item.type);
-    navigate(page);
+    openNotification(item);
   }
 
   async function handleMarkAllRead() {
@@ -113,7 +83,7 @@ export function NotificationBellPopover() {
         >
           <Bell className="size-4" />
           {unreadCount > 0 && (
-            <span className="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-brick text-[10px] font-bold text-white">
+            <span className="absolute -right-1 -top-1 flex size-4 items-center justify-center rounded-full bg-negative text-[10px] font-bold text-white">
               {displayCount}
             </span>
           )}
@@ -121,22 +91,22 @@ export function NotificationBellPopover() {
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[360px] p-0 shadow-lg">
         <div className="flex items-center justify-between border-b border-border p-3">
-          <h3 className="text-sm font-semibold text-charcoal">{t('title')}</h3>
+          <h3 className="text-sm font-semibold text-ink">{t('title')}</h3>
           {unreadCount > 0 && (
             <Button
               variant="ghost"
               size="sm"
-              className="h-auto p-0 text-xs text-slate hover:text-charcoal"
+              className="h-auto p-0 text-xs text-subtle hover:text-ink"
               onClick={() => void handleMarkAllRead()}
             >
-              <Check className="mr-1 size-3" /> {t('markAllRead')}
+              <Check className="size-3" /> {t('markAllRead')}
             </Button>
           )}
         </div>
 
         <div className="max-h-[340px] overflow-y-auto divide-y divide-border">
           {notifications.length === 0 ? (
-            <div className="p-6 text-center text-sm text-slate">{t('none')}</div>
+            <div className="p-6 text-center text-sm text-subtle">{t('none')}</div>
           ) : (
             notifications.map((item) => (
               <div
@@ -150,18 +120,18 @@ export function NotificationBellPopover() {
                     void handleNotificationClick(item);
                   }
                 }}
-                className={`group flex items-start gap-3 p-3 transition-colors hover:bg-paper cursor-pointer ${
-                  !item.is_read ? "bg-paper/50 font-medium" : "text-slate"
+                className={`group flex items-start gap-3 p-3 transition-colors hover:bg-fill cursor-pointer ${
+                  !item.is_read ? "bg-fill/50 font-medium" : "text-subtle"
                 }`}
               >
                 <PriorityIcon priority={item.priority} />
                 <div className="min-w-0 flex-1">
-                  <p className={`text-xs ${!item.is_read ? "text-charcoal font-semibold" : "text-slate"}`}>
-                    {item.message}
+                  <p className={`text-xs ${!item.is_read ? "text-ink font-semibold" : "text-subtle"}`}>
+                    {hideAmountsInText(item.message)}
                   </p>
-                  <span className="mt-1 block text-[10px] text-slate/70">
+                  <span className="mt-1 block text-[10px] text-subtle/70">
                     {item.created_at
-                      ? `${formatDate(item.created_at.slice(0, 10), dateDisplayFormat)} ${item.created_at.slice(11, 16)}`
+                      ? `${formatDate(timestampToIsoDate(item.created_at), dateDisplayFormat)} ${timestampToTime(item.created_at)}`
                       : ""}
                   </span>
                 </div>
@@ -169,7 +139,7 @@ export function NotificationBellPopover() {
                   type="button"
                   title={t('archive')}
                   onClick={(e) => void handleArchive(e, item.id)}
-                  className="opacity-0 group-hover:opacity-100 text-xs text-slate hover:text-charcoal p-1"
+                  className="opacity-0 group-hover:opacity-100 text-xs text-subtle hover:text-ink p-1"
                 >
                   ✕
                 </button>

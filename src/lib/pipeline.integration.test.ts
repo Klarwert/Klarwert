@@ -6,7 +6,9 @@ import { createAsset } from "@/db/repositories/assets";
 import { createPerson } from "@/db/repositories/persons";
 import { addPersonAlias } from "@/db/repositories/personAliases";
 import { listNotifications } from "@/db/repositories/notifications";
-import { runPipelineForTransactions } from "@/lib/pipeline";
+import { rescanTransfersAndSavings, runPipelineForTransactions } from "@/lib/pipeline";
+import { alwaysTreatAs } from "@/lib/transactionKind";
+import { confirmTransferPair, dismissTransferPair, getTransaction } from "@/db/repositories/transactions";
 import { runImport, detectAmountChanges } from "@/lib/import/runImport";
 import { createSparzweck, getCumulativeSaving } from "@/db/repositories/sparzwecke";
 import { createMerchant, addMerchantAlias } from "@/db/repositories/merchants";
@@ -30,6 +32,7 @@ async function insertRawTransaction(input: {
   booking_date: string;
   counterparty: string;
   amount_cents: number;
+  purpose?: string;
   extra_fields_json?: string | null;
   source?: string;
 }): Promise<number> {
@@ -38,7 +41,7 @@ async function insertRawTransaction(input: {
   const result = await db.execute(
     `insert into transactions
       (asset_id, booking_date, counterparty, purpose, amount_cents, source, fingerprint, extra_fields_json)
-     values ($1, $2, $3, null, $4, $5, $6, $7)`,
+     values ($1, $2, $3, $8, $4, $5, $6, $7)`,
     [
       input.asset_id,
       input.booking_date,
@@ -47,6 +50,7 @@ async function insertRawTransaction(input: {
       input.source ?? "import",
       fingerprint,
       input.extra_fields_json ?? null,
+      input.purpose ?? null,
     ],
   );
   return result.lastInsertId as number;
@@ -105,7 +109,7 @@ describe("Transfer-Erkennung (Pipeline-Integration)", () => {
     expect(tx.transfer_status).toBeNull();
 
     const notifications = await listNotifications();
-    const hint = notifications.find((n) => n.type === "transfer_detected" && n.ref_id === txId);
+    const hint = notifications.find((n) => n.ref_table === "transfer_name_hint" && n.ref_id === personId);
     expect(hint).toBeTruthy();
     expect(hint!.message).toContain("Max Mustermann");
   });
@@ -343,3 +347,97 @@ describe("Deterministische Alias-Priorität (B3)", () => {
   });
 });
 
+
+describe("Tempo", () => {
+  it("kategorisiert 5.000 Buchungen zügig und erkennt Umbuchungen in beide Richtungen", async () => {
+    const giro = await createAsset({ name: "Tempo Giro", kind: "account", account_type: "giro", owner_ids: [] });
+    const saving = await createAsset({ name: "Tempo Tagesgeld", kind: "account", account_type: "tagesgeld", owner_ids: [] });
+    const ids: number[] = [];
+    for (let i = 0; i < 2_500; i += 1) {
+      const date = `2024-${String((i % 12) + 1).padStart(2, "0")}-${String((i % 27) + 1).padStart(2, "0")}`;
+      ids.push(await insertRawTransaction({ asset_id: giro, booking_date: date, counterparty: `Laden ${i % 400}`, amount_cents: -(1_000_000 + i) }));
+      ids.push(await insertRawTransaction({ asset_id: saving, booking_date: date, counterparty: `Eingang ${i % 400}`, amount_cents: 1_000_000 + i }));
+    }
+    const start = performance.now();
+    const result = await runPipelineForTransactions(ids);
+    expect(performance.now() - start).toBeLessThan(5_000);
+    expect(result.transfersFound).toBe(2_500);
+  }, 30_000);
+});
+
+describe("Umbuchungen und Gespartes (Pipeline-Integration)", () => {
+  const giro = () => createAsset({ name: "Alltag", kind: "account", account_type: "giro", owner_ids: [] });
+  const status = async (id: number) => {
+    const tx = await getTransactionRow(id);
+    return [tx.is_transfer, tx.transfer_status, tx.is_saving];
+  };
+
+  it("der volle eigene Name ohne Gegenbuchung ist ein Vorschlag, den ein Nein dauerhaft abschaltet", async () => {
+    await createPerson({ name: "Petra Beispielfrau" });
+    const asset = await giro();
+    const book = (date: string) => insertRawTransaction({ asset_id: asset, booking_date: date, counterparty: "Beispielfrau, Petra", amount_cents: -7311 });
+    const first = await book("2024-07-01");
+    await runPipelineForTransactions([first]);
+    expect(await status(first)).toEqual([1, "suggested", 0]);
+
+    await dismissTransferPair(first);
+    const second = await book("2024-08-01");
+    await runPipelineForTransactions([second]);
+    expect(await status(first)).toEqual([0, null, 0]);
+    expect(await status(second)).toEqual([0, null, 0]);
+  });
+
+  it("nach einem Ja gelten weitere Buchungen mit diesem Empfänger ohne Rückfrage", async () => {
+    await createPerson({ name: "Anton Testperson" });
+    const asset = await giro();
+    const book = (date: string) => insertRawTransaction({ asset_id: asset, booking_date: date, counterparty: "Anton Testperson", amount_cents: -8422 });
+    const [first, second] = [await book("2024-07-01"), await book("2024-08-01")];
+    await runPipelineForTransactions([first, second]);
+    await confirmTransferPair(first);
+    expect(await status(second)).toEqual([1, "confirmed", 0]);
+    const third = await book("2024-09-01");
+    await runPipelineForTransactions([third]);
+    expect(await status(third)).toEqual([1, "confirmed", 0]);
+  });
+
+  it("verbindet eine einseitige Umbuchung, sobald die Gegenbuchung später importiert wird", async () => {
+    const asset = await giro();
+    const other = await createAsset({ name: "Zweitkonto", kind: "account", account_type: "giro", iban: "DE55 0000 0000 0000 0000 07", owner_ids: [] });
+    const out = await insertRawTransaction({ asset_id: asset, booking_date: "2024-07-05", counterparty: "Irgendwer", amount_cents: -9533, extra_fields_json: JSON.stringify({ recipient_iban: "DE55000000000000000007" }) });
+    await runPipelineForTransactions([out]);
+    const into = await insertRawTransaction({ asset_id: other, booking_date: "2024-07-08", counterparty: "Irgendwer", amount_cents: 9533 });
+    await runPipelineForTransactions([into]);
+    expect((await getTransactionRow(into)).transfer_pair_id).toBe(out);
+    expect(await status(into)).toEqual([1, "confirmed", 0]);
+  });
+
+  it("Geldanlage ist gespart, auf dem Sparkonto dagegen nur ein Tausch", async () => {
+    const [asset, saving] = [await giro(), await createAsset({ name: "Cash", kind: "account", account_type: "tagesgeld", owner_ids: [] })];
+    const buy = (asset_id: number, cents: number) => insertRawTransaction({ asset_id, booking_date: "2024-07-20", counterparty: "Trade Republic", purpose: "Sparplan", amount_cents: cents });
+    const [fromGiro, fromSaving] = [await buy(asset, -10101), await buy(saving, -20202)];
+    await runPipelineForTransactions([fromGiro, fromSaving]);
+    expect(await status(fromGiro)).toEqual([0, null, 1]);
+    expect(await status(fromSaving)).toEqual([1, "confirmed", 0]);
+  });
+
+  it("prüft ältere Buchungen nach, ohne von Hand Eingeordnetes anzufassen", async () => {
+    const asset = await giro();
+    const book = () => insertRawTransaction({ asset_id: asset, booking_date: "2024-07-21", counterparty: "Scalable Capital", amount_cents: -30303 });
+    const [old, manual] = [await book(), await book()];
+    await (await getDb()).execute("update transactions set categorization_source = 'manual' where id = $1", [manual]);
+    await rescanTransfersAndSavings();
+    expect(await status(old)).toEqual([0, null, 1]);
+    expect(await status(manual)).toEqual([0, null, 0]);
+  });
+
+  it("„Künftig immer“ legt eine Regel an und zieht vorhandene Buchungen nach", async () => {
+    const asset = await giro();
+    const book = () => insertRawTransaction({ asset_id: asset, booking_date: "2024-07-22", counterparty: "Notgroschen bei Oma", amount_cents: -4444 });
+    const [first, second] = [await book(), await book()];
+    expect(await alwaysTreatAs((await getTransaction(first))!, "saving", null, "Test")).toBe(1);
+    const third = await book();
+    await runPipelineForTransactions([third]);
+    expect(await status(second)).toEqual([0, null, 1]);
+    expect(await status(third)).toEqual([0, null, 1]);
+  });
+});

@@ -49,10 +49,10 @@ function CategoryCheckboxTree({
   const { data: categories } = useCategories();
   const groups = groupCategories(categories ?? []);
   return (
-    <div className="max-h-[160px] overflow-y-auto rounded-klein border border-border p-2">
+    <div className="max-h-[160px] overflow-y-auto rounded-control border border-border p-2">
       {groups.map((group) => (
         <div key={group.parent.id} className="mb-2 last:mb-0">
-          <label className="flex items-center gap-2 text-xs font-medium text-charcoal">
+          <label className="flex items-center gap-2 text-xs font-medium text-ink">
             <Checkbox checked={selected.includes(group.parent.id)} onCheckedChange={(c) => onToggle(group.parent.id, c === true)} />
             {group.parent.name}
           </label>
@@ -60,7 +60,7 @@ function CategoryCheckboxTree({
             {group.options
               .filter((o) => o.category.id !== group.parent.id)
               .map((o) => (
-                <label key={o.category.id} className="flex items-center gap-2 text-xs text-slate">
+                <label key={o.category.id} className="flex items-center gap-2 text-xs text-subtle">
                   <Checkbox checked={selected.includes(o.category.id)} onCheckedChange={(c) => onToggle(o.category.id, c === true)} />
                   {o.category.name}
                 </label>
@@ -195,17 +195,17 @@ export function AddByPeriodModal({ open, collectionId, onOpenChange, onAdded }: 
         ) : (
           <div className="space-y-2">
             <div className="flex items-center justify-between border-b border-border pb-2">
-              <label className="flex items-center gap-2 text-sm font-medium text-charcoal">
+              <label className="flex items-center gap-2 text-sm font-medium text-ink">
                 <Checkbox
                   checked={allSelected}
                   onCheckedChange={(c) => setSelectedIds(c === true ? new Set(candidates.map((r) => r.id)) : new Set())}
                 />
                 {t("addByPeriodForm.allOrNone")}
               </label>
-              <span className="text-xs text-slate">{t("addByPeriodForm.selectedOf", { selected: selectedIds.size, total: candidates.length })}</span>
+              <span className="text-xs text-subtle">{t("addByPeriodForm.selectedOf", { selected: selectedIds.size, total: candidates.length })}</span>
             </div>
             {totalMatches > candidates.length && (
-              <p className="text-xs text-slate">
+              <p className="text-xs text-subtle">
                 {t("addByPeriodForm.limitedResults", { shown: BULK_ADD_MAX_RESULTS, total: totalMatches })}
               </p>
             )}
@@ -218,15 +218,15 @@ export function AddByPeriodModal({ open, collectionId, onOpenChange, onAdded }: 
                   }`}
                 >
                   <Checkbox checked={selectedIds.has(c.id)} onCheckedChange={() => toggleRow(c.id)} />
-                  <span className="w-20 shrink-0 text-xs text-slate">{formatDate(c.booking_date, dateDisplayFormat)}</span>
-                  <span className="flex-1 truncate text-charcoal">{c.counterparty}</span>
-                  <span className="num shrink-0 text-xs text-slate">{formatEur(c.amount_cents)}</span>
+                  <span className="w-20 shrink-0 text-xs text-subtle">{formatDate(c.booking_date, dateDisplayFormat)}</span>
+                  <span className="flex-1 truncate text-ink">{c.counterparty}</span>
+                  <span className="num shrink-0 text-xs text-subtle">{formatEur(c.amount_cents)}</span>
                   {c.alreadyIncluded && (
-                    <span className="shrink-0 text-[10px] text-slate">{t("addByPeriodForm.alreadyIncluded")}</span>
+                    <span className="shrink-0 text-[10px] text-subtle">{t("addByPeriodForm.alreadyIncluded")}</span>
                   )}
                 </label>
               ))}
-              {candidates.length === 0 && <p className="p-3 text-sm text-slate">{t("addByPeriodForm.noResults")}</p>}
+              {candidates.length === 0 && <p className="p-3 text-sm text-subtle">{t("addByPeriodForm.noResults")}</p>}
             </div>
           </div>
         )}

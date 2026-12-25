@@ -1,0 +1,259 @@
+{
+  "copy": "Kopieren",
+  "copied": "Kopiert",
+  "add": {
+    "title": "Konto oder Depot hinzufügen",
+    "description": "Wo liegt es? Dann siehst du Schritt für Schritt, wie es geht.",
+    "privacy": "Der Abruf läuft von diesem Gerät aus über offizielle Wege. Einen Klarwert-Server gibt es nicht, und Klarwert kann kein Geld bewegen.",
+    "search": "Bank, Broker oder App suchen",
+    "popular": "Häufig genutzt",
+    "groups": {
+      "bank": "Banken",
+      "card": "Karten und Bezahldienste",
+      "broker": "Broker und Depots",
+      "crypto": "Krypto",
+      "app": "Umzug aus anderen Programmen"
+    },
+    "way": {
+      "auto": "Automatisch",
+      "file": "Per Datei",
+      "manual": "Von Hand",
+      "maybe": "Meist automatisch"
+    },
+    "other": {
+      "bank": "Andere Bank",
+      "broker": "Anderer Broker"
+    },
+    "notFound": "Dafür gibt es noch keine eigene Anleitung. Meist klappt es trotzdem:",
+    "valuable": "Bargeld oder Sachwert eintragen",
+    "manual": "Konto von Hand anlegen",
+    "back": "Alle Anbieter"
+  },
+  "connect": {
+    "title": "{{name}} verbinden",
+    "renewTitle": "{{name}} neu anmelden",
+    "description": "Schritte zum Verbinden eines Kontos",
+    "done": "Verbunden.",
+    "doneCount_one": "Eine Buchung übernommen.",
+    "doneCount_other": "{{count}} Buchungen übernommen.",
+    "doneAuto": "Neue Buchungen holt Klarwert ab jetzt von selbst.",
+    "doneManual": "comdirect verlangt für jeden Abruf eine TAN. Klarwert erinnert dich, sobald es wieder Zeit ist.",
+    "savedWithError": "Die Verbindung ist gespeichert, aber der erste Abruf hat nicht geklappt.",
+    "close": "Fertig",
+    "otherBank": "Bank"
+  },
+  "mapping": {
+    "intro": "Diese Konten hat deine Bank freigegeben. Klarwert legt sie neu an oder führt ein vorhandenes Konto weiter.",
+    "targetLabel": "Ziel für {{name}}",
+    "new": "Neu anlegen",
+    "existing": "Weiterführen: {{name}}",
+    "skip": "Nicht übernehmen",
+    "nameLabel": "Kontoname",
+    "typeLabel": "Kontotyp",
+    "owners": "Wem gehören die neuen Konten?",
+    "depotHint": "Der Bestand in diesem Depot kommt ab jetzt von der Bank und ersetzt von Hand eingetragene Positionen.",
+    "confirm": "Übernehmen und abrufen",
+    "loading": "Buchungen werden geholt…",
+    "loadingHint": "Beim ersten Mal kann das ein bis zwei Minuten dauern.",
+    "currency": "Dieses Konto läuft in {{currency}}. Klarwert rechnet keine Währungen um und übernimmt es deshalb nicht."
+  },
+  "prompt": {
+    "continue": "Weiter",
+    "pin": {
+      "title": "comdirect-PIN",
+      "description": "Klarwert speichert die PIN nicht. Danach bestätigst du den Abruf mit einer TAN.",
+      "label": "PIN"
+    },
+    "push": {
+      "title": "In der comdirect-App bestätigen",
+      "description": "Öffne die photoTAN-App und gib den Zugriff frei. Klarwert macht danach von selbst weiter.",
+      "waiting": "Warte auf deine Freigabe…"
+    },
+    "photo": {
+      "title": "photoTAN scannen",
+      "description": "Scanne das Bild mit der photoTAN-App und gib die angezeigte TAN ein.",
+      "label": "TAN",
+      "imageAlt": "photoTAN-Grafik"
+    },
+    "sms": {
+      "title": "mobileTAN eingeben",
+      "description": "comdirect hat dir eine TAN per SMS geschickt.",
+      "label": "TAN"
+    },
+    "app": {
+      "title": "TAN eingeben",
+      "description": "Gib die TAN aus deinem TAN-Verfahren ein.",
+      "label": "TAN"
+    }
+  },
+  "enableBanking": {
+    "setup": {
+      "intro": "Die Verbindung läuft über Enable Banking, einen in der EU beaufsichtigten Dienst für den Kontozugriff. Er leitet deine Buchungen von der Bank an Klarwert weiter. Du brauchst dort einmalig einen eigenen Zugang. Für deine eigenen Konten kostet er nichts und gilt danach für alle Banken.",
+      "step1": "Bei Enable Banking registrieren und unter „API applications“ eine Anwendung in der Umgebung „Production“ anlegen.",
+      "open": "Enable Banking öffnen",
+      "step2": "Diese Adresse dort als Redirect URL eintragen:",
+      "step3": "Die Schlüsseldatei (.pem) speichern und die Anwendung mit „Activate by linking accounts“ freischalten. Dabei meldest du dich einmal bei deiner Bank an.",
+      "step4": "Die Schlüsseldatei hier auswählen:",
+      "chooseFile": "Datei auswählen",
+      "appId": "Application ID (steht bei der Anwendung)",
+      "storage": "Der Schlüssel liegt verschlüsselt auf diesem Gerät. In Sicherungen steht er nicht.",
+      "check": "Zugang prüfen"
+    },
+    "login": {
+      "loadingBanks": "Banken werden geladen…",
+      "search": "Bank suchen",
+      "noMatch": "Keine Bank gefunden.",
+      "notFound": "„{{bank}}“ steht nicht in der Liste. Wähle deine Bank aus:",
+      "description": "Im nächsten Schritt öffnet sich die Anmeldeseite von {{bank}}. Deine Zugangsdaten gibst du nur dort ein, Klarwert bekommt sie nicht zu sehen.",
+      "start": "Bei {{bank}} anmelden",
+      "waiting": "Warte auf die Anmeldung…",
+      "windowTitle": "Anmeldung bei {{bank}}",
+      "useBrowser": "Klappt nicht? Im Browser anmelden",
+      "otherBank": "Andere Bank wählen",
+      "pasteLabel": "Adresse der letzten Seite",
+      "pasteHint": "Nach der Anmeldung zeigt der Browser eine Fehlerseite. Das ist richtig so: Kopiere ihre vollständige Adresse aus der Adresszeile hierher.",
+      "finish": "Weiter",
+      "redoSetup": "Zugang neu einrichten"
+    }
+  },
+  "comdirect": {
+    "intro": "Die Zugangsdaten für die Schnittstelle bekommst du kostenlos bei comdirect: im Online-Banking unter „Verwaltung“ nach „comdirect API“ suchen und den Zugang freischalten.",
+    "clientId": "OAuth Client-ID",
+    "clientSecret": "OAuth Client-Secret",
+    "username": "Zugangsnummer",
+    "pin": "PIN",
+    "pinHint": "Klarwert speichert die PIN nicht und fragt sie bei jedem Abruf neu.",
+    "connect": "Anmelden",
+    "unlock": "Ich habe mich bei comdirect angemeldet, Sperre aufheben"
+  },
+  "scalable": {
+    "intro": "Scalable bietet dafür ein eigenes Programm an. Klarwert ruft damit nur Bestand, Buchungen und Guthaben ab.",
+    "step1": "1. Programm im Terminal installieren (macOS und Linux mit Homebrew):",
+    "step2": "2. In Scalable unter Profil → Sicherheit den Punkt „Agentic Investing“ einschalten.",
+    "step3": "3. Im Terminal anmelden, nur zum Lesen:",
+    "check": "Verbindung prüfen",
+    "writable": "Das Programm ist ohne Leseschutz angemeldet. Klarwert liest trotzdem nur, aber andere Programme auf diesem Gerät könnten damit Orders aufgeben. Besser: mit dem Befehl oben neu anmelden.",
+    "continueAnyway": "Trotzdem verbinden"
+  },
+  "list": {
+    "empty": "Noch keine Bank verbunden.",
+    "accounts_one": "Ein Konto",
+    "accounts_other": "{{count}} Konten",
+    "running": "wird abgerufen…",
+    "never": "noch nie abgerufen",
+    "today": "heute, {{time}}",
+    "onDate": "{{date}}, {{time}}",
+    "sync": "{{name}} abrufen",
+    "renew": "Neu anmelden",
+    "disconnect": "{{name}} trennen",
+    "expires_one": "Die Freigabe der Bank läuft in einem Tag ab.",
+    "expires_other": "Die Freigabe der Bank läuft in {{count}} Tagen ab.",
+    "disconnectTitle": "{{name}} trennen?",
+    "disconnectDescription": "Klarwert ruft dieses Konto dann nicht mehr ab und löscht die gespeicherten Zugangsdaten. Deine Konten und Buchungen bleiben.",
+    "disconnectConfirm": "Trennen"
+  },
+  "button": {
+    "attention": "Aktualisieren, eine Bank braucht deine Anmeldung",
+    "update": "Jetzt aktualisieren"
+  },
+  "settings": {
+    "title": "Verbundene Banken und Depots",
+    "add": "Konto verbinden",
+    "forget": "Zugangsdaten entfernen",
+    "forgetTitle": "Alle Zugangsdaten entfernen?",
+    "forgetText": "Klarwert löscht alle gespeicherten Zugangsdaten zu deinen Banken. Konten und Buchungen bleiben. Zum Abrufen meldest du dich danach neu an.",
+    "forgetConfirm": "Entfernen",
+    "forgetDone": "Zugangsdaten entfernt",
+    "cancel": "Abbrechen",
+    "addTitle": "Weiteres Konto",
+    "addHint": "Verbinden, eine Datei einlesen oder von Hand anlegen.",
+    "credentials": "Zugangsdaten",
+    "credentialsHint": "Liegen verschlüsselt auf diesem Gerät, nicht in Sicherungen. Deine Banking-PIN speichert Klarwert nie."
+  },
+  "result": {
+    "new_one": "Eine neue Buchung.",
+    "new_other": "{{count}} neue Buchungen.",
+    "nothingNew": "Alles aktuell, keine neuen Buchungen.",
+    "pricesFailed": "Die Kurse ließen sich gerade nicht laden.",
+    "upToDate": "Alles aktuell."
+  },
+  "errors": {
+    "network": "Keine Verbindung zum Anbieter. Prüfe deine Internetverbindung und versuche es noch einmal.",
+    "rate_limited": "Deine Bank erlaubt nur wenige Abrufe am Tag. Versuche es in etwa sechs Stunden wieder.",
+    "bank_unavailable": "Die Bank antwortet gerade nicht. Versuche es später noch einmal.",
+    "session_expired": "Die Freigabe ist abgelaufen. Melde dich neu an.",
+    "missing_credentials": "Auf diesem Gerät fehlen die Zugangsdaten. Melde dich neu an.",
+    "invalid_credentials": "Der Anbieter hat die Zugangsdaten abgelehnt. Prüfe sie und versuche es noch einmal, aber nicht öfter als zweimal: Zu viele Fehlversuche sperren den Zugang.",
+    "invalid_key": "Enable Banking akzeptiert diesen Schlüssel nicht. Prüfe, ob Datei und Application ID zur selben Anwendung gehören.",
+    "app_inactive": "Deine Anwendung bei Enable Banking ist noch nicht freigeschaltet. Klicke dort auf „Activate by linking accounts“ und verknüpfe deine Bank.",
+    "no_accounts": "Der Anbieter hat keine Konten geliefert. Wähle bei der Anmeldung mindestens ein Konto aus.",
+    "login_cancelled": "Die Anmeldung wurde abgebrochen.",
+    "login_failed": "Die Anmeldung hat nicht geklappt. Versuche es noch einmal.",
+    "tan_timeout": "Die Freigabe kam nicht rechtzeitig. Versuche es noch einmal und bestätige innerhalb einer Minute.",
+    "tan_locked": "Drei TAN-Anfragen blieben unbeantwortet. Nach der fünften sperrt comdirect dein Online-Banking, deshalb hält Klarwert hier an. Melde dich einmal ganz normal bei comdirect an und hebe dann die Sperre auf.",
+    "not_installed": "Das Programm von Scalable wurde nicht gefunden. Installiere es mit den Befehlen oben und versuche es noch einmal.",
+    "unexpected": "Der Anbieter hat unerwartet geantwortet. Versuche es noch einmal. Bleibt es dabei, hilft die Meldung darunter bei einer Fehlermeldung an Klarwert."
+  },
+  "guide": {
+    "introAuto": "Klarwert holt neue Buchungen von selbst ab.",
+    "introFile": "So kommst du an die Datei:",
+    "introManual": "Hier geht es nur von Hand.",
+    "connect": "Automatisch verbinden",
+    "orFile": "Oder mit einer Datei",
+    "file": "Datei auswählen oder hierher ziehen",
+    "fileHint": "CSV oder Excel (.xlsx)",
+    "unproven": "Mit einer Datei von hier konnten wir noch nicht testen. Die Vorschau zeigt dir vor dem Import, ob alles stimmt.",
+    "manualDepot": "Trage deine Wertpapiere einmal mit Stückzahl und Kaufpreis ein. Den Wert rechnet Klarwert danach aus den Kursen aus.",
+    "manualAccount": "Lege das Konto an und trage den Kontostand ab und zu nach.",
+    "createDepot": "Depot anlegen",
+    "createAccount": "Konto anlegen",
+    "report": "Stimmt etwas nicht?",
+    "reportText": "Die Anleitung für {{name}} passt nicht mehr: ",
+    "introMaybe": "Die meisten Banken lassen sich verbinden. Ob deine dabei ist, siehst du gleich in der Liste. Mit einer Datei klappt es immer."
+  },
+  "broker": {
+    "title": "Umsätze aus dem Depot importieren",
+    "titleFor": "{{name}} importieren",
+    "description": "Klarwert liest Käufe, Verkäufe und Dividenden aus der Datei deines Brokers.",
+    "check": "Stimmt das so? Bereits bekannte Buchungen werden übersprungen.",
+    "choose": "Dateien auswählen oder hierher ziehen",
+    "chooseHint": "CSV oder Excel (.xlsx), gern mehrere auf einmal",
+    "guides": "Wie bekomme ich die Datei von meinem Broker?",
+    "found_one": "Eine Depotbuchung vom {{from}}.",
+    "found_other": "{{count}} Depotbuchungen vom {{from}} bis {{to}}.",
+    "foundCash_one": "Dazu eine Kontobuchung.",
+    "foundCash_other": "Dazu {{count}} Kontobuchungen.",
+    "skipped": "Das bleibt draußen:",
+    "reason": {
+      "type": "{{label}} ({{count}}): unbekannter Vorgang",
+      "security": "{{label}} ({{count}}): Wertpapier ohne ISIN",
+      "currency": "{{label}} ({{count}}): Klarwert rechnet keine Währungen um",
+      "incomplete": "{{label}} ({{count}}): Datum, Stückzahl oder Betrag fehlt"
+    },
+    "depot": "Depot",
+    "newDepot": "Neues Depot",
+    "name": "Name des Depots",
+    "cashAccount": "Verrechnungskonto",
+    "balanceHint": "Vorausgefüllt mit der Summe aller Buchungen. Weicht der Stand in der App ab, trage den aus der App ein.",
+    "problem": {
+      "pdf": "„{{file}}“ ist ein PDF, das kann Klarwert nicht lesen. Es braucht den CSV-Export.",
+      "size": "„{{file}}“ ist größer als 20 MB.",
+      "account": "„{{file}}“ ist ein Kontoauszug. Importiere ihn auf der Seite „Vermögen“ über „Datei importieren“.",
+      "unknown": "In „{{file}}“ fehlen Spalten für Datum, ISIN und Stückzahl. Klarwert kann die Datei deshalb nicht zuordnen.",
+      "empty": "In der Datei stehen keine Käufe, Verkäufe oder Dividenden."
+    },
+    "shares": "{{shares}} Stück"
+  },
+  "schedule": {
+    "label": "Zeitplan",
+    "hours": "Mehrmals am Tag",
+    "daily": "Täglich",
+    "weekly": "Wöchentlich",
+    "off": "Nur auf Knopfdruck",
+    "weekday": "Wochentag",
+    "time": "Uhrzeit",
+    "next": "Das nächste Mal am {{at}}.",
+    "catchUp": "War Klarwert zu oder offline, holt es das beim nächsten Öffnen nach.",
+    "offHint": "Klicke oben rechts auf die Pfeile, wenn du neue Buchungen und Kurse willst."
+  }
+}

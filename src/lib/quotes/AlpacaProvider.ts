@@ -1,31 +1,16 @@
-/**
- * Alpaca Markets price provider (BYOA – Bring Your Own Account).
- *
- * Free tier: https://alpaca.markets/data
- * Supports stocks, ETFs. No crypto in free tier.
- * Uses the Alpaca Data API v2.
- *
- * Requires: ALPACA_API_KEY + ALPACA_API_SECRET (stored locally in plain text in app settings).
- * WARNING: These secrets are currently stored unencrypted. High risk of exposure via JSON exports, backups, or logs.
- * Privacy: Only ticker symbols are sent. No amounts, no portfolio data.
- */
+import { toUnitPriceCents } from "@/lib/money";
+import { QuoteError, type PriceProvider, type Quote, type QuoteRequest, type QuoteSeries } from "./types";
 
-import type { PriceProvider, Quote } from "./types";
+/**
+ * Alpaca Markets: US-Kurse in Dollar mit eigenem Zugang. Die Schlüssel verwahrt der native Teil (vault.rs).
+ * Alpaca kennt keine ISIN, als Kennung der Position muss das Kurssymbol eingetragen sein.
+ */
 
 const BASE = "https://data.alpaca.markets/v2";
 
-interface AlpacaBar {
-  t: string; // RFC3339 timestamp
-  c: number; // close price
-}
-
-interface AlpacaLatestBarsResponse {
-  bars: Record<string, AlpacaBar>;
-}
-
-interface AlpacaHistoricalBarsResponse {
-  bars: AlpacaBar[];
-  next_page_token?: string;
+interface BarsResponse {
+  bars?: { t: string; c: number }[] | null;
+  next_page_token?: string | null;
 }
 
 export class AlpacaProvider implements PriceProvider {
@@ -33,80 +18,28 @@ export class AlpacaProvider implements PriceProvider {
 
   constructor(
     private readonly apiKey: string,
-    private readonly apiSecret: string
+    private readonly apiSecret: string,
   ) {}
 
-  private get headers(): Record<string, string> {
-    return {
-      "Accept": "application/json",
-      "APCA-API-KEY-ID": this.apiKey,
-      "APCA-API-SECRET-KEY": this.apiSecret,
-    };
-  }
-
-  async fetchLatest(identifiers: string[]): Promise<Quote[]> {
-    if (identifiers.length === 0) return [];
-    if (!this.apiKey || !this.apiSecret) return [];
-    try {
-      const symbols = identifiers.join(",");
-      const url = `${BASE}/stocks/bars/latest?symbols=${encodeURIComponent(symbols)}&feed=iex`;
-      const res = await fetch(url, { headers: this.headers, cache: "no-cache" });
-      if (!res.ok) {
-        console.warn(`[Alpaca] HTTP ${res.status} for latest bars`);
-        return [];
-      }
-      const data = (await res.json()) as AlpacaLatestBarsResponse;
-      return Object.entries(data.bars).map(([symbol, bar]) => ({
-        identifier: symbol,
-        date: bar.t.split("T")[0],
-        priceCents: Math.round(bar.c * 100),
-        currency: "USD", // Alpaca data is USD for US markets
-        source: this.id,
-      }));
-    } catch (e) {
-      console.warn("[Alpaca] fetchLatest failed:", e);
-      return [];
-    }
-  }
-
-  async fetchHistory(identifier: string, from: string, to: string): Promise<Quote[]> {
-    if (!this.apiKey || !this.apiSecret) return [];
-    try {
-      const quotes: Quote[] = [];
-      let pageToken: string | undefined;
-
-      do {
-        const params = new URLSearchParams({
-          start: `${from}T00:00:00Z`,
-          end: `${to}T23:59:59Z`,
-          timeframe: "1Day",
-          feed: "iex",
-          limit: "1000",
-          ...(pageToken ? { page_token: pageToken } : {}),
-        });
-        const url = `${BASE}/stocks/${encodeURIComponent(identifier)}/bars?${params.toString()}`;
-        const res = await fetch(url, { headers: this.headers, cache: "no-cache" });
-        if (!res.ok) {
-          console.warn(`[Alpaca] HTTP ${res.status} for ${identifier} history`);
-          break;
-        }
-        const data = (await res.json()) as AlpacaHistoricalBarsResponse;
-        for (const bar of data.bars ?? []) {
-          quotes.push({
-            identifier,
-            date: bar.t.split("T")[0],
-            priceCents: Math.round(bar.c * 100),
-            currency: "USD",
-            source: this.id,
-          });
-        }
-        pageToken = data.next_page_token;
-      } while (pageToken);
-
-      return quotes;
-    } catch (e) {
-      console.warn(`[Alpaca] fetchHistory ${identifier} failed:`, e);
-      return [];
-    }
+  async load(request: QuoteRequest, from: string): Promise<QuoteSeries> {
+    if (request.currency !== "USD") throw new QuoteError("not_found", "Alpaca liefert nur Kurse in USD");
+    const symbol = request.symbol ?? request.isin;
+    const quotes: Quote[] = [];
+    let pageToken: string | null = null;
+    do {
+      const params = new URLSearchParams({ start: `${from}T00:00:00Z`, timeframe: "1Day", feed: "iex", adjustment: "split", limit: "1000" });
+      if (pageToken) params.set("page_token", pageToken);
+      const response = await fetch(`${BASE}/stocks/${encodeURIComponent(symbol)}/bars?${params.toString()}`, {
+        headers: { Accept: "application/json", "APCA-API-KEY-ID": this.apiKey, "APCA-API-SECRET-KEY": this.apiSecret },
+      }).catch((e: unknown) => {
+        throw new QuoteError("unavailable", String(e));
+      });
+      if (!response.ok) throw new QuoteError(response.status === 404 || response.status === 422 ? "not_found" : "unavailable", `HTTP ${response.status}`);
+      const data = (await response.json()) as BarsResponse;
+      for (const bar of data.bars ?? []) quotes.push({ date: bar.t.slice(0, 10), priceCents: toUnitPriceCents(bar.c) });
+      pageToken = data.next_page_token ?? null;
+    } while (pageToken);
+    if (quotes.length === 0) throw new QuoteError("not_found", "Kein Kurs gefunden");
+    return { symbol, currency: "USD", name: null, assetClass: "stock", quotes, dividends: [], quotedAt: null };
   }
 }

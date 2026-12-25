@@ -1,6 +1,8 @@
+export type CalculatorType = "fire" | "zinseszins" | "entnahme" | "wohnen" | "vermietung";
+
 export interface SavedScenario {
   id: string;
-  type: "fire" | "zinseszins" | "entnahme";
+  type: CalculatorType;
   name: string;
   inputsJson: string;
   createdAt: string;
@@ -8,34 +10,20 @@ export interface SavedScenario {
 
 const STORAGE_KEY = "klarwert_rechner_scenarios";
 
-export function listSavedScenarios(type?: "fire" | "zinseszins" | "entnahme"): SavedScenario[] {
+export function listSavedScenarios(): SavedScenario[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const list = JSON.parse(raw) as SavedScenario[];
-    if (type) return list.filter((s) => s.type === type);
-    return list;
+    const list: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "[]");
+    return Array.isArray(list) ? (list as SavedScenario[]) : [];
   } catch {
     return [];
   }
 }
 
-export function saveScenario(type: "fire" | "zinseszins" | "entnahme", name: string, inputs: unknown): SavedScenario {
-  const list = listSavedScenarios();
-  const newItem: SavedScenario = {
-    id: `scen_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
-    type,
-    name: name.trim(),
-    inputsJson: JSON.stringify(inputs),
-    createdAt: new Date().toISOString(),
-  };
-  const updated = [newItem, ...list];
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-  return newItem;
+export function saveScenario(type: CalculatorType, name: string, inputs: unknown): void {
+  const scenario: SavedScenario = { id: crypto.randomUUID(), type, name: name.trim(), inputsJson: JSON.stringify(inputs), createdAt: new Date().toISOString() };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify([scenario, ...listSavedScenarios()]));
 }
 
 export function deleteScenario(id: string): void {
-  const list = listSavedScenarios();
-  const updated = list.filter((s) => s.id !== id);
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(listSavedScenarios().filter((s) => s.id !== id)));
 }

@@ -1,14 +1,11 @@
 import { z } from "zod";
-
-export type SettingCategory = "general" | "notifications" | "data" | "experimental" | "quotes";
+import { isAccent, PALETTES, type Accent } from "@/lib/look";
+import { SYNC_INTERVALS } from "@/lib/sync/schedule";
 
 export interface SettingDefinition<T> {
   key: string;
   schema: z.ZodType<T>;
   default: T;
-  category: SettingCategory;
-  label?: string; // Optional UI label key
-  description?: string; // Optional UI description key
 }
 
 export const SETTINGS_REGISTRY = {
@@ -17,39 +14,86 @@ export const SETTINGS_REGISTRY = {
     key: "currency",
     schema: z.string(),
     default: "EUR",
-    category: "general",
   },
   date_display_format: {
     key: "date_display_format",
     schema: z.enum(["dd.MM.yyyy", "dd.MM.yy", "dd/MM/yyyy", "MM/dd/yyyy", "yyyy-MM-dd"]),
     default: "dd.MM.yyyy",
-    category: "general",
   },
   language: {
     key: "language",
     schema: z.string(),
     default: "de" as string, // assuming default
-    category: "general",
+  },
+  theme: {
+    key: "theme",
+    schema: z.enum(["system", "light", "dark"]),
+    default: "system",
+  },
+  accent_color: {
+    key: "accent_color",
+    schema: z.custom<Accent>(isAccent),
+    default: "match" as Accent,
+  },
+  palette: {
+    key: "palette",
+    schema: z.enum(PALETTES),
+    default: "amethyst",
+  },
+  sidebar_collapsed: {
+    key: "sidebar_collapsed",
+    schema: z.enum(["0", "1"]),
+    default: "0",
+  },
+  /** Zählt hoch, wenn Umbuchungen und Gespartes besser erkannt werden. Ältere Buchungen werden dann einmal neu geprüft. */
+  detection_version: {
+    key: "detection_version",
+    schema: z.enum(["0", "1"]),
+    default: "0",
   },
   onboarding_done: {
     key: "onboarding_done",
     schema: z.enum(["0", "1"]),
     default: "0",
-    category: "general",
   },
   
+  // Sicherheit
+  /** Wie oft Klarwert von selbst eine Sicherung anlegt. Vor jedem Update gibt es immer eine. */
+  auto_backup: {
+    key: "auto_backup",
+    schema: z.enum(["daily", "weekly", "off"]),
+    default: "daily",
+  },
+  /** Mit App-Passwort: sperrt nach so vielen Minuten ohne Eingabe. 0 schaltet es ab. */
+  auto_lock_minutes: {
+    key: "auto_lock_minutes",
+    schema: z.enum(["0", "1", "5", "15", "60"]),
+    default: "15",
+  },
+  /** Kennung des Schlüssels, dessen Wiederherstellungscode der Nutzer notiert hat */
+  recovery_code_noted: {
+    key: "recovery_code_noted",
+    schema: z.string(),
+    default: "",
+  },
+
+  /** Der Musterhaushalt ist geladen. Für erfundene Daten braucht niemand einen Wiederherstellungscode. */
+  demo_data: {
+    key: "demo_data",
+    schema: z.enum(["0", "1"]),
+    default: "0",
+  },
+
   // Tax / Features
   kirchensteuer_aktiv: {
     key: "kirchensteuer_aktiv",
     schema: z.enum(["0", "1"]),
     default: "0",
-    category: "general",
   },
   kirchensteuer_satz: {
     key: "kirchensteuer_satz",
     schema: z.enum(["8", "9"]),
     default: "8",
-    category: "general",
   },
 
   // Updates
@@ -57,7 +101,24 @@ export const SETTINGS_REGISTRY = {
     key: "check_updates_on_startup",
     schema: z.enum(["0", "1"]),
     default: "0",
-    category: "general",
+  },
+
+  community_last_check: {
+    key: "community_last_check",
+    schema: z.string(),
+    default: "",
+  },
+  /** Stand der mitgelieferten Händlerliste (seedMerchants.ts) */
+  merchant_list_version: {
+    key: "merchant_list_version",
+    schema: z.string(),
+    default: "",
+  },
+  /** Zuletzt übernommener Stand von Händlern und Bankformaten */
+  community_version: {
+    key: "community_version",
+    schema: z.string(),
+    default: "",
   },
 
   // Notifications
@@ -65,25 +126,21 @@ export const SETTINGS_REGISTRY = {
     key: "notification_level",
     schema: z.enum(["all", "warning", "critical", "none"]),
     default: "all",
-    category: "notifications",
   },
   notify_transfer_detected: {
     key: "notify_transfer_detected",
     schema: z.enum(["0", "1"]),
     default: "1",
-    category: "notifications",
   },
   import_reminder_days: {
     key: "import_reminder_days",
     schema: z.string(),
     default: "30",
-    category: "notifications",
   },
   notify_contract_detected: {
     key: "notify_contract_detected",
     schema: z.enum(["0", "1"]),
     default: "1",
-    category: "notifications",
   },
 
   // Quotes
@@ -91,29 +148,78 @@ export const SETTINGS_REGISTRY = {
     key: "quotes_enabled",
     schema: z.enum(["0", "1"]),
     default: "0",
-    category: "quotes",
   },
   quotes_provider: {
     key: "quotes_provider",
     schema: z.string(),
     default: "yahoo",
-    category: "quotes",
   },
   quotes_privacy_accepted: {
     key: "quotes_privacy_accepted",
     schema: z.enum(["0", "1"]),
     default: "0",
-    category: "quotes",
   },
 
-  // Experimental / Feature Flags
-  dev_mode: {
-    key: "dev_mode",
+  quotes_last_refresh: {
+    key: "quotes_last_refresh",
+    schema: z.string(),
+    default: "",
+  },
+
+  // Import
+  /** Ordner, in dem Klarwert nach neuen Kontoauszügen schaut */
+  import_watch: {
+    key: "import_watch",
+    schema: z.enum(["off", "downloads", "klarwert"]),
+    default: "off",
+  },
+
+  // Synchronisierung
+  sync_interval: {
+    key: "sync_interval",
+    schema: z.enum(SYNC_INTERVALS),
+    default: "hours",
+  },
+  sync_time: {
+    key: "sync_time",
+    schema: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+    default: "08:00",
+  },
+  /** 0 = Sonntag */
+  sync_weekday: {
+    key: "sync_weekday",
+    schema: z.string().regex(/^[0-6]$/),
+    default: "1",
+  },
+  /** Angeforderte, aber nie bestätigte TANs bei comdirect (Schutz vor einer Kontosperre) */
+  comdirect_open_tans: {
+    key: "comdirect_open_tans",
+    schema: z.string().regex(/^\d+$/),
+    default: "0",
+  },
+
+  // Anzeige
+  privacy_mode: {
+    key: "privacy_mode",
     schema: z.enum(["0", "1"]),
     default: "0",
-    category: "experimental",
-    label: "profil:settingsKeys.dev_mode",
-    description: "profil:settingsDescriptions.dev_mode",
+  },
+  dashboard_hidden_widgets: {
+    key: "dashboard_hidden_widgets",
+    schema: z.string(),
+    default: "",
+  },
+  portfolio_benchmark: {
+    key: "portfolio_benchmark",
+    schema: z.string(),
+    default: "IE00B4L5Y983",
+  },
+
+  /** Auswahl im Depot-Vergleich als JSON, siehe CompareTab.tsx */
+  depot_compare: {
+    key: "depot_compare",
+    schema: z.string(),
+    default: "",
   },
 } as const satisfies Record<string, SettingDefinition<any>>;
 

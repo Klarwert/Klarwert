@@ -9,7 +9,7 @@
 ├─────────────────────────────────────────────┤
 │  Domänen-Logik  (src/lib/)                   │
 │  money.ts · dates.ts · pipeline.ts           │
-│  rechner/ · import/ · charts/               │
+│  rechner/ · import/ · sync/ · portfolio/     │
 ├─────────────────────────────────────────────┤
 │  Repositories  (src/db/repositories/)        │
 │  transactions · assets · rules · merchants   │
@@ -19,7 +19,7 @@
 │  migrate.ts · client.ts                     │
 │  migrations/, fortlaufend numeriert         │
 ├─────────────────────────────────────────────┤
-│  SQLite (Tauri plugin-sql, lokale Datei)     │
+│  SQLite mit SQLCipher (plugin-sql, lokal)    │
 └─────────────────────────────────────────────┘
 ```
 
@@ -38,19 +38,48 @@
 ## Datenfluss beim Import
 
 ```
-Dateiauswahl (ImportWizard.tsx)
-  → Profilerkennung (importProfiles.ts)
-  → CSV/Excel-Parsing (csv.ts / read-excel-file)
-  → Zod-Validierung (import/schema.ts)
+Datei abgelegt (features/import/ImportDialog.tsx) oder im beobachteten Ordner gefunden (import/importFolder.ts)
+  → autoImport.ts: Bank, Konto und Art der Datei erkennen, bekannte Dateien überspringen
+  → Lesen und Kopfzeile finden (import/parseFile.ts)
+  → Spalten erkennen: gespeichertes Profil, sonst Name und Inhalt (import/heuristics.ts)
+  → Vorschau, nur bei Unsicherheit vorher Zuordnung durch den Nutzer
   → runImport() – eine Transaktion
       ├── Zeilen schreiben (transactions)
-      ├── Pipeline: pipeline.ts (Regeln → Merchant → Transfer → Verträge)
+      ├── Pipeline: pipeline.ts (sichere Umbuchung → Vertrag → eigene Regel → eigener Name → Händler → ähnliche Buchung)
       └── Import-Log-Eintrag (importLogs)
 ```
 
 **Transaktionsdisziplin (verbindlich):**
 Jeder mehrschrittige Schreibvorgang nutzt `runInTransaction(fn)` aus `src/db/client.ts`.
 Niemals manuelles `BEGIN`/`COMMIT` außerhalb dieser Funktion.
+
+---
+
+## Synchronisierung und Depot
+
+```
+Anbieter (lib/sync/providers/*)  →  einheitliche Form (lib/sync/types.ts)
+  → applyCashSync / applyDepotSync
+      ├── reconcile.ts: bekannte Buchungen wiedererkennen, auch aus Dateiimporten
+      └── runImport(): derselbe Weg wie beim Dateiimport
+```
+
+- Dateien von Brokern liest `lib/import/readBrokerFiles.ts` und übergibt sie an dieselben Funktionen.
+- `lib/providers/guides.ts` enthält je Anbieter den Weg zur Export-Datei und ob ein automatischer Abruf möglich ist.
+- `lib/sync/engine.ts` steuert den Abruf, `lib/sync/schedule.ts` rechnet aus, wann er fällig ist, auch nach verpassten
+  Zeiten. `features/sync/` enthält Einrichtung und Anzeige.
+- `lib/portfolio/` rechnet aus Depotbuchungen und Kursen Bestand, Rendite und Dividenden aus, ohne Datenbankzugriff.
+  `db/repositories/portfolio.ts` lädt die Daten dafür.
+- Diagramme sind eigene SVG-Komponenten in `components/charts/`, ohne Bibliothek. Alle Farben stehen als Variablen in
+  `index.css`, je Farbwelt (`data-palette`) einmal für hell und dunkel. Die Diagrammfarben unterscheiden sich vor allem in
+  der Helligkeit, das hilft bei Farbsehschwäche. `lib/palettes.test.ts` prüft die Lesbarkeit. Farbwelt und Akzentfarbe
+  (`data-accent`) wählt der Nutzer.
+- Ein Klick ins Diagramm ruft `openTransactions({ label, scope, period })` in `stores/navigationStore.ts` auf. `scope` ist
+  der Ausschnitt (`TransactionScope`), die Ausgangsseite bleibt verdeckt stehen und „Zurück“ zeigt sie unverändert. Was
+  Einnahme, Ausgabe und Gespartes ist, steht einmal in `db/repositories/flows.ts` und gilt für Diagramm und Liste.
+- `lib/ownTransfers.ts` entscheidet, ob zwei Buchungen eine Umbuchung sind und ob Geld gespart wird, ohne Datenbankzugriff.
+- `lib/merchant-match.ts` vergleicht Namen mit der Händlerliste, für den Import und für die Vorschau im Editor gleich.
+- `npm run dev:web` startet die App im Browser. `scripts/dev-web.mjs` ersetzt dabei den nativen Teil.
 
 ---
 
@@ -68,8 +97,6 @@ Niemals manuelles `BEGIN`/`COMMIT` außerhalb dieser Funktion.
 - Nutzereigene Einträge speichern den wörtlich eingegebenen Text, **werden nie übersetzt**
 - Eigennamen (Rewe, Netflix, Amazon) bleiben unübersetzt – auch wenn kuratiert
 
-Vollständiges Muster: `context/CLAUDE.md` → Abschnitt „i18n-Muster"
-
 ---
 
 ## Wichtige Architekturentscheidungen
@@ -85,6 +112,10 @@ Vollständiges Muster: `context/CLAUDE.md` → Abschnitt „i18n-Muster"
 | 005 | Deterministische Alias-Prioritätsordnung | Reproduzierbare Kategorisierung |
 | 006 | Keine eigene Domain-Schicht | YAGNI; Repositories + lib/ reichen |
 | 007 | Kein Laufzeit-Plugin-System | Offline-App, kein Extension-Punkt nötig |
+| 008 | ECharts-Advisory nicht anwendbar | Überholt, ECharts ist entfernt |
+| 009 | Community-Daten aus getaggtem Release | Fehlerhafter Merge erreicht niemanden |
+| 010 | Konten automatisch aktualisieren | Offizielle Wege, nur lesen, kein Server |
+| 011 | Daten auf der Festplatte verschlüsseln | SQLCipher, Schlüssel im Schlüsselbund oder mit Passwort |
 
 ---
 
@@ -108,38 +139,57 @@ Nicht ohne ausdrücklichen Anlass:
 
 Klarwert ist strikt lokal und verfolgt den Grundsatz der absoluten Datenhoheit für den Nutzer.
 
-- **Aktive Datenbank:** Die SQLite-Datenbank (`klarwert.db`) liegt im betriebssystemspezifischen AppData-Verzeichnis (z. B. `~/Library/Application Support/com.aj.klarwert/` auf macOS). Dieses Verzeichnis wird von Tauri verwaltet und übersteht App-Updates.
-- **Backups & Exporte:** Um die Datenhoheit praktikabel zu machen, sichert Klarwert automatische Backups in das benutzerzugängliche Dokumentenverzeichnis (`~/Documents/Klarwert/Backups`). Dieses Verzeichnis übersteht selbst eine Deinstallation der App und kann vom Nutzer in Cloud-Ordner verschoben werden.
-- **Offene Formate:** Über die Einstellungen können jederzeit Exporte angestoßen werden:
-  1. **SQLite (`.db`)**: Die vollständige Datenbank inkl. Struktur (als Backup in `~/Documents/Klarwert/Backups`).
-  2. **JSON**: Ein Schema-versionierter hierarchischer Export.
-  3. **CSV**: Einzelne CSV-Dateien pro Tabelle (`Alle Tabellen als CSV`).
-  
-Dadurch ist gewährleistet, dass Nutzerdaten niemals in Klarwert "eingesperrt" sind. Dritte (bzw. der Nutzer selbst mit Excel/Python/SQLite-Browser) können die Daten jederzeit und ohne die Klarwert-App weiterverwenden.
+| Was | Wo |
+|---|---|
+| Datenbank `klarwert.db`, `schutz.json` (nur mit App-Passwort oder ohne Schlüsselbund) | Konfigurationsordner `com.aj.klarwert`: `~/Library/Application Support` (macOS), `%APPDATA%` (Windows), `~/.config` (Linux) |
+| Zugangsdaten der Banken, verschlüsselt in `zugaenge.tresor` | derselbe Konfigurationsordner |
+| Geheimnis, aus dem beide Schlüssel entstehen | Schlüsselbund des Systems |
+| Automatische Sicherungen | `Dokumente/Klarwert/Backups`, ersatzweise `Backups` neben der Datenbank, auf Wunsch zusätzlich ein eigener Ordner |
+| Sprache, Farben und Fensterinhalt | Speicher der Webansicht |
+
+Der native Teil (`src-tauri/src/`) ist dafür so aufgeteilt:
+
+| Datei | Aufgabe |
+|---|---|
+| `protection.rs` | entscheidet, woher der Schlüssel kommt, sperrt und entsperrt |
+| `secret.rs` | Geheimnis, Wiederherstellungscode, Ableitung und Verpackung mit Passwort |
+| `database_file.rs` | erkennt lesbare Datenbanken, verschlüsselt sie, prüft und ersetzt Dateien |
+| `backups.rs` | Sicherungen anlegen, aufräumen, zurückholen |
+| `removal.rs`, `instance.rs` | restloses Löschen, auch als `klarwert --delete-all-data` |
+
+Die Oberfläche gibt nie einen Pfad vor, der gelöscht oder überschrieben wird. Ordner wählt nur der native Dialog aus.
+
+**Niemand ist eingesperrt.** Alles lässt sich jederzeit exportieren: als eine JSON-Datei (auf Wunsch mit Passwort, siehe
+`lib/backupCrypto.ts`) oder als CSV je Tabelle. Mit dem Wiederherstellungscode lässt sich auch die Datenbank selbst ohne
+Klarwert öffnen, die Ableitung steht in [ADR-011](docs/adr/011-verschluesselung.md).
 
 ---
 
 ## Netzwerkzugriffe
 
-Klarwert ist eine **offline-first** Anwendung. **Alle Kerndaten verbleiben ausschließlich auf dem Gerät des Nutzers.** Es gibt genau zwei optionale Netzwerkzugriffe:
+Ohne Zutun des Nutzers fragt Klarwert nichts ab. Jeder Zugriff ist einzeln einzuschalten:
 
-### 1. In-App-Updates (Auto-Updater)
-- Quelle: GitHub Releases (`github.com/Klarwert/Klarwert`)
-- Protokoll: HTTPS, signiert mit Ed25519 (Tauri Updater)
-- Aktiviert, wenn in den Einstellungen aktiviert (Standard: aktiv)
-- Es werden **keinerlei Nutzdaten** übertragen – nur die Versionsnummer der aktuellen Releases wird abgefragt.
+| Zugriff | Wohin | Was wird übertragen | Voreinstellung |
+|---|---|---|---|
+| Bankkonten | Enable Banking (und darüber die Bank) | Kontonummern und Zeitraum hin, Buchungen und Kontostand zurück | aus |
+| comdirect | comdirect | Anmeldung, dann Buchungen, Kontostand und Bestand zurück | aus |
+| Scalable Capital | über das installierte Programm von Scalable | Bestand, Buchungen und Guthaben zurück | aus |
+| Kurse | Yahoo Finance oder Alpaca | Kennungen und Namen der Wertpapiere, keine Stückzahlen oder Beträge | aus |
+| App-Updates | GitHub Releases | nichts über den Nutzer | aus |
+| Community-Daten | GitHub | nichts über den Nutzer | aus, sonst auf Klick |
 
-### 2. Kursdaten für Depot-Positionen (optional, standardmäßig deaktiviert)
-- Quelle: Konfigurierbarer Datenanbieter (Yahoo Finance, Alpaca Markets oder manuell)
-- Implementierung: `src/lib/quotes/` – `PriceProvider`-Interface mit austauschbaren Backends
-- **Standardmäßig deaktiviert.** Beim ersten Aktivieren erscheint ein expliziter Datenschutzhinweis.
-- Es werden ausschließlich **Wertpapier-Kennungen (ISIN / Ticker-Symbole)** übertragen – niemals Stückzahlen, Kaufpreise, Kontostände oder andere persönliche Finanzdaten.
-- Abgerufene Kurse werden lokal in der Tabelle `depot_prices` gecacht (max. 1× pro Tag und ISIN).
-- Dies ist der **einzige optionale Netzwerkzugriff** mit Bezug zu Nutzerinhalten.
+Bankschnittstellen und Yahoo ruft der native Teil auf (`src-tauri/src/http.rs`). Er lässt nur die Adressen aus
+`src-tauri/src/http_rules.json` zu, die Oberfläche kann daran nichts ändern. Begründung und verworfene Wege:
+[ADR-010](docs/adr/010-konten-synchronisierung.md).
+
+### App-Updates
+Die App vergleicht nur die Versionsnummer und öffnet auf Klick die Download-Seite. Sie lädt und startet keine Programme.
+Einen eingebauten Updater gibt es bewusst nicht, solange Releases nicht signiert sind ([SECURITY.md](SECURITY.md)).
 
 ### Community-Daten (pull-only, keine Kontodaten)
 - Quelle: `raw.githubusercontent.com/Klarwert/Klarwert-Community-Rules`
-- Wird nur auf expliziten Nutzer-Klick ausgeführt (kein Hintergrund-Sync)
+- Wird auf Klick geladen. Wer „Updates von selbst suchen“ einschaltet, bekommt sie einmal pro Woche von selbst
+- Geladen wird nur der freigegebene Stand (Branch `stable`), siehe [ADR-009](docs/adr/009-community-daten-aus-tag.md)
 - Übertragen werden ausschließlich kuratierte Händler- und Bankprofil-Daten aus dem öffentlichen Repo.
 - Es werden keine Nutzerdaten hochgeladen (pull-only).
 

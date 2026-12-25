@@ -1,5 +1,9 @@
+import { computeMonthOutlook, type MonthOutlook, type MonthOutlookInput } from "@/lib/monthOutlook";
+import { addDays, addMonths } from "date-fns";
+import { isoDayBefore, toIsoDate } from "@/lib/dates";
 import { getDb } from "@/db/client";
 import type { PeriodType } from "@/lib/periods";
+import { FLOW_CENTS, FLOW_SQL, flowSum, type Flow } from "./flows";
 
 export interface DashboardFilter {
   assetId?: number | null;
@@ -24,9 +28,11 @@ export interface CategorizationProgress {
   uncategorized: number;
 }
 
-export interface CategoryExpensePoint {
+export interface CategoryTotal {
   categoryId: number | null;
-  name: string;
+  /** null: Buchungen ohne Kategorie */
+  name: string | null;
+  templateKey: string | null;
   color: string;
   cents: number;
 }
@@ -95,17 +101,7 @@ function filteredClause(alias: string, filter: Pick<DashboardFilter, "assetId" |
   return { clause: clauses.join(" and "), params, nextIndex: i };
 }
 
-function shiftIsoMonths(iso: string, months: number): string {
-  const d = new Date(`${iso}T00:00:00`);
-  d.setMonth(d.getMonth() + months);
-  return d.toISOString().slice(0, 10);
-}
-
-function dayBefore(iso: string): string {
-  const d = new Date(`${iso}T00:00:00`);
-  d.setDate(d.getDate() - 1);
-  return d.toISOString().slice(0, 10);
-}
+const shiftIsoMonths = (iso: string, months: number) => toIsoDate(addMonths(new Date(`${iso}T00:00:00`), months));
 
 function periodLengthDays(from: string, to: string): number {
   const start = new Date(`${from}T00:00:00`).getTime();
@@ -122,14 +118,12 @@ export function getPreviousDashboardRange(
   if (comparisonMode === "prev_year") {
     return { from: shiftIsoMonths(from, -12), to: shiftIsoMonths(to, -12) };
   }
-  if (type === "month") return { from: shiftIsoMonths(from, -1), to: dayBefore(from) };
-  if (type === "quarter") return { from: shiftIsoMonths(from, -3), to: dayBefore(from) };
-  if (type === "year") return { from: shiftIsoMonths(from, -12), to: dayBefore(from) };
+  if (type === "month") return { from: shiftIsoMonths(from, -1), to: isoDayBefore(from) };
+  if (type === "quarter") return { from: shiftIsoMonths(from, -3), to: isoDayBefore(from) };
+  if (type === "year") return { from: shiftIsoMonths(from, -12), to: isoDayBefore(from) };
   const days = periodLengthDays(from, to);
-  const previousTo = dayBefore(from);
-  const previousFromDate = new Date(`${previousTo}T00:00:00`);
-  previousFromDate.setDate(previousFromDate.getDate() - days + 1);
-  return { from: previousFromDate.toISOString().slice(0, 10), to: previousTo };
+  const previousTo = isoDayBefore(from);
+  return { from: toIsoDate(addDays(new Date(`${previousTo}T00:00:00`), 1 - days)), to: previousTo };
 }
 
 async function getKpiRange(filter: DashboardFilter): Promise<Omit<DashboardKpis, "previousIncomeCents" | "previousExpensesCents" | "previousSavingCents" | "previousSavingRate">> {
@@ -137,9 +131,9 @@ async function getKpiRange(filter: DashboardFilter): Promise<Omit<DashboardKpis,
   const base = filteredClause("t", filter);
   const rows = await db.select<{ income: number | null; expenses: number | null; saving: number | null }[]>(
     `select
-       coalesce(sum(case when t.amount_cents > 0 and t.is_transfer = 0 and t.exclude_from_stats = 0 then t.amount_cents else 0 end), 0) as income,
-       coalesce(sum(case when t.amount_cents < 0 and t.is_transfer = 0 and t.is_saving = 0 and t.exclude_from_stats = 0 then -t.amount_cents else 0 end), 0) as expenses,
-       coalesce(sum(case when t.amount_cents < 0 and t.is_saving = 1 and t.exclude_from_stats = 0 then -t.amount_cents else 0 end), 0) as saving
+       ${flowSum("income")} as income,
+       ${flowSum("expense")} as expenses,
+       ${flowSum("saving")} as saving
      from transactions t
      where ${base.clause} and t.booking_date >= $${base.nextIndex} and t.booking_date <= $${base.nextIndex + 1}`,
     [...base.params, filter.from, filter.to],
@@ -186,39 +180,64 @@ export async function getCategorizationProgress(): Promise<CategorizationProgres
   return { total: rows[0]?.total ?? 0, uncategorized: rows[0]?.uncategorized ?? 0 };
 }
 
-export async function getTopCategoryExpenses(
-  filter: DashboardFilter,
-  limit = 5,
-): Promise<CategoryExpensePoint[]> {
+/** Einnahmen oder Ausgaben je Hauptkategorie (oder je Unterkategorie), größte zuerst. */
+export async function getCategoryTotals(filter: DashboardFilter, flow: Flow, level: "main" | "sub" = "main"): Promise<CategoryTotal[]> {
   const db = await getDb();
   const base = filteredClause("t", filter);
-  const rows = await db.select<{ category_id: number | null; name: string | null; color: string | null; cents: number }[]>(
+  const group = level === "main" ? "main" : "c";
+  const rows = await db.select<{ category_id: number | null; name: string | null; template_key: string | null; color: string | null; cents: number }[]>(
     `select
-       coalesce(parent.id, c.id) as category_id,
-       coalesce(parent.name, c.name, 'Unkategorisiert') as name,
-       coalesce(parent.color, c.color, '#6b7a80') as color,
-       sum(-t.amount_cents) as cents
+       ${group}.id as category_id,
+       ${group}.name as name,
+       ${group}.template_key as template_key,
+       coalesce(parent.color, c.color, '#9ca8ab') as color,
+       sum(${FLOW_CENTS[flow]}) as cents
      from transactions t
      left join categories c on c.id = t.category_id
      left join categories parent on parent.id = c.parent_id
+     left join categories main on main.id = coalesce(c.parent_id, c.id)
      where ${base.clause}
        and t.booking_date >= $${base.nextIndex}
        and t.booking_date <= $${base.nextIndex + 1}
-       and t.amount_cents < 0
-       and t.is_transfer = 0
-       and t.is_saving = 0
-       and t.exclude_from_stats = 0
-     group by coalesce(parent.id, c.id), coalesce(parent.name, c.name), coalesce(parent.color, c.color)
-     order by cents desc
-     limit ${limit}`,
+       and ${FLOW_SQL[flow]}
+     group by ${group}.id
+     order by cents desc`,
     [...base.params, filter.from, filter.to],
   );
   return rows.map((row) => ({
     categoryId: row.category_id,
-    name: row.name ?? "Unkategorisiert",
-    color: row.color ?? "#6b7a80",
+    name: row.name,
+    templateKey: row.template_key,
+    color: row.color ?? "#9ca8ab",
     cents: row.cents,
   }));
+}
+
+export interface RecentChanges {
+  /** Ab wann Buchungen dazuzählen */
+  since: string;
+  addedAt: string;
+  count: number;
+  incomeCents: number;
+  expensesCents: number;
+}
+
+/** Was der letzte Import oder Abruf gebracht hat. Mehrere Konten kurz hintereinander zählen zusammen. */
+export async function getRecentChanges(filter: Pick<DashboardFilter, "assetId" | "personId">): Promise<RecentChanges | null> {
+  const db = await getDb();
+  const base = filteredClause("t", filter);
+  const last = await db.select<{ since: string | null; added_at: string }[]>(
+    `select datetime(max(t.created_at), '-1 hour') as since, max(t.created_at) as added_at from transactions t where ${base.clause} and t.source = 'import'`,
+    base.params,
+  );
+  const since = last[0]?.since;
+  if (!since) return null;
+  const rows = await db.select<{ count: number; income: number | null; expenses: number | null }[]>(
+    `select count(*) as count, ${flowSum("income")} as income, ${flowSum("expense")} as expenses
+     from transactions t where ${base.clause} and t.source = 'import' and t.created_at >= $${base.nextIndex}`,
+    [...base.params, since],
+  );
+  return { since, addedAt: last[0].added_at, count: rows[0].count, incomeCents: rows[0].income ?? 0, expensesCents: rows[0].expenses ?? 0 };
 }
 
 export async function getCashflowSeries(
@@ -231,8 +250,8 @@ export async function getCashflowSeries(
   for (const period of periods) {
     const rows = await db.select<{ income: number | null; expenses: number | null }[]>(
       `select
-         coalesce(sum(case when t.amount_cents > 0 and t.is_transfer = 0 and t.exclude_from_stats = 0 then t.amount_cents else 0 end), 0) as income,
-         coalesce(sum(case when t.amount_cents < 0 and t.is_transfer = 0 and t.is_saving = 0 and t.exclude_from_stats = 0 then -t.amount_cents else 0 end), 0) as expenses
+         ${flowSum("income")} as income,
+         ${flowSum("expense")} as expenses
        from transactions t
        where ${base.clause} and t.booking_date >= $${base.nextIndex} and t.booking_date <= $${base.nextIndex + 1}`,
       [...base.params, period.from, period.to],
@@ -253,17 +272,15 @@ export async function getSavingByPurpose(filter: DashboardFilter): Promise<Savin
     `select
        t.sparzweck_id as sparzweckId,
        coalesce(s.name, 'Ohne Sparzweck') as name,
-       coalesce(s.color, '#6b7a80') as color,
+       coalesce(s.color, '#9ca8ab') as color,
        s.target_cents as targetCents,
-       sum(-t.amount_cents) as cents
+       sum(${FLOW_CENTS.saving}) as cents
      from transactions t
      left join sparzwecke s on s.id = t.sparzweck_id
      where ${base.clause}
        and t.booking_date >= $${base.nextIndex}
        and t.booking_date <= $${base.nextIndex + 1}
-       and t.amount_cents < 0
-       and t.is_saving = 1
-       and t.exclude_from_stats = 0
+       and ${FLOW_SQL.saving}
      group by t.sparzweck_id, s.name, s.color, s.target_cents
      order by cents desc`,
     [...base.params, filter.from, filter.to],
@@ -271,7 +288,7 @@ export async function getSavingByPurpose(filter: DashboardFilter): Promise<Savin
   return rows.map((row) => ({
     sparzweckId: row.sparzweckId,
     name: row.name ?? "Ohne Sparzweck",
-    color: row.color ?? "#6b7a80",
+    color: row.color ?? "#9ca8ab",
     targetCents: row.targetCents,
     cents: row.cents,
   }));
@@ -284,10 +301,7 @@ export async function getPersonComparison(filter: DashboardFilter): Promise<Pers
     "t.is_deleted = 0",
     "t.booking_date >= $1",
     "t.booking_date <= $2",
-    "t.amount_cents < 0",
-    "t.is_transfer = 0",
-    "t.is_saving = 0",
-    "t.exclude_from_stats = 0",
+    FLOW_SQL.expense,
   ];
   const params: unknown[] = [filter.from, filter.to];
   let i = 3;
@@ -393,4 +407,30 @@ export async function getDashboardFreshness(
     oldestLastImportAt: oldest,
     oldestAssetName: oldestNameRows[0]?.name ?? null,
   };
+}
+
+/** Einnahmen, Ausgaben und noch offene Verträge des laufenden Monats. */
+export async function getMonthOutlook(filter: Pick<DashboardFilter, "assetId" | "personId">, today: string): Promise<MonthOutlook> {
+  const db = await getDb();
+  const monthStart = `${today.slice(0, 7)}-01`;
+  const [current, previous] = await Promise.all([
+    getKpiRange({ ...filter, from: monthStart, to: today }),
+    getKpiRange({ ...filter, from: shiftIsoMonths(monthStart, -3), to: isoDayBefore(monthStart) }),
+  ]);
+  const base = filteredClause("t", filter);
+  const contracts = await db.select<MonthOutlookInput["contracts"]>(
+    `select c.name, c.current_amount_cents as amountCents, c.interval, max(t.booking_date) as lastPaymentDate
+     from contracts c
+     join transactions t on t.contract_id = c.id and ${base.clause}
+     where c.is_deleted = 0 and c.status in ('detected', 'confirmed', 'price_changed') and c.current_amount_cents < 0
+     group by c.id`,
+    base.params,
+  );
+  return computeMonthOutlook({
+    today,
+    incomeCents: current.incomeCents,
+    averageIncomeCents: Math.round(previous.incomeCents / 3),
+    spentCents: current.expensesCents + current.savingCents,
+    contracts,
+  });
 }

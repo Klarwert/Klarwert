@@ -60,7 +60,8 @@ export function calculateFire(input: FireInput): FireResult {
     }
   }
 
-  const iMonthly = Math.pow(1 + r, 1 / 12) - 1;
+  // Alles in heutiger Kaufkraft: Auch der Bedarf wächst bis zum Ziel mit der Inflation.
+  const iMonthly = Math.pow(1 + Math.max(-0.9, rReal), 1 / 12) - 1;
   let monthsToFire = 0;
   let savingsRateCents = input.monthlySavingsRateCents;
 

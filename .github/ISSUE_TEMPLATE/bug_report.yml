@@ -1,0 +1,36 @@
+name: Fehler melden
+description: Etwas funktioniert nicht so, wie es soll.
+title: "Fehler: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke, dass du dir die Zeit nimmst! **Bitte keine echten Kontodaten einfügen**, auch nicht in Screenshots.
+        Mit dem Auge oben rechts in der App blendest du alle Beträge aus.
+  - type: textarea
+    id: what
+    attributes:
+      label: Was ist passiert?
+      description: Was hast du gemacht, was kam heraus, und was hast du erwartet?
+      placeholder: Ich wollte meinen DKB-Auszug importieren. Nach dem Klick auf „Weiter“ kam die Meldung …
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Betriebssystem
+      options: ["macOS", "Windows", "Linux"]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version von Klarwert
+      description: Steht unter Einstellungen → Daten & App.
+      placeholder: "0.2.0"
+  - type: textarea
+    id: extra
+    attributes:
+      label: Fehlermeldung oder Screenshot
+      description: Falls vorhanden.

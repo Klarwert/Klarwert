@@ -3,6 +3,7 @@
  */
 
 // Normalisierung kommt aus der zentralen Utility – importiert für lokale Nutzung und re-exportiert für Abwärtskompatibilität
+import type { MerchantAlias } from "@/db/types";
 import { normalizeCounterparty } from "@/lib/stringNormalization";
 export { normalizeCounterparty } from "@/lib/stringNormalization";
 
@@ -68,8 +69,114 @@ export function extractMerchantFromPaymentProvider(tx: {
     }
   }
 
+  // 4. PayPal und Klarna nennen den Händler meist erst im Verwendungszweck: „… Ihr Einkauf bei Zalando SE“
+  if (isPaymentProvider(cp)) {
+    const shop = tx.purpose?.match(/(?:einkauf|zahlung|bestellung) (?:bei|an)[ :]+([^,;/]{2,60})/i)?.[1].trim();
+    if (shop && !PAYMENT_PROVIDER_BLOCKLIST.has(shop.toLowerCase())) return { merchantName: shop, extractedFrom: "purpose" };
+  }
+
   return { merchantName: null, extractedFrom: null };
 }
+
+/** Der Name sagt nur, wie bezahlt wurde, nicht wofür. */
+export const isPaymentProvider = (counterparty: string): boolean => /\b(paypal|klarna)\b/i.test(counterparty) || PAYMENT_PROVIDER_BLOCKLIST.has(normalizeCounterparty(counterparty));
+
+/** Satzzeichen zählen nicht: „H&M“, „H & M“ und „h-m“ sind dasselbe. */
+export const toWords = (normalized: string): string => normalized.replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+/** Ab dieser Länge ist ein Name auch mitten in einem Wort eindeutig („zalandopayments“). */
+const MIN_INSIDE_WORD = 6;
+
+/** Steckt der bekannte Name im Text der Buchung? Ganze Wörter, sonst wäre „obi“ in „Mobilfunk“ ein Baumarkt. */
+export function containsName(targetWords: string, nameWords: string, insideWords = true): boolean {
+  if (!targetWords || !nameWords) return false;
+  if (` ${targetWords} `.includes(` ${nameWords} `)) return true;
+  return insideWords && nameWords.length >= MIN_INSIDE_WORD && targetWords.includes(nameWords);
+}
+
+/** Umgekehrt zählt nur ein Anfang: „Aldi“ passt zu „aldi süd“, „Süd“ allein nicht. */
+export const isStartOfName = (targetWords: string, nameWords: string): boolean => targetWords.length >= 3 && `${nameWords} `.startsWith(`${targetWords} `);
+
+/** Nur der Anfang des Namens stand da. Jeder andere Treffer geht vor, sonst würde „ALDI“ zu ALDI TALK. */
+const START_OF_NAME_SCORE = 0.82;
+
+type NamePattern = Pick<MerchantAlias, "match_type" | "match_field" | "match_value">;
+
+export interface PreparedPattern {
+  type: NamePattern["match_type"];
+  field: NamePattern["match_field"];
+  value: string;
+  normalized: string;
+  words: string;
+  regex: RegExp | null;
+}
+
+export function preparePattern({ match_type, match_field, match_value }: NamePattern): PreparedPattern {
+  const normalized = match_type === "name_exact" || match_type === "name_fuzzy" ? normalizeCounterparty(match_value) : "";
+  return { type: match_type, field: match_field, value: match_value, normalized, words: toWords(normalized), regex: match_type === "regex" ? toRegex(match_value) : null };
+}
+
+function toRegex(pattern: string): RegExp | null {
+  try {
+    return new RegExp(pattern, "i");
+  } catch {
+    return null;
+  }
+}
+
+interface TargetText {
+  raw: string;
+  normalized: string;
+  words: string;
+}
+
+export interface MatchTarget {
+  counterparty: TargetText;
+  purpose: TargetText;
+}
+
+/** Kein Verwendungszweck ist länger. Die Grenze hält auch ungünstige Suchmuster schnell. */
+const MAX_REGEX_INPUT = 500;
+
+export function prepareTarget(tx: { counterparty: string; purpose?: string | null }): MatchTarget {
+  const text = (raw: string, name = raw): TargetText => {
+    const normalized = normalizeCounterparty(name);
+    return { raw: raw.slice(0, MAX_REGEX_INPUT), normalized, words: toWords(normalized) };
+  };
+  return { counterparty: text(tx.counterparty, realCounterparty(tx)), purpose: text(tx.purpose ?? "") };
+}
+
+/** Bei PayPal und Co. der eigentliche Händler, soweit er dabeisteht. */
+export const realCounterparty = (tx: { counterparty: string; purpose?: string | null }) => extractMerchantFromPaymentProvider(tx).merchantName ?? tx.counterparty;
+
+const textsOf = (pattern: PreparedPattern, target: MatchTarget) => (pattern.field === "any" ? [target.counterparty, target.purpose] : [target[pattern.field]]);
+
+/** Wie sicher ein Text zu einem Muster passt, 0 = gar nicht. `insideWords`: auch mitten in einem Wort suchen. */
+export function patternScore(pattern: PreparedPattern, target: MatchTarget, insideWords: boolean): number {
+  const texts = textsOf(pattern, target);
+  switch (pattern.type) {
+    case "name_exact":
+      return pattern.words !== "" && texts.some((text) => text.words === pattern.words) ? 0.95 : 0;
+    case "name_fuzzy":
+      if (texts.some((text) => containsName(text.words, pattern.words, insideWords))) return 0.9;
+      return texts.some((text) => isStartOfName(text.words, pattern.words)) ? START_OF_NAME_SCORE : 0;
+    case "regex":
+      return texts.some((text) => text.raw !== "" && pattern.regex?.test(text.raw)) ? 0.85 : 0;
+    default:
+      return 0;
+  }
+}
+
+/** Tippfehler und Abkürzungen. Aufwendig, deshalb erst, wenn sonst nichts passt. */
+export function similarityScore(pattern: PreparedPattern, target: MatchTarget): number {
+  if (pattern.type !== "name_fuzzy" || pattern.normalized.length < MIN_INSIDE_WORD) return 0;
+  const names = textsOf(pattern, target).map((text) => text.normalized);
+  return Math.max(0, ...names.filter((name) => name && couldBeSimilar(name, pattern.normalized, 0.8)).map((name) => calculateSimilarity(name, pattern.normalized)));
+}
+
+/** Höher als dieses Verhältnis der Längen kann die Ähnlichkeit nicht werden. Spart den teuren Vergleich. */
+export const couldBeSimilar = (a: string, b: string, minimum: number): boolean =>
+  Math.min(a.length, b.length) / Math.max(a.length, b.length, 1) >= minimum * 0.6;
 
 /**
  * Erzeugt Trigramme für einen String.
@@ -151,6 +258,8 @@ export function calculateSimilarity(a: string, b: string): number {
   }
 
   const trigram = calculateTrigramSimilarity(normA, normB);
+  // Unter diesem Wert kann auch der zweite, aufwendige Vergleich das Ergebnis nicht mehr über 0,6 heben.
+  if (0.6 * trigram + 0.4 < 0.6) return 0.6 * trigram;
   const levDist = calculateLevenshteinDistance(normA, normB);
   const maxLen = Math.max(normA.length, normB.length);
   const levSim = maxLen > 0 ? 1 - levDist / maxLen : 0;

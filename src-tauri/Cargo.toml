@@ -1,8 +1,8 @@
 [package]
 name = "klarwert"
-version = "0.1.2"
-description = "A Tauri App"
-authors = ["you"]
+version = "0.2.0"
+description = "Lokale Finanz-App ohne Cloud"
+authors = ["Klarwert"]
 edition = "2021"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
@@ -23,13 +23,36 @@ tauri-plugin-opener = "2"
 tauri-plugin-sql = { path = "tauri-plugin-sql", features = ["sqlite"] }
 tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
-tauri-plugin-updater = "2"
-tauri-plugin-process = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri-plugin-notification = "2"
-keyring = { version = "4.2.0", features = ["apple-native-keyring-store"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring"] }
+# Schlüssel ableiten und verpacken. Schon über rustls dabei.
+ring = "0.17"
+# Datenbank verschlüsseln, Sicherungen prüfen. Schon über tauri-plugin-sql dabei.
+sqlx = { version = "0.8", default-features = false, features = ["sqlite", "runtime-tokio"] }
+dirs = "6"
+
+# SQLCipher statt SQLite. macOS bringt die nötige Kryptografie mit, sonst kommt OpenSSL fest eingebaut
+# dazu, damit Klarwert unter Windows und Linux nichts voraussetzt.
+[target.'cfg(target_os = "macos")'.dependencies]
+libsqlite3-sys = { version = "0.30", features = ["bundled-sqlcipher"] }
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+keyring = "4.2.0"
+libsqlite3-sys = { version = "0.30", features = ["bundled-sqlcipher-vendored-openssl"] }
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-single-instance = "2"
 
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+
+# Kleines Programm statt schneller Übersetzung
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

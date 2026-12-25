@@ -1,90 +1,115 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { CircleCheck, TriangleAlert } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { getSetting, setSetting } from "@/db/repositories/settings";
+import { BankFormatForm } from "@/features/feedback/BankFormatForm";
+import { buildBankProfile } from "@/lib/contribute";
+import type { FileFormat } from "@/lib/import/fileFormat";
+import type { RunImportResult } from "@/lib/import/runImport";
 import { formatEur } from "@/lib/money";
-import type { RunImportResult, MultiAccountImportResult } from "@/lib/import/runImport";
-import type { Asset } from "@/db/types";
+import type { ImportWizardState } from "../useImportWizard";
 
-interface ResultStepProps {
-  t: any;
-  result: RunImportResult | null;
-  multiResult: MultiAccountImportResult | null;
-  accountAssets: Asset[];
+type Counts = Pick<RunImportResult, "rowsNew" | "rowsUpdated" | "rowsSkipped" | "rowsUnusable" | "rowsAutoCategorized" | "transfersFound">;
+
+export function ResultStep({ wizard }: { wizard: ImportWizardState }) {
+  const { t, result, format } = wizard;
+  if (!result) return null;
+
+  if (result.status === "failed") {
+    return (
+      <div role="alert" className="rounded-control bg-negative/10 p-3 text-sm text-ink">
+        <p>{t("import.result.failed", { error: result.errorMessage })}</p>
+        <p className="mt-1 text-subtle">{t("import.result.unchanged")}</p>
+      </div>
+    );
+  }
+
+  const parts = "perAccount" in result ? result.perAccount : [result];
+  const sum = (key: keyof Counts) => parts.reduce((total, part) => total + part[key], 0);
+  const lines = [
+    [sum("rowsAutoCategorized"), t("import.result.categorized", { count: sum("rowsAutoCategorized") })],
+    [sum("transfersFound"), t("import.result.transfers", { count: sum("transfersFound") })],
+    [sum("rowsUpdated"), t("import.result.updated", { count: sum("rowsUpdated") })],
+    [sum("rowsSkipped"), t("import.result.known", { count: sum("rowsSkipped") })],
+    [sum("rowsUnusable"), t("import.result.unusable", { count: sum("rowsUnusable") })],
+  ] as const;
+
+  const warnings: string[] = [];
+  if (parts.some((p) => p.balanceUnconfirmed)) warnings.push(t("import.result.balanceUnconfirmed"));
+  if (!("perAccount" in result)) {
+    if (result.balanceMismatchCents !== null) warnings.push(t("import.result.balanceMismatch", { amount: formatEur(result.balanceMismatchCents) }));
+    if (result.lostMetadataCount > 0) warnings.push(t("import.result.lostMetadata", { count: result.lostMetadataCount }));
+  } else if (result.rowsIgnoredUnmapped > 0) warnings.push(t("import.result.unmapped", { count: result.rowsIgnoredUnmapped }));
+
+  return (
+    <div className="space-y-4 py-2">
+      <div className="flex items-center gap-3">
+        <CircleCheck className="size-7 shrink-0 text-positive" />
+        <p className="text-base font-semibold text-ink">{t("import.result.new", { count: sum("rowsNew") })}</p>
+      </div>
+      <ul className="space-y-1 text-sm text-subtle">
+        {lines.filter(([count]) => count > 0).map(([, text]) => (
+          <li key={text}>{text}</li>
+        ))}
+      </ul>
+      {warnings.map((text) => (
+        <p key={text} className="flex items-start gap-2 rounded-control bg-warning/15 px-3 py-2 text-sm text-ink">
+          <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning" />
+          {text}
+        </p>
+      ))}
+      <AutoImportOffer />
+      {format && !format.certain && buildBankProfile(format, "") && <ShareFormatOffer format={format} />}
+    </div>
+  );
 }
 
-export function ResultStep({ t, result, multiResult, accountAssets }: ResultStepProps) {
-  if (result) {
-    return (
-      <div className="space-y-3 text-sm">
-        {result.status === "failed" ? (
-          <div className="rounded-klein bg-brick/10 p-3 text-brick">
-            {t("import.result.failed", { error: result.errorMessage })}
-            <br />
-            {t("import.result.unchanged")}
-          </div>
-        ) : (
-          <ul className="space-y-1">
-            <li>{t("import.result.rowsRead", { count: result.rowsRead })}</li>
-            <li>{t("import.result.rowsNew", { count: result.rowsNew })}</li>
-            <li>{t("import.result.rowsUpdated", { count: result.rowsUpdated })}</li>
-            <li>{t("import.result.rowsSkipped", { count: result.rowsSkipped })}</li>
-            <li>{t("import.result.rowsAutoCategorized", { count: result.rowsAutoCategorized, total: result.rowsRead })}</li>
-            {result.transfersFound > 0 && <li>{t("import.result.transfersFound", { count: result.transfersFound })}</li>}
-            {result.rowsIgnoredOtherAccount > 0 && (
-              <li>{t("import.result.rowsIgnoredOtherAccount", { count: result.rowsIgnoredOtherAccount })}</li>
-            )}
-            {result.balanceUnconfirmed && (
-              <li className="text-gold">{t("import.result.balanceUnconfirmed")}</li>
-            )}
-            {result.balanceMismatchCents !== null && (
-              <li className="text-brick">{t("import.result.balanceMismatch", { amount: formatEur(result.balanceMismatchCents) })}</li>
-            )}
-            {result.lostMetadataCount > 0 && (
-              <li className="text-gold">{t("import.result.lostMetadataCount", { count: result.lostMetadataCount })}</li>
-            )}
-          </ul>
+/** Nur wenn die Spalten von Hand zugeordnet wurden, denn alles andere erkennt Klarwert schon bei jedem. */
+function ShareFormatOffer({ format }: { format: FileFormat }) {
+  const { t } = useTranslation("feedback");
+  const [state, setState] = useState<"offer" | "form" | "done">("offer");
+  if (state === "done") return null;
+  return (
+    <div className="space-y-4 rounded-control bg-fill px-4 py-3">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <p className="text-sm font-medium text-ink">{t("bank.offer")}</p>
+          <p className="text-xs text-subtle">{t("bank.offerHint")}</p>
+        </div>
+        {state === "offer" && (
+          <Button size="sm" variant="outline" onClick={() => setState("form")}>
+            {t("bank.offerButton")}
+          </Button>
         )}
       </div>
-    );
-  }
+      {state === "form" && <BankFormatForm format={format} onDone={() => setState("done")} />}
+    </div>
+  );
+}
 
-  if (multiResult) {
-    return (
-      <div className="space-y-3 text-sm">
-        {multiResult.status === "failed" ? (
-          <div className="rounded-klein bg-brick/10 p-3 text-brick">
-            {t("import.result.failed", { error: multiResult.errorMessage })}
-            <br />
-            {t("import.result.unchanged")}
-          </div>
-        ) : (
-          <ul className="space-y-2">
-            {multiResult.perAccount.map((acc) => (
-              <li key={acc.assetId} className="rounded-klein border border-border p-2">
-                <p className="font-medium text-charcoal">
-                  {accountAssets.find((a) => a.id === acc.assetId)?.name ?? acc.label}
-                </p>
-                <p className="text-xs text-slate">
-                  {t("import.result.multiAccountSummary", {
-                    new: acc.rowsNew,
-                    updated: acc.rowsUpdated,
-                    skipped: acc.rowsSkipped,
-                    categorized: acc.rowsAutoCategorized,
-                  })}
-                  {acc.transfersFound > 0 ? t("import.result.multiAccountTransfers", { count: acc.transfersFound }) : ""}
-                </p>
-                {acc.balanceUnconfirmed && (
-                  <p className="text-xs text-gold">{t("import.result.balanceUnconfirmed")}</p>
-                )}
-              </li>
-            ))}
-            {multiResult.rowsIgnoredUnmapped > 0 && (
-              <li className="text-xs text-gold">
-                {t("import.result.rowsIgnoredUnmapped", { count: multiResult.rowsIgnoredUnmapped })}
-              </li>
-            )}
-          </ul>
-        )}
+/** Nach dem ersten Import von Hand der passende Moment, ihn abzugeben. */
+function AutoImportOffer() {
+  const { t } = useTranslation("app");
+  const { data: watch, refetch } = useQuery({ queryKey: ["setting", "import_watch"], queryFn: () => getSetting("import_watch") });
+  const [switchedOn, setSwitchedOn] = useState(false);
+  if (watch === undefined || (watch !== "off" && !switchedOn)) return null;
+  return (
+    <div className="flex items-center justify-between gap-4 rounded-control bg-fill px-4 py-3">
+      <div>
+        <p className="text-sm font-medium text-ink">{t("import.auto.offer")}</p>
+        <p className="text-xs text-subtle">{t("import.auto.offerHint")}</p>
       </div>
-    );
-  }
-
-  return null;
+      <Switch
+        checked={switchedOn}
+        aria-label={t("import.auto.offer")}
+        onCheckedChange={(on) => {
+          setSwitchedOn(on);
+          void setSetting("import_watch", on ? "downloads" : "off").then(() => refetch());
+        }}
+      />
+    </div>
+  );
 }

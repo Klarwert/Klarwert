@@ -1,28 +1,21 @@
+import type Database from "@tauri-apps/plugin-sql";
+import { documentDir, join } from "@tauri-apps/api/path";
+import { mkdir, writeTextFile } from "@tauri-apps/plugin-fs";
+import { z } from "zod";
 import { getDb, runInTransaction } from "@/db/client";
 import { seedTemplateCategories } from "@/db/repositories/categories";
-import { appDataDir, documentDir, join } from "@tauri-apps/api/path";
-import { copyFile, exists, mkdir, readDir, remove, writeTextFile } from "@tauri-apps/plugin-fs";
+import { ValidationError } from "@/lib/errors";
 
-export interface BackupData {
-  version: number;
-  exported_at: string;
-  tables: Record<string, any[]>;
-}
-
-// Reihenfolge orientiert sich (grob) an den Fremdschlüssel-Abhängigkeiten, damit Backups auch ohne
-// PRAGMA defer_foreign_keys lesbar blieben – verbindlich abgesichert wird das aber unten in
-// importBackupJson()/deleteAllData() über defer_foreign_keys, weil sich bei ~30 Tabellen eine von
-// Hand gepflegte, perfekt zyklenfreie Reihenfolge nicht zuverlässig garantieren lässt (siehe z. B.
-// rules.source_contract_id -> contracts, aber contracts.merchant_id -> merchants, während transactions
-// wiederum auf rules, contracts, merchants UND sich selbst (transfer_pair_id) verweist).
-//
-// Achtung beim Ergänzen künftiger Tabellen: diese Liste muss vollständig sein. Vergessene Tabellen
-// werden beim Export lautlos leer geschrieben (siehe try/catch in exportBackupJson) – das genau war
-// der Fehler, der hier behoben wurde ("import_records" statt "imports", u.a. das komplette
-// Wertpapierdepot fehlte). `_migrations` und `meta` sind bewusst ausgeschlossen: beides ist
-// installationsgebundene Schema-Verwaltung, kein Nutzerdaten (meta wird von der App nirgends
-// gelesen, siehe migrate.ts), ein Restore soll die Ziel-Installation dort nicht überschreiben.
-const BACKUP_TABLES = [
+/**
+ * Backups zum Mitnehmen: alle Daten als JSON- oder CSV-Dateien. Die automatischen Sicherungen stehen in
+ * `src/lib/backups.ts`.
+ *
+ * Die Reihenfolge der Tabellen spielt keine Rolle: Export und Import laufen mit
+ * `defer_foreign_keys`, Verweise werden erst am Ende geprüft. Die Liste muss aber vollständig sein,
+ * sonst fehlen Daten im Backup (ein Test vergleicht sie mit der Datenbank). `_migrations` und `meta` gehören zur Installation, nicht zu den
+ * Daten, und bleiben deshalb außen vor.
+ */
+export const BACKUP_TABLES = [
   "persons",
   "sparzwecke",
   "import_profiles",
@@ -38,6 +31,7 @@ const BACKUP_TABLES = [
   "value_history",
   "import_profile_account_map",
   "imports",
+  "import_files",
   "contracts",
   "recurring_payments",
   "rules",
@@ -51,6 +45,7 @@ const BACKUP_TABLES = [
   "collections",
   "collection_transactions",
   "dismissed_transfer_patterns",
+  "dismissed_transfer_names",
   "person_aliases",
   "budgets",
   "budget_periods",
@@ -59,6 +54,14 @@ const BACKUP_TABLES = [
   "steuer_thema_keywords",
   "depot_positions",
   "depot_prices",
+  "depot_transactions",
+  "securities",
+  "security_dividends",
+  "portfolio_targets",
+  "savings_plans",
+  "watchlist",
+  "bank_connections",
+  "bank_connection_accounts",
   "notifications",
   "history_log",
   "operations",
@@ -68,180 +71,138 @@ const BACKUP_TABLES = [
   "settings",
 ];
 
+/** Ohne diese Tabellen ist eine Datei kein Klarwert-Backup. */
+const REQUIRED_TABLES = ["settings", "persons", "assets", "categories", "transactions"];
+
+const BackupSchema = z.object({
+  version: z.union([z.literal(1), z.literal(2)]),
+  /** Stand der Datenbank beim Export, seit Version 2. */
+  schema_version: z.number().int().optional(),
+  exported_at: z.string(),
+  tables: z.record(z.string(), z.array(z.record(z.string(), z.union([z.string(), z.number(), z.null()])))),
+});
+
+export type BackupData = z.infer<typeof BackupSchema>;
+
+async function getSchemaVersion(db: Database): Promise<number> {
+  const rows = await db.select<{ v: number | null }[]>("select max(version) as v from _migrations");
+  return rows[0]?.v ?? 0;
+}
+
 export async function exportBackupJson(): Promise<string> {
   const db = await getDb();
-  const tablesData: Record<string, any[]> = {};
-
-  for (const table of BACKUP_TABLES) {
-    try {
-      const rows = await db.select<any[]>(`select * from ${table}`);
-      tablesData[table] = rows;
-    } catch {
-      tablesData[table] = [];
-    }
-  }
-
+  const tables: BackupData["tables"] = {};
+  // Ein Lesefehler bricht den Export ab. Ein Backup mit stillen Lücken wäre schlimmer als keines.
+  for (const table of BACKUP_TABLES) tables[table] = await db.select(`select * from ${table}`);
   const backup: BackupData = {
-    version: 1,
+    version: 2,
+    schema_version: await getSchemaVersion(db),
     exported_at: new Date().toISOString(),
-    tables: tablesData,
+    tables,
   };
-
   return JSON.stringify(backup, null, 2);
 }
 
-export async function createAutoBackup(): Promise<void> {
+/** Prüft eine Backup-Datei, ohne etwas zu ändern. */
+export async function readBackup(json: string): Promise<BackupData> {
+  let raw: unknown;
   try {
-    const appData = await appDataDir();
-    const dbPath = await join(appData, "klarwert.db");
-  
-    const docDir = await documentDir();
-    const backupDir = await join(docDir, "Klarwert", "Backups");
-    
-    if (!(await exists(backupDir))) {
-      await mkdir(backupDir, { recursive: true });
-    }
-  
-    const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
-    const backupFileName = `klarwert-${timestamp}.db`;
-    const backupPath = await join(backupDir, backupFileName);
-  
-    await copyFile(dbPath, backupPath);
-  
-    // Rotation: Keep last 10 backups
-    const entries = await readDir(backupDir);
-    const dbFiles = entries.filter(e => e.name?.endsWith('.db')).sort((a, b) => (a.name > b.name ? 1 : -1));
-    
-    if (dbFiles.length > 10) {
-      const toDelete = dbFiles.slice(0, dbFiles.length - 10);
-      for (const file of toDelete) {
-        if (file.name) {
-          const pathToDelete = await join(backupDir, file.name);
-          await remove(pathToDelete);
-        }
-      }
-    }
+    raw = JSON.parse(json);
   } catch (e) {
-    console.error("Auto backup failed", e);
+    throw new ValidationError("Die Datei ist kein gültiges Klarwert-Backup.", String(e));
   }
+  const parsed = BackupSchema.safeParse(raw);
+  if (!parsed.success) throw new ValidationError("Die Datei ist kein gültiges Klarwert-Backup.", parsed.error.message);
+
+  const missing = REQUIRED_TABLES.filter((t) => !Array.isArray(parsed.data.tables[t]));
+  if (missing.length > 0) throw new ValidationError(`Das Backup ist unvollständig. Es fehlen: ${missing.join(", ")}`);
+
+  const current = await getSchemaVersion(await getDb());
+  if ((parsed.data.schema_version ?? 0) > current) {
+    throw new ValidationError("Das Backup stammt aus einer neueren Version von Klarwert. Bitte aktualisiere zuerst die App.");
+  }
+  return parsed.data;
 }
 
-export async function exportCsvBackup(): Promise<void> {
-  const db = await getDb();
-  const docDir = await documentDir();
-  const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
-  const exportDir = await join(docDir, "Klarwert", `Export-CSV-${timestamp}`);
-  
-  if (!(await exists(exportDir))) {
-    await mkdir(exportDir, { recursive: true });
-  }
-
-  for (const table of BACKUP_TABLES) {
-    try {
-      const rows = await db.select<any[]>(`select * from ${table}`);
-      if (rows.length === 0) continue;
-      
-      const headers = Object.keys(rows[0]);
-      const csvLines = [
-        headers.join(","),
-        ...rows.map(row => 
-          headers.map(h => {
-            let val = row[h];
-            if (val === null || val === undefined) return "";
-            val = String(val).replace(/"/g, '""');
-            if (val.includes(",") || val.includes('"') || val.includes("\n")) {
-              return `"${val}"`;
-            }
-            return val;
-          }).join(",")
-        )
-      ];
-      
-      const csvPath = await join(exportDir, `${table}.csv`);
-      await writeTextFile(csvPath, csvLines.join("\n"));
-    } catch (e) {
-      console.warn(`CSV Export failed for table ${table}`, e);
-    }
-  }
-}
-
-export async function importBackupJson(jsonContent: string): Promise<void> {
-  let data: BackupData;
-  try {
-    data = JSON.parse(jsonContent);
-  } catch (e) {
-    throw new Error(`Ungültiges JSON-Format: ${String(e)}`, { cause: e });
-  }
-
-  if (!data || typeof data !== "object" || !data.tables) {
-    throw new Error("Ungültiges Backup-Schema: 'tables' Eigenschaft fehlt.");
-  }
-
+/** Ersetzt alle Daten durch das Backup. Schlägt etwas fehl, bleibt alles wie vorher. */
+export async function importBackupJson(json: string): Promise<void> {
+  const data = await readBackup(json);
   await runInTransaction(async (db) => {
-    // defer_foreign_keys verschiebt alle Fremdschlüsselprüfungen ans Transaktionsende: ohne das
-    // müsste BACKUP_TABLES exakt in Fremdschlüssel-Reihenfolge vorliegen (inkl. Sonderfällen wie
-    // rules -> contracts -> merchants -> rules-artige Querverweise und transactions.transfer_pair_id,
-    // das auf eine andere, ggf. noch nicht eingefügte Zeile derselben Tabelle zeigt) – das ist bei
-    // dieser Tabellenzahl von Hand nicht zuverlässig zu pflegen. Gilt nur für die aktuelle Transaktion,
-    // SQLite schaltet es beim Commit automatisch wieder ab.
-    await db.execute("PRAGMA defer_foreign_keys = ON;");
+    await db.execute("pragma defer_foreign_keys = on");
+    for (const table of BACKUP_TABLES) await db.execute(`delete from ${table}`);
+    for (const table of BACKUP_TABLES) await insertRows(db, table, data.tables[table] ?? []);
 
-    // Clear existing tables (Reihenfolge egal dank defer_foreign_keys)
-    for (const table of [...BACKUP_TABLES].reverse()) {
-      try {
-        await db.execute(`delete from ${table}`);
-      } catch {
-        /* table might not exist (altes Backup-Format / neuere App-Version) */
-      }
-    }
-
-    // Insert backup rows
-    for (const table of BACKUP_TABLES) {
-      const rows = data.tables[table];
-      if (!Array.isArray(rows) || rows.length === 0) continue;
-
-      for (const row of rows) {
-        const keys = Object.keys(row);
-        const placeholders = keys.map((_, i) => `$${i + 1}`).join(", ");
-        const columns = keys.join(", ");
-        const values = keys.map((k) => row[k]);
-
-        await db.execute(
-          `insert into ${table} (${columns}) values (${placeholders})`,
-          values,
-        );
-      }
-    }
-
-    // Explizite Prüfung statt auf den (später schwer zu diagnostizierenden) Commit-Fehler zu warten:
-    // bei einem unvollständigen/fremden Backup (z. B. eine Tabelle wurde nicht mitgeliefert) bricht
-    // der Restore hier kontrolliert mit einer verständlichen Fehlermeldung ab, statt eine Datenbank
-    // mit hängenden Fremdschlüsseln zu hinterlassen.
-    const violations = await db.select<{ table: string; rowid: number }[]>("PRAGMA foreign_key_check;");
+    const violations = await db.select<{ table: string }[]>("pragma foreign_key_check");
     if (violations.length > 0) {
-      throw new Error(
-        `Backup unvollständig oder inkonsistent: ${violations.length} Fremdschlüssel-Verletzung(en) ` +
-          `(u. a. Tabelle "${violations[0].table}"). Restore wurde abgebrochen, keine Daten wurden übernommen.`,
+      throw new ValidationError(
+        "Das Backup ist unvollständig oder beschädigt. Es wurde nichts verändert.",
+        `${violations.length} Fremdschlüssel-Verletzung(en), u. a. in "${violations[0].table}"`,
       );
     }
   });
-
   await seedTemplateCategories();
 }
 
-export async function deleteAllData(): Promise<void> {
-  await runInTransaction(async (db) => {
-    await db.execute("PRAGMA defer_foreign_keys = ON;");
-    for (const table of [...BACKUP_TABLES].reverse()) {
-      try {
-        await db.execute(`delete from ${table}`);
-      } catch {
-        /* ignore */
-      }
-    }
-    // Set onboarding_done to false in settings
-    await db.execute("insert or replace into settings (key, value) values ('onboarding_done', '0')");
-  });
+/**
+ * Spaltennamen lassen sich nicht als Parameter übergeben. Deshalb zählen nur die Spalten, die es in
+ * der Datenbank wirklich gibt, nie die Namen aus der Datei.
+ */
+async function insertRows(db: Database, table: string, rows: BackupData["tables"][string]): Promise<void> {
+  if (rows.length === 0) return;
+  const info = await db.select<{ name: string }[]>(`pragma table_info(${table})`);
+  // Alte Backups kennen neuere Spalten nicht, dort soll der Standardwert der Datenbank gelten.
+  const columns = info.map((c) => c.name).filter((name) => name in rows[0]);
+  if (columns.length === 0) return;
 
+  const perStatement = Math.max(1, Math.floor(900 / columns.length));
+  for (let i = 0; i < rows.length; i += perStatement) {
+    const chunk = rows.slice(i, i + perStatement);
+    const values = chunk
+      .map((_, r) => `(${columns.map((_c, c) => `$${r * columns.length + c + 1}`).join(", ")})`)
+      .join(", ");
+    await db.execute(
+      `insert into ${table} (${columns.join(", ")}) values ${values}`,
+      chunk.flatMap((row) => columns.map((c) => row[c] ?? null)),
+    );
+  }
+}
+
+// --- Dateien ------------------------------------------------------------------------
+
+const timestamp = () => new Date().toISOString().replace(/[:.]/g, "-");
+
+type Row = Record<string, string | number | null>;
+
+function toCsv(rows: Row[]): string {
+  const headers = Object.keys(rows[0]);
+  const cell = (value: string | number | null) => {
+    const text = value === null ? "" : String(value);
+    return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  };
+  return [headers.join(","), ...rows.map((row) => headers.map((h) => cell(row[h])).join(","))].join("\n");
+}
+
+/** Schreibt jede Tabelle als CSV-Datei und liefert den Ordner. */
+export async function exportCsvBackup(): Promise<string> {
+  const db = await getDb();
+  const dir = await join(await documentDir(), "Klarwert", `Export-CSV-${timestamp()}`);
+  await mkdir(dir, { recursive: true });
+  for (const table of BACKUP_TABLES) {
+    const rows = await db.select<Row[]>(`select * from ${table}`);
+    if (rows.length > 0) await writeTextFile(await join(dir, `${table}.csv`), toCsv(rows));
+  }
+  return dir;
+}
+
+export async function deleteAllData(): Promise<void> {
+  const db = await getDb();
+  // Gelöschte Inhalte in der Datei überschreiben, statt sie nur als frei zu markieren.
+  await db.execute("pragma secure_delete = on");
+  await runInTransaction(async (tx) => {
+    await tx.execute("pragma defer_foreign_keys = on");
+    for (const table of BACKUP_TABLES) await tx.execute(`delete from ${table}`);
+    await tx.execute("insert or replace into settings (key, value) values ('onboarding_done', '0')");
+  });
+  await db.select("pragma wal_checkpoint(truncate)");
   await seedTemplateCategories();
 }

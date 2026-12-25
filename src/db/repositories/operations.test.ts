@@ -26,7 +26,7 @@ describe("Operations Log", () => {
       await runInTransaction(async (innerDb) => {
         batchId2 = getCurrentBatchId();
         await logOperation(innerDb, "update", "categories", 1, { name: "Test 2" }, { name: "Test" });
-      });
+      }, db);
     });
 
     expect(batchId1).toBeDefined();

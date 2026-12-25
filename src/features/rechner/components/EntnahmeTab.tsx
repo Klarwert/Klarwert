@@ -1,158 +1,61 @@
-import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
-import { Checkbox } from "@/components/ui/checkbox";
-import { FormattedEuroInput } from "./FormattedEuroInput";
-import ReactECharts from "echarts-for-react";
-import { formatEur, useCurrencySymbol } from "@/lib/money";
+import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
+import { Card } from "@/components/Card";
+import { LineChart } from "@/components/charts/LineChart";
+import { formatAxisAmount, formatEur, formatEurCompact } from "@/lib/money";
+import { calculateEntnahme } from "@/lib/rechner/entnahme";
+import { euroText, numberText, toCents, toNumber, toYears, type Calculator } from "../useInputs";
+import { CalculatorLayout, EuroField, FieldRow, MoreFields, NumberField, ResultStrip, ResultTile, SwitchField } from "./fields";
 
-export interface EntnahmeTabProps {
-  t: any;
-  entInitial: string;
-  setEntInitial: (v: string) => void;
-  entMonthly: string;
-  setEntMonthly: (v: string) => void;
-  entAdjustInf: boolean;
-  setEntAdjustInf: (v: boolean) => void;
-  entHorizon: string;
-  setEntHorizon: (v: string) => void;
-  entReturn: string;
-  setEntReturn: (v: string) => void;
-  entInflation: string;
-  setEntInflation: (v: string) => void;
-  entTer: string;
-  setEntTer: (v: string) => void;
-  entTaxActive: boolean;
-  setEntTaxActive: (v: boolean) => void;
-  entTaxRate: string;
-  setEntTaxRate: (v: string) => void;
-  entResult: any;
-  entChartOption: any;
-  entChartContainerRef: any;
-}
+export const entnahmeDefaults = (taxRate: string) => ({
+  entInitial: euroText(300_000), entMonthly: euroText(1_200), entAdjustInf: true, entHorizon: "30", entReturn: "5", entInflation: "2", entTer: numberText(0.2), entTaxActive: true, entTaxRate: taxRate, entTeilfreistellung: true,
+});
 
-export function EntnahmeTab({
-  t,
-  entInitial,
-  setEntInitial,
-  entMonthly,
-  setEntMonthly,
-  entAdjustInf,
-  setEntAdjustInf,
-  entHorizon,
-  setEntHorizon,
-  entReturn,
-  setEntReturn,
-  entInflation,
-  setEntInflation,
-  entTer,
-  setEntTer,
-  entTaxActive,
-  setEntTaxActive,
-  entTaxRate,
-  setEntTaxRate,
-  entResult,
-  entChartOption,
-  entChartContainerRef,
-}: EntnahmeTabProps) {
-  const currency = useCurrencySymbol();
+export function EntnahmeTab({ values: v, set, age }: Calculator<ReturnType<typeof entnahmeDefaults>> & { age: number }) {
+  const { t } = useTranslation("rechner");
+  const result = useMemo(() => calculateEntnahme({
+    initialCapitalCents: toCents(v.entInitial),
+    monthlyWithdrawalCents: toCents(v.entMonthly),
+    adjustForInflation: v.entAdjustInf,
+    horizonYears: toYears(v.entHorizon),
+    interestRatePercent: toNumber(v.entReturn, -20, 50),
+    inflationPercent: toNumber(v.entInflation, -10, 50),
+    terPercent: toNumber(v.entTer, 0, 10),
+    taxActive: v.entTaxActive,
+    taxRatePercent: toNumber(v.entTaxRate, 0, 60) * (v.entTeilfreistellung ? 0.7 : 1),
+    userAge: age,
+  }), [v, age]);
+  const points = result.yearlyPoints;
+
   return (
-    <div className="grid gap-6 lg:grid-cols-[340px_1fr]">
-      <div className="space-y-4 rounded-standard border border-border bg-card p-5">
-        <h2 className="text-sm font-semibold text-charcoal">{t("ent.title")}</h2>
-        <div className="space-y-1.5">
-          <Label>{t("ent.initial", { currency })}</Label>
-          <FormattedEuroInput value={entInitial} onChange={setEntInitial} />
-        </div>
-        <div className="space-y-1.5">
-          <Label>{t("ent.monthly", { currency })}</Label>
-          <FormattedEuroInput value={entMonthly} onChange={setEntMonthly} />
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1.5">
-            <Label>{t("ent.return")}</Label>
-            <Input value={entReturn} onChange={(e) => setEntReturn(e.target.value)} />
-          </div>
-          <div className="space-y-1.5">
-            <Label>{t("ent.horizon")}</Label>
-            <Input value={entHorizon} onChange={(e) => setEntHorizon(e.target.value)} />
-          </div>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1.5">
-            <Label>{t("ent.inflation")}</Label>
-            <Input value={entInflation} onChange={(e) => setEntInflation(e.target.value)} />
-          </div>
-          <div className="space-y-1.5">
-            <Label>{t("ent.ter")}</Label>
-            <Input value={entTer} onChange={(e) => setEntTer(e.target.value)} />
-          </div>
-        </div>
-        <div className="flex items-center gap-2 pt-2">
-          <Checkbox
-            id="ent-inf"
-            checked={entAdjustInf}
-            onCheckedChange={(c) => setEntAdjustInf(c === true)}
-          />
-          <label htmlFor="ent-inf" className="text-xs text-charcoal">
-            {t("ent.adjustInf")}
-          </label>
-        </div>
-        <div className="flex items-center gap-2">
-          <Checkbox
-            id="ent-tax"
-            checked={entTaxActive}
-            onCheckedChange={(c) => setEntTaxActive(c === true)}
-          />
-          <label htmlFor="ent-tax" className="text-xs text-charcoal">
-            {t("ent.taxActive")}
-          </label>
-        </div>
-        {entTaxActive && (
-          <div className="space-y-1.5">
-            <Label>{t("ent.taxRate")}</Label>
-            <Input value={entTaxRate} onChange={(e) => setEntTaxRate(e.target.value)} />
-          </div>
-        )}
-      </div>
-
-      <div className="space-y-6">
-        <div className="grid gap-3 sm:grid-cols-3">
-          <div className="rounded-standard border border-border bg-card p-4">
-            <span className="text-xs text-slate">{t("ent.result.residualCapital")}</span>
-            <div className="mt-1 text-xl font-bold text-charcoal">
-              {formatEur(entResult.endBalanceCents)}
-            </div>
-          </div>
-          <div className="rounded-standard border border-border bg-card p-4">
-            <span className="text-xs text-slate">{t("ent.result.capitalUntil")}</span>
-            <div className="mt-1 text-xl font-bold text-charcoal">
-              {entResult.capitalDepletedInYear
-                ? `${entResult.capitalDepletedInYear}`
-                : t("ent.result.endOfHorizon")}
-            </div>
-            {entResult.capitalDepletedAtAge && (
-              <span className="text-xs text-brick">
-                {t("ent.result.ageAt", { age: entResult.capitalDepletedAtAge })}
-              </span>
-            )}
-          </div>
-          <div className="rounded-standard border border-border bg-card p-4">
-            <span className="text-xs text-slate">{t("ent.result.totalWithdrawn")}</span>
-            <div className="mt-1 text-xl font-bold text-sage">
-              {formatEur(entResult.totalWithdrawalsCents)}
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-standard border border-border bg-card p-5">
-          <h3 className="mb-3 text-sm font-semibold text-charcoal">
-            {t("common.capitalCurve")}
-          </h3>
-          <div ref={entChartContainerRef}>
-            <ReactECharts option={entChartOption} style={{ height: 300, width: "100%" }} />
-          </div>
-        </div>
-      </div>
-    </div>
+    <CalculatorLayout title={t("common.inputs")} inputs={
+      <>
+        <EuroField label={t("ent.initial")} value={v.entInitial} onChange={(entInitial) => set({ entInitial })} />
+        <EuroField label={t("ent.monthly")} value={v.entMonthly} onChange={(entMonthly) => set({ entMonthly })} />
+        <FieldRow>
+          <NumberField label={t("ent.return")} info={t("fire.returnTooltip")} value={v.entReturn} onChange={(entReturn) => set({ entReturn })} />
+          <NumberField label={t("ent.horizon")} unit={t("common.years")} value={v.entHorizon} onChange={(entHorizon) => set({ entHorizon })} />
+        </FieldRow>
+        <SwitchField label={t("ent.adjustInf")} info={t("ent.adjustInfTooltip")} checked={v.entAdjustInf} onChange={(entAdjustInf) => set({ entAdjustInf })} />
+        <MoreFields label={t("common.more")}>
+          <FieldRow>
+            <NumberField label={t("ent.inflation")} value={v.entInflation} onChange={(entInflation) => set({ entInflation })} />
+            <NumberField label={t("ent.ter")} info={t("zins.terTooltip")} value={v.entTer} onChange={(entTer) => set({ entTer })} />
+            {v.entTaxActive && <NumberField label={t("ent.taxRate")} info={t("fire.taxTooltip")} value={v.entTaxRate} onChange={(entTaxRate) => set({ entTaxRate })} />}
+          </FieldRow>
+          <SwitchField label={t("ent.taxActive")} info={t("ent.taxActiveTooltip")} checked={v.entTaxActive} onChange={(entTaxActive) => set({ entTaxActive })} />
+          {v.entTaxActive && <SwitchField label={t("fire.teilfreistellung")} info={t("fire.teilfreistellungTooltip")} checked={v.entTeilfreistellung} onChange={(entTeilfreistellung) => set({ entTeilfreistellung })} />}
+        </MoreFields>
+      </>
+    }>
+      <ResultStrip>
+        <ResultTile label={t("ent.result.capitalUntil")} value={result.capitalDepletedInYear ? String(result.capitalDepletedInYear) : t("ent.result.endOfHorizon")} note={result.capitalDepletedAtAge ? t("ent.result.ageAt", { age: result.capitalDepletedAtAge }) : undefined} tone={result.capitalDepletedInYear ? "negative" : undefined} />
+        <ResultTile label={t("ent.result.residualCapital")} value={formatEurCompact(result.endBalanceCents)} />
+        <ResultTile label={t("ent.result.totalWithdrawn")} value={formatEurCompact(result.totalWithdrawalsCents)} />
+      </ResultStrip>
+      <Card title={t("common.capitalCurve")}>
+        <LineChart labels={points.map((p) => String(p.year))} series={[{ name: t("common.capital"), color: 1, values: points.map((p) => p.capitalRemainingCents) }]} label={t("common.capitalCurve")} height={300} zeroBased format={formatEur} formatAxis={formatAxisAmount} />
+      </Card>
+    </CalculatorLayout>
   );
 }

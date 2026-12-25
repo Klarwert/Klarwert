@@ -70,9 +70,9 @@ function SortableRuleRow({
     <div
       ref={setNodeRef}
       style={style}
-      className="flex items-center gap-2 rounded-klein border border-border bg-card p-2 text-sm"
+      className="flex items-center gap-2 rounded-control border border-border bg-surface p-2 text-sm"
     >
-      <button {...attributes} {...listeners} aria-label={t("rules.dragToSort")} className="cursor-grab text-slate">
+      <button {...attributes} {...listeners} aria-label={t("rules.dragToSort")} className="cursor-grab text-subtle">
         <GripVertical className="size-4" />
       </button>
       <div className="flex flex-col">
@@ -91,14 +91,14 @@ function SortableRuleRow({
         </Button>
       </div>
       <div className="min-w-0 flex-1">
-        <div className="truncate text-charcoal">{ruleText(rule, t)}</div>
+        <div className="truncate text-ink">{ruleText(rule, t)}</div>
         <div className="mt-1 flex flex-wrap gap-1">
           {categoryName && <Badge variant="outline">{categoryName}</Badge>}
           {tagName && <Badge variant="outline">{tagName}</Badge>}
           {rule.mark_as_transfer === 1 && <Badge variant="outline">{t("rules.transferBadge")}</Badge>}
           {rule.mark_as_saving === 1 && <Badge variant="outline">{t("rules.savingBadge")}</Badge>}
-          {rule.created_from === "aufraeumen" && <Badge variant="secondary" className="bg-slate/10 text-slate">{t("rules.autoCleanup")}</Badge>}
-          {rule.created_from === "vertrag" && <Badge variant="secondary" className="bg-slate/10 text-slate">{t("rules.autoContract")}</Badge>}
+          {rule.created_from === "aufraeumen" && <Badge variant="secondary" className="bg-subtle/10 text-subtle">{t("rules.autoCleanup")}</Badge>}
+          {rule.created_from === "vertrag" && <Badge variant="secondary" className="bg-subtle/10 text-subtle">{t("rules.autoContract")}</Badge>}
         </div>
       </div>
       <Button size="icon" variant="ghost" aria-label={t("app:common.edit")} onClick={onEdit}>
@@ -189,11 +189,11 @@ export function RulesManagerDrawer({ open, onOpenChange }: RulesManagerDrawerPro
                 setEditorOpen(true);
               }}
             >
-              <Plus className="mr-1.5 size-4" />
+              <Plus />
               {t("rules.newRule")}
             </Button>
             {(!rules || rules.length === 0) ? (
-              <p className="text-sm text-slate">{t("rules.noRules")}</p>
+              <p className="text-sm text-subtle">{t("rules.noRules")}</p>
             ) : (
               <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={(e) => void handleDragEnd(e)}>
                 <SortableContext items={rules.map((r) => r.id)} strategy={verticalListSortingStrategy}>

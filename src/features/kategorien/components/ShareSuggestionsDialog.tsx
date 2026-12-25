@@ -2,238 +2,211 @@ import { useEffect, useMemo, useState } from "react";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Download, Github, Upload } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   applyMerchantDataRelease,
-  parseMerchantDataRelease,
+  listAllMerchants,
   listMerchantAliases,
-  MERCHANT_RELEASE_SCHEMA_VERSION,
+  parseMerchantDataRelease,
   type MerchantDataRelease,
 } from "@/db/repositories/merchants";
-import type { Category, Merchant } from "@/db/types";
-import { toast } from "sonner";
+import { translateCategoryName, useCategories } from "@/hooks/useCategories";
+import { buildSuggestionFile, buildSuggestionIssue, merchantFileUrl, shareableAliases, type SuggestedMerchant } from "@/lib/communitySuggestion";
 import { showErrorToast } from "@/lib/errorToast";
-import { useTranslation } from "react-i18next";
-import { translateCategoryName } from "@/hooks/useCategories";
 
-interface ShareSuggestionsDialogProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  /**
-   * Teilbare Händler: eigene (is_builtin = 0) UND lokal korrigierte, ursprünglich mitgelieferte
-   * Händler (is_modified = 1) - eine Korrektur an einem bereits bekannten Händler ist der
-   * häufigste Beitrags-Fall und darf nicht ausgeschlossen werden, nur weil is_builtin nach einer
-   * Korrektur bewusst 1 bleibt (siehe updateMerchantContent() in merchants.ts).
-   */
-  ownMerchants: Merchant[];
-  categories: Category[];
-  onImported?: () => void;
+/** Fester Verweis, damit die Auswahl nicht bei jedem Zeichnen neu berechnet wird. */
+const NONE: never[] = [];
+
+interface Row {
+  key: string;
+  name: string;
+  category: string;
+  aliases: string;
 }
 
-/** GitHub-Issue-Template im Community-Repo, siehe klarwert-community-haendler-db.md. */
-const COMMUNITY_ISSUE_URL = "https://github.com/Klarwert/Klarwert-Community-Rules/issues/new";
+/** Eigene Händler für alle vorschlagen: ein Knopf, vorher ist jedes Wort zu sehen, das geteilt wird. */
+export function ShareSuggestionsDialog({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation(["kategorien", "app", "feedback"]);
+  const queryClient = useQueryClient();
+  const { data: categories = NONE } = useCategories();
+  const { data: merchants = NONE } = useQuery({ queryKey: ["merchants", "all"], queryFn: listAllMerchants });
+  const { data: aliases } = useQuery({ queryKey: ["merchant-aliases"], queryFn: () => listMerchantAliases() });
+  const ownMerchants = useMemo(() => merchants.filter((m) => m.is_builtin === 0 || m.is_modified === 1), [merchants]);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [release, setRelease] = useState<MerchantDataRelease | null>(null);
 
-/** B15 "export"-Variante: Zeile-für-Zeile-Vorschau vor dem Teilen von Händler→Kategorie-Vorschlägen. */
-export function ShareSuggestionsDialog({ open: isOpen, onOpenChange, ownMerchants, categories, onImported }: ShareSuggestionsDialogProps) {
-  const { t } = useTranslation(["kategorien", "app"]);
-  const rows = useMemo(
+  const suggestions = useMemo<SuggestedMerchant[]>(
     () =>
-      ownMerchants
-        .filter((m) => m.default_category_id !== null)
-        .map((m) => {
-          const category = categories.find((c) => c.id === m.default_category_id);
-          return {
-            merchant: m,
-            categoryName: category ? translateCategoryName(category) : "?",
-          };
-        }),
-    [ownMerchants, categories],
+      ownMerchants.flatMap((m) => {
+        const category = categories.find((c) => c.id === m.default_category_id);
+        if (!category) return [];
+        return {
+          canonicalName: m.canonical_name,
+          displayName: m.display_name,
+          categoryName: translateCategoryName(category),
+          categoryTemplateKey: category.template_key ?? null,
+          aliases: shareableAliases((aliases ?? []).filter((a) => a.merchant_id === m.id)),
+        };
+      }),
+    [ownMerchants, categories, aliases],
   );
-  const [selected, setSelected] = useState<Set<number>>(() => new Set(rows.map((r) => r.merchant.id)));
-  const [importRelease, setImportRelease] = useState<MerchantDataRelease | null>(null);
-  const [importSelected, setImportSelected] = useState<Set<string>>(new Set());
 
   useEffect(() => {
-    if (isOpen) setSelected(new Set(rows.map((r) => r.merchant.id)));
-  }, [isOpen, rows]);
+    // Selbst angelegte Händler können Privatpersonen sein (Vermieter, Tagesmutter): nur Korrekturen
+    // an mitgelieferten Händlern sind vorausgewählt.
+    setSelected(new Set(ownMerchants.filter((m) => m.is_builtin === 1).map((m) => m.canonical_name)));
+  }, [ownMerchants]);
 
-  function toggle(id: number) {
+  const rows: Row[] = release
+    ? release.merchants.map((m) => ({
+        key: m.canonical_name,
+        name: m.display_name,
+        category: categoryLabel(m.default_category_template_key),
+        aliases: m.aliases.map((a) => a.value).join(", "),
+      }))
+    : suggestions.map((m) => ({
+        key: m.canonicalName,
+        name: m.displayName,
+        category: m.categoryName,
+        aliases: m.aliases.map((a) => a.match_value).join(", "),
+      }));
+  const chosenCount = rows.filter((r) => selected.has(r.key)).length;
+  const allSelected = rows.length > 0 && chosenCount === rows.length;
+
+  function categoryLabel(templateKey: string | null): string {
+    const category = categories.find((c) => c.template_key === templateKey);
+    return templateKey && category ? translateCategoryName(category) : t("merchants.noCategory");
+  }
+
+  function toggle(key: string) {
     setSelected((prev) => {
       const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      if (!next.delete(key)) next.add(key);
       return next;
     });
   }
 
-  async function handleGithubIssue() {
-    const chosen = rows.filter((r) => selected.has(r.merchant.id));
-    const lines = chosen.map((r) => `- ${r.merchant.display_name} → ${r.categoryName}`).join("\n");
-    const body = `Vorgeschlagene Händler→Kategorie-Zuordnungen:\n\n${lines}\n\n(Erzeugt von Klarwert – enthält ausschließlich Händler→Kategorie-Zuordnungen, keine Beträge/Daten/Kontodaten.)`;
-    const url = `${COMMUNITY_ISSUE_URL}?title=${encodeURIComponent("Neue Händler-Vorschläge")}&body=${encodeURIComponent(body)}`;
-    await openUrl(url);
-    onOpenChange(false);
-  }
-
-  /**
-   * "Datei herunterladen" – zweite, gleichwertige Option neben dem GitHub-Issue (Konzept Abschnitt 4):
-   * dieselbe JSON-Struktur wie applyMerchantDataRelease erwartet, ohne dass ein GitHub-Account
-   * vorausgesetzt wird. Wie die Datei danach zum Maintainer gelangt (Discord, Forum, E-Mail),
-   * muss die App nicht wissen.
-   */
-  async function handleDownload() {
-    const chosen = rows.filter((r) => selected.has(r.merchant.id));
-    const merchants = await Promise.all(
-      chosen.map(async (r) => {
-        const aliases = await listMerchantAliases(r.merchant.id);
-        const category = categories.find((c) => c.id === r.merchant.default_category_id);
-        return {
-          canonical_name: r.merchant.canonical_name,
-          display_name: r.merchant.display_name,
-          default_category_template_key: category?.template_key ?? null,
-          status: "active" as const,
-          // 'iban'/'account_identifier' identifizieren ein konkretes Bankkonto und dürfen eine
-          // geteilte Vorschlagsdatei niemals verlassen (siehe parseMerchantDataRelease() - eine
-          // solche Datei würde beim Re-Import ohnehin abgelehnt, hier aber schon präventiv gefiltert,
-          // damit ein Nutzer ein Kontokennzeichen nicht versehentlich in eine Teilen-Datei schreibt).
-          aliases: aliases
-            .filter((a) => a.match_type === "name_exact" || a.match_type === "name_fuzzy" || a.match_type === "regex")
-            .map((a) => ({ type: a.match_type, value: a.match_value })),
-        };
-      }),
-    );
-    const payload = { schema_version: MERCHANT_RELEASE_SCHEMA_VERSION, source_version: new Date().toISOString().slice(0, 10), merchants };
+  async function saveFile(chosen: SuggestedMerchant[]): Promise<boolean> {
     const path = await save({
-      title: "Händler-Vorschläge speichern",
+      title: t("merchants.share.title"),
       defaultPath: "klarwert-haendler-vorschlaege.json",
       filters: [{ name: "JSON", extensions: ["json"] }],
     });
-    if (!path) return;
-    await writeTextFile(path, JSON.stringify(payload, null, 2));
-    toast.success("Vorschlagsdatei gespeichert");
-    onOpenChange(false);
+    if (!path) return false;
+    await writeTextFile(path, JSON.stringify(buildSuggestionFile(chosen), null, 2));
+    toast.success(t("merchants.share.saved"));
+    return true;
   }
 
-  async function handleImportFile() {
+  async function run(action: () => Promise<boolean>) {
     try {
-      const path = await open({
-        title: "Händler-Vorschläge importieren",
-        multiple: false,
-        filters: [{ name: "JSON", extensions: ["json"] }],
-      });
-      if (!path || Array.isArray(path)) return;
+      if (await action()) onClose();
+    } catch (e) {
+      showErrorToast(t("merchants.share.error", { error: String(e) }));
+    }
+  }
+
+  const chosen = () => suggestions.filter((m) => selected.has(m.canonicalName));
+
+  const handleSuggest = () =>
+    run(async () => {
+      const { url, needsFile } = buildSuggestionIssue(chosen());
+      if (needsFile && !(await saveFile(chosen()))) return false;
+      await openUrl(url);
+      return true;
+    });
+
+  // Ein einzelner neuer Händler lässt sich auch selbst als Datei eintragen.
+  const single = chosen().length === 1 ? chosen()[0] : null;
+  const isNew = single !== null && ownMerchants.some((m) => m.canonical_name === single.canonicalName && m.is_builtin === 0);
+  const fileUrl = single && isNew ? merchantFileUrl(single) : null;
+
+  const handleOpenFile = () =>
+    run(async () => {
+      const path = await open({ title: t("merchants.share.importFile"), multiple: false, filters: [{ name: "JSON", extensions: ["json"] }] });
+      if (!path || Array.isArray(path)) return false;
       const parsed = parseMerchantDataRelease(JSON.parse(await readTextFile(path)));
-      setImportRelease(parsed);
-      setImportSelected(new Set(parsed.merchants.map((m) => m.canonical_name)));
-    } catch (e) {
-      showErrorToast(`Import fehlgeschlagen: ${String(e)}`);
-    }
-  }
+      setRelease(parsed);
+      setSelected(new Set(parsed.merchants.map((m) => m.canonical_name)));
+      return false;
+    });
 
-  async function handleApplyImport() {
-    if (!importRelease) return;
-    try {
-      const selectedMerchants = importRelease.merchants.filter((m) => importSelected.has(m.canonical_name));
-      await applyMerchantDataRelease({ ...importRelease, merchants: selectedMerchants });
-      toast.success(`${selectedMerchants.length} Händler übernommen`);
-      setImportRelease(null);
-      setImportSelected(new Set());
-      onImported?.();
-      onOpenChange(false);
-    } catch (e) {
-      showErrorToast(`${t("app:errors.unknownError")}: ${String(e)}`);
-    }
-  }
+  const handleApply = () =>
+    run(async () => {
+      if (!release) return false;
+      const merchants = release.merchants.filter((m) => selected.has(m.canonical_name));
+      await applyMerchantDataRelease({ ...release, merchants });
+      toast.success(t("merchants.share.applied", { count: merchants.length }));
+      void queryClient.invalidateQueries({ queryKey: ["merchants"] });
+      void queryClient.invalidateQueries({ queryKey: ["merchant-aliases"] });
+      return true;
+    });
 
   return (
-    <Dialog open={isOpen} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[480px]">
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-[520px]">
         <DialogHeader>
-          <DialogTitle>{t("merchants.share.title")}</DialogTitle>
-          <DialogDescription>
-            {t("merchants.share.desc")}
-          </DialogDescription>
+          <DialogTitle>{release ? t("merchants.share.importTitle") : t("merchants.share.title")}</DialogTitle>
+          <DialogDescription>{release ? t("merchants.share.importDesc") : t("merchants.share.desc")}</DialogDescription>
         </DialogHeader>
-        {importRelease ? (
-          <>
-            <p className="text-xs text-slate" aria-live="polite">
-              {t("merchants.share.selectedOf", { selected: importSelected.size, total: importRelease.merchants.length })}
-            </p>
-            <div className="max-h-[320px] space-y-1 overflow-y-auto">
-              {importRelease.merchants.map((m) => (
-                <label key={m.canonical_name} className={`flex items-center gap-2 rounded-md border border-border p-2 text-sm ${importSelected.has(m.canonical_name) ? "" : "opacity-50"}`}>
-                  <Checkbox
-                    checked={importSelected.has(m.canonical_name)}
-                    onCheckedChange={() => {
-                      setImportSelected((prev) => {
-                        const next = new Set(prev);
-                        if (next.has(m.canonical_name)) next.delete(m.canonical_name);
-                        else next.add(m.canonical_name);
-                        return next;
-                      });
-                    }}
-                  />
-                  <span className="text-charcoal">{m.display_name}</span>
-                  <span className="text-slate">→</span>
-                  <span className="text-slate">{m.default_category_template_key ?? t("merchants.noCategory")}</span>
-                </label>
-              ))}
-            </div>
-          </>
+
+        {rows.length === 0 ? (
+          <p className="rounded-control bg-fill p-4 text-sm text-subtle">{t("merchants.share.noOwn")}</p>
         ) : (
           <>
-            <p className="text-xs text-slate" aria-live="polite">
-              {t("merchants.share.selectedOf", { selected: selected.size, total: rows.length })}
-            </p>
-            <div className="max-h-[320px] space-y-1 overflow-y-auto">
-              {rows.length === 0 && (
-                <p className="p-3 text-sm text-slate">{t("merchants.share.noOwn")}</p>
-              )}
-              {rows.map((r) => (
-                <label
-                  key={r.merchant.id}
-                  className={`flex items-center gap-2 rounded-md border border-border p-2 text-sm ${
-                    selected.has(r.merchant.id) ? "" : "opacity-50"
-                  }`}
-                >
-                  <Checkbox checked={selected.has(r.merchant.id)} onCheckedChange={() => toggle(r.merchant.id)} />
-                  <span className="text-charcoal">{r.merchant.display_name}</span>
-                  <span className="text-slate">→</span>
-                  <span className="text-slate">{r.categoryName}</span>
+            <label className="flex items-center gap-3 px-3 text-sm text-subtle">
+              <Checkbox checked={allSelected} onCheckedChange={() => setSelected(new Set(allSelected ? [] : rows.map((r) => r.key)))} />
+              {t("merchants.share.selectedOf", { selected: chosenCount, total: rows.length })}
+            </label>
+            <div className="max-h-[320px] divide-y divide-border/60 overflow-y-auto rounded-control border border-border">
+              {rows.map((row) => (
+                <label key={row.key} className="flex items-start gap-3 px-3 py-2 text-sm">
+                  <Checkbox className="mt-0.5" checked={selected.has(row.key)} onCheckedChange={() => toggle(row.key)} />
+                  <span className="min-w-0">
+                    <span className="text-ink">{row.name}</span>
+                    <span className="text-subtle"> → {row.category}</span>
+                    {row.aliases && <span className="block break-words text-xs text-subtle">{row.aliases}</span>}
+                  </span>
                 </label>
               ))}
             </div>
           </>
         )}
-        <DialogFooter>
-          {importRelease ? (
+
+        {!release && rows.length > 0 && <p className="text-xs text-subtle">{t("feedback:public")}</p>}
+
+        <DialogFooter className="items-center sm:justify-between">
+          {release ? (
             <>
-              <Button variant="ghost" onClick={() => setImportRelease(null)}>{t("merchants.share.back")}</Button>
-              <Button onClick={() => void handleApplyImport()} disabled={importSelected.size === 0}>{t("merchants.share.applySelected")}</Button>
+              <Button variant="ghost" onClick={() => setRelease(null)}>
+                {t("merchants.share.back")}
+              </Button>
+              <Button onClick={() => void handleApply()} disabled={chosenCount === 0}>
+                {t("merchants.share.applySelected")}
+              </Button>
             </>
           ) : (
             <>
-              <Button variant="ghost" onClick={() => onOpenChange(false)}>
-                {t("app:common.cancel")}
-              </Button>
-              <Button variant="outline" onClick={() => void handleImportFile()}>
-                <Upload className="mr-1.5 size-4" /> {t("merchants.share.importFile")}
-              </Button>
-              <Button variant="outline" onClick={() => void handleDownload()} disabled={selected.size === 0}>
-                <Download className="mr-1.5 size-4" /> {t("merchants.share.downloadFile")}
-              </Button>
-              <Button onClick={() => void handleGithubIssue()} disabled={selected.size === 0}>
-                <Github className="mr-1.5 size-4" /> {t("merchants.share.githubIssue")}
+              <div className="flex gap-4 text-sm text-brand">
+                <button type="button" className="text-left hover:underline disabled:opacity-50" disabled={chosenCount === 0} onClick={() => void run(() => saveFile(chosen()))}>
+                  {t("merchants.share.downloadFile")}
+                </button>
+                <button type="button" className="text-left hover:underline" onClick={() => void handleOpenFile()}>
+                  {t("merchants.share.importFile")}
+                </button>
+                {fileUrl && (
+                  <button type="button" className="text-left hover:underline" onClick={() => void run(() => openUrl(fileUrl).then(() => true))}>
+                    {t("feedback:asChange")}
+                  </button>
+                )}
+              </div>
+              <Button onClick={() => void handleSuggest()} disabled={chosenCount === 0}>
+                {t("merchants.share.suggest")}
               </Button>
             </>
           )}

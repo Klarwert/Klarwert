@@ -5,7 +5,7 @@ import { runMigrations } from "@/db/migrate";
 import { createAsset } from "@/db/repositories/assets";
 import { createCategory } from "@/db/repositories/categories";
 import { createRuleWithGroups } from "@/db/repositories/rules";
-import { exportBackupJson, importBackupJson } from "@/db/repositories/backup";
+import { BACKUP_TABLES, exportBackupJson, importBackupJson } from "@/db/repositories/backup";
 
 /**
  * Phase 1 (Datenintegrität): backup.ts sicherte bis zu diesem Fix weder rule_condition_groups noch
@@ -73,6 +73,12 @@ describe("Backup/Restore sichert alle fachlich relevanten Tabellen (Phase 1)", (
     expect(violations).toHaveLength(0);
   });
 
+  it("sichert jede Tabelle der Datenbank", async () => {
+    const rows = await (await getDb()).select<{ name: string }[]>("select name from sqlite_master where type = 'table' and name not like 'sqlite_%'");
+    const all = rows.map((r) => r.name).filter((name) => name !== "_migrations" && name !== "meta");
+    expect([...BACKUP_TABLES].sort()).toEqual(all.sort());
+  });
+
   it("exportBackupJson schreibt keine leeren Platzhalter für existierende Tabellen (Tippfehler-Regression)", async () => {
     const json = await exportBackupJson();
     const parsed = JSON.parse(json);
@@ -97,7 +103,7 @@ describe("Backup/Restore sichert alle fachlich relevanten Tabellen (Phase 1)", (
 
     const before = await db.select<{ count: number }[]>("select count(*) as count from rules");
 
-    await expect(importBackupJson(JSON.stringify(parsed))).rejects.toThrow(/Fremdschlüssel/);
+    await expect(importBackupJson(JSON.stringify(parsed))).rejects.toThrow(/nichts verändert/);
 
     // Rollback: der Zustand vor dem fehlgeschlagenen Restore-Versuch muss erhalten bleiben.
     const after = await db.select<{ count: number }[]>("select count(*) as count from rules");

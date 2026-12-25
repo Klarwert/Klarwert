@@ -9,6 +9,7 @@ lerna-debug.log*
 
 node_modules
 dist
+.dev
 dist-ssr
 *.local
 
@@ -32,3 +33,6 @@ dkb_transaktionen.csv
 *.py
 perf-*-backup.json
 NEXT_STEPS.md
+
+# Stückliste, entsteht beim Release
+bom.json

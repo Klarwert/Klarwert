@@ -46,7 +46,7 @@ export function ConfirmDialog({
           </Button>
           <Button
             variant={variant === "destructive" ? "destructive" : "default"}
-            className={variant === "positive" ? "bg-sage text-card hover:bg-sage/90" : undefined}
+            className={variant === "positive" ? "bg-positive text-on-brand hover:bg-positive/90" : undefined}
             onClick={() => {
               onConfirm();
               onOpenChange(false);

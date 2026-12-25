@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { formatEur, formatEurCompact, formatAxisAmount, parseAmountToCents, parseAmountToCentsOrZero, addCents, parseAmountInput } from "@/lib/money";
+import { formatEur, formatEurCompact, formatAxisAmount, parseAmountToCents, parseAmountToCentsOrZero, addCents, formatAmountInputOnBlur, parseAmountWithFormat, parseTypedNumber } from "@/lib/money";
 import i18n from "@/i18n";
 
 describe("formatEur", () => {
@@ -90,33 +90,33 @@ describe("addCents", () => {
   });
 });
 
-describe("parseAmountInput – locale-abhängige Eingabe", () => {
-  it("parst eindeutiges DE-Format (Komma-Dezimal) korrekt", () => {
-    expect(parseAmountInput("1.234,56", "de")).toBe(123456);
-    expect(parseAmountInput("42,50", "de")).toBe(4250);
+describe("Tausenderpunkte", () => {
+  beforeEach(async () => {
+    await i18n.changeLanguage("de");
   });
 
-  it("parst eindeutiges EN-Format (Punkt-Dezimal mit Komma-Tausend) korrekt", () => {
-    expect(parseAmountInput("1,234.56", "en")).toBe(123456);
-    expect(parseAmountInput("42.50", "en")).toBe(4250);
+  it("liest „1.000“ im Deutschen als tausend", () => {
+    expect(parseAmountToCents("1.000")).toBe(100_000);
+    expect(parseAmountToCents("400.000")).toBe(40_000_000);
+    expect(parseAmountToCents("1.234.567")).toBe(123_456_700);
+    expect(formatAmountInputOnBlur("1.000")).toBe("1.000,00");
+    expect(parseAmountToCents("1.50")).toBe(150);
+    expect(parseTypedNumber("0.125")).toBe(0.125);
+    expect(parseTypedNumber("12,345")).toBe(12.345);
   });
 
-  it("Grenzfall '1.234': DE → Tausender (123400), EN → Dezimal (123)", () => {
-    expect(parseAmountInput("1.234", "de")).toBe(123400); // 1234 €
-    expect(parseAmountInput("1.234", "en")).toBe(123);    // 1.234 $
+  it("liest „1,000“ im Englischen als tausend", async () => {
+    await i18n.changeLanguage("en");
+    expect(parseAmountToCents("1,000")).toBe(100_000);
+    expect(parseAmountToCents("1.234")).toBe(123);
+    await i18n.changeLanguage("de");
   });
 
-  it("Grenzfall '1,234': DE → Dezimal (123), EN → Tausender (123400)", () => {
-    // "Letztes-Zeichen-gewinnt"-Regel: nur Komma vorhanden → Dezimaltrenner in beiden Locales
-    // (EN würde normalerweise Komma als Tausender lesen, aber ohne Punkt ist es eindeutig Dezimal)
-    expect(parseAmountInput("1,234", "de")).toBe(123);    // 1,234 € Dezimal
-    // EN ohne Punkt: Komma als Dezimaltrenner → gleiches Ergebnis
-    expect(parseAmountInput("1,234", "en")).toBe(123);
-  });
-
-  it("ignoriert Währungssymbole und Leerzeichen", () => {
-    expect(parseAmountInput("1.234,56 €", "de")).toBe(123456);
-    expect(parseAmountInput("$1,234.56", "en")).toBe(123456);
+  it("richtet sich bei Dateien nach deren Schreibweise, nicht nach der Sprache", () => {
+    expect(parseAmountWithFormat("-1.234", "de")).toBe(-123_400);
+    expect(parseAmountWithFormat("-1,234", "en")).toBe(-123_400);
+    expect(parseAmountWithFormat("1.234,56 €", "de")).toBe(123_456);
+    expect(parseAmountWithFormat("$1,234.56", "en")).toBe(123_456);
   });
 });
 

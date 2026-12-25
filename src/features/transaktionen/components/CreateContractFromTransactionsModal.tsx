@@ -75,7 +75,7 @@ export function CreateContractFromTransactionsModal({
           <DialogTitle>{t("fromTransactions.title")}</DialogTitle>
         </DialogHeader>
         <div className="grid gap-4 py-4">
-          <p className="text-sm text-slate">
+          <p className="text-sm text-subtle">
             {t("fromTransactions.description", { count: selectedIds.length })}
           </p>
           
@@ -112,7 +112,7 @@ export function CreateContractFromTransactionsModal({
               placeholder={t("fromTransactions.categoryPlaceholder")} 
               allowNone 
             />
-            <p className="text-xs text-slate">
+            <p className="text-xs text-subtle">
               {t("fromTransactions.categoryApplied")}
             </p>
           </div>

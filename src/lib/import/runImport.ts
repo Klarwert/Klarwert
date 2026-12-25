@@ -1,3 +1,4 @@
+import { ImportError } from "@/lib/errors";
 import { getDb, runInTransaction } from "@/db/client";
 import type Database from "@tauri-apps/plugin-sql";
 import { runPipelineForTransactions } from "@/lib/pipeline";
@@ -6,9 +7,13 @@ import { detectOwnAccountSuggestions } from "@/lib/ownAccountDetection";
 import { normalizeFingerprint } from "@/db/repositories/transactions";
 import { createImportRecord } from "@/db/repositories/imports";
 import { addValueHistoryEntry, getAnchor } from "@/db/repositories/valueHistory";
-import { parseAmountWithFormat, parseDecimalString } from "@/lib/money";
-import { parseDateWithFormat, parseGermanDateToIso, parseIsoDate, isoDayBefore, todayIso } from "@/lib/dates";
+import { parseAmountWithFormat } from "@/lib/money";
+import { isParsableDate } from "@/lib/import/detect";
+import { findNotBooked } from "@/lib/import/heuristics";
+import { daysBetween } from "@/lib/portfolio/performance";
+import { parseDateWithFormat, isoDayBefore, todayIso } from "@/lib/dates";
 import { EXTRA_FIELD_ROLES, type ColumnRole } from "@/lib/import/bankProfiles";
+import { reconcile, type ReconcileExisting } from "@/lib/sync/reconcile";
 import type { ImportMode } from "@/db/types";
 
 export interface RunImportInput {
@@ -19,8 +24,9 @@ export interface RunImportInput {
   rows: string[][];
   roleToIndex: Partial<Record<ColumnRole, number>>;
   roleByColumn?: Record<number, ColumnRole | "keep" | "ignore">;
-  dataTypeByColumn?: Record<number, string>;
   extractCounterpartyFromPurpose?: boolean;
+  /** Ausgaben stehen ohne Minus in der Datei, z. B. bei American Express. */
+  invertAmounts?: boolean;
   dateFormat: string;
   decimalFormat: "de" | "en";
   mode: ImportMode;
@@ -49,6 +55,8 @@ export interface RunImportResult {
   rowsNew: number;
   rowsUpdated: number;
   rowsSkipped: number;
+  /** Vorgemerkt, ohne Datum oder ohne Betrag */
+  rowsUnusable: number;
   rowsAutoCategorized: number;
   transfersFound: number;
   rowsIgnoredOtherAccount: number;
@@ -69,62 +77,15 @@ export interface ParsedRow {
   extra_fields_json: string | null;
 }
 
-const COMDIRECT_PREFIX = /(?:Auftraggeber|Empf[aä]nger):\s*(.+?)(?:\s{2,}|$)/i;
+/** comdirect schreibt alles in ein Feld: „Auftraggeber: Name Buchungstext: Zweck Ref. 123“. */
+const COMDIRECT_PREFIX = /(?:Auftraggeber|Empf[aä]nger):\s*(.+?)(?:\s{2,}|\s+(?=Buchungstext:|Kto\/IBAN:|BLZ\/BIC:)|$)/i;
 
 function extractCounterparty(text: string): { counterparty: string; purpose: string } {
   const match = COMDIRECT_PREFIX.exec(text);
   if (match) {
-    return { counterparty: match[1].trim(), purpose: text.replace(match[0], "").trim() };
+    return { counterparty: match[1].trim(), purpose: text.replace(match[0], "").replace(/^\s*Buchungstext:\s*/i, "").trim() };
   }
   return { counterparty: text, purpose: text };
-}
-
-const BOOLEAN_TRUE = new Set(["ja", "yes", "true", "1", "wahr"]);
-const BOOLEAN_FALSE = new Set(["nein", "no", "false", "0", "falsch"]);
-const DATE_ONLY = /^(\d{2}\.\d{2}\.\d{4}|\d{4}-\d{2}-\d{2})$/;
-const DATE_TIME = /^(\d{2}\.\d{2}\.\d{4}|\d{4}-\d{2}-\d{2})([ T])(\d{2}:\d{2}(:\d{2})?)/;
-
-/**
- * Formatiert den Rohwert einer als "Extra-Feld" mitgenommenen Spalte gemäß dem im Wizard gewählten
- * (oder automatisch erkannten) Datentyp – sonst hätte die Datentyp-Auswahl im Mapping-Schritt keine
- * Wirkung. Bei Parse-Fehlern wird der unveränderte Rohwert übernommen, statt die Zeile zu verwerfen.
- */
-export function formatExtraFieldValue(rawValue: string, dataType: string | undefined): string {
-  if (!dataType || dataType === "text") return rawValue;
-  try {
-    switch (dataType) {
-      case "integer": {
-        const cleaned = rawValue.replace(/[.\s]/g, "").replace(",", ".");
-        const n = Number.parseFloat(cleaned);
-        return Number.isNaN(n) ? rawValue : String(Math.round(n));
-      }
-      case "decimal": {
-        const n = parseDecimalString(rawValue);
-        return String(n);
-      }
-      case "boolean": {
-        const lower = rawValue.trim().toLowerCase();
-        if (BOOLEAN_TRUE.has(lower)) return "Ja";
-        if (BOOLEAN_FALSE.has(lower)) return "Nein";
-        return rawValue;
-      }
-      case "date": {
-        const match = DATE_ONLY.exec(rawValue.trim());
-        if (!match) return rawValue;
-        return match[1].includes(".") ? parseGermanDateToIso(match[1]) : parseIsoDate(match[1]);
-      }
-      case "datetime": {
-        const match = DATE_TIME.exec(rawValue.trim());
-        if (!match) return rawValue;
-        const isoDate = match[1].includes(".") ? parseGermanDateToIso(match[1]) : parseIsoDate(match[1]);
-        return `${isoDate} ${match[3]}`;
-      }
-      default:
-        return rawValue;
-    }
-  } catch {
-    return rawValue;
-  }
 }
 
 function buildExtraFields(
@@ -132,7 +93,6 @@ function buildExtraFields(
   roleToIndex: Partial<Record<ColumnRole, number>>,
   roleByColumn?: Record<number, ColumnRole | "keep" | "ignore">,
   headers?: string[],
-  dataTypeByColumn?: Record<number, string>,
 ): string | null {
   const entries: [string, string][] = [];
   for (const role of EXTRA_FIELD_ROLES) {
@@ -148,7 +108,7 @@ function buildExtraFields(
         const idx = Number(colStr);
         const value = (row[idx] ?? "").trim();
         const key = headers[idx] || `Spalte_${idx}`;
-        if (value) entries.push([key, formatExtraFieldValue(value, dataTypeByColumn?.[idx])]);
+        if (value) entries.push([key, value]);
       }
     }
   }
@@ -189,9 +149,14 @@ export function parseRows(input: RunImportInput): { parsed: ParsedRow[]; skipped
   const parsed: ParsedRow[] = [];
   let skipped = 0;
   let ignoredOtherAccount = 0;
+  const isNotBooked = findNotBooked(input.headers);
 
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
+    if (isNotBooked(row)) {
+      skipped += 1;
+      continue;
+    }
     if (input.bankAccountLabelFilter && roleToIndex.bank_account_label !== undefined) {
       const label = (row[roleToIndex.bank_account_label] ?? "").trim();
       if (label !== input.bankAccountLabelFilter) {
@@ -210,10 +175,11 @@ export function parseRows(input: RunImportInput): { parsed: ParsedRow[]; skipped
 
       const booking_date = parseDateWithFormat(row[dateIdx], dateFormat);
       const value_date =
-        roleToIndex.value_date !== undefined && row[roleToIndex.value_date]
+        roleToIndex.value_date !== undefined && isParsableDate(row[roleToIndex.value_date])
           ? parseDateWithFormat(row[roleToIndex.value_date], dateFormat)
           : null;
-      const amount_cents = parseAmountWithFormat(row[amountIdx], decimalFormat);
+      const fileAmount = parseAmountWithFormat(row[amountIdx], decimalFormat);
+      const amount_cents = input.invertAmounts && fileAmount !== 0 ? -fileAmount : fileAmount;
 
       // Richtungsabhängige Empfänger-Spalte (Punkt 7 / Product Spec Kap. 6):
       // Betrag < 0 → counterparty_outgoing; Betrag > 0 → counterparty_incoming.
@@ -235,8 +201,7 @@ export function parseRows(input: RunImportInput): { parsed: ParsedRow[]; skipped
       } else if (counterpartyIdx !== undefined) {
         counterparty = (row[counterpartyIdx] ?? "").trim();
       } else {
-        skipped += 1;
-        continue;
+        counterparty = "";
       }
 
       let purpose =
@@ -248,6 +213,11 @@ export function parseRows(input: RunImportInput): { parsed: ParsedRow[]; skipped
         purpose = extracted.purpose;
       }
 
+      // Kontogebühren und Zinsen haben keinen Empfänger. Verloren gehen dürfen sie trotzdem nicht.
+      if (!counterparty) {
+        const type = roleToIndex.transaction_type !== undefined ? (row[roleToIndex.transaction_type] ?? "").trim() : "";
+        counterparty = type || purpose || "";
+      }
       if (!counterparty) {
         skipped += 1;
         continue;
@@ -266,7 +236,7 @@ export function parseRows(input: RunImportInput): { parsed: ParsedRow[]; skipped
         amount_cents,
         external_id,
         fingerprint: normalizeFingerprint(booking_date, amount_cents, counterparty),
-        extra_fields_json: buildExtraFields(row, roleToIndex, input.roleByColumn, input.headers, input.dataTypeByColumn),
+        extra_fields_json: buildExtraFields(row, roleToIndex, input.roleByColumn, input.headers),
       };
 
       const result = ParsedRowSchema.safeParse(rawParsed);
@@ -302,26 +272,241 @@ export interface AmountChange {
  * Reine Textabweichungen lösen hier bewusst nichts aus – die Funktion prüft nur den Betrag.
  */
 export async function detectAmountChanges(assetId: number, parsed: ParsedRow[]): Promise<AmountChange[]> {
-  const withExternalId = parsed.filter((r) => r.external_id);
-  if (withExternalId.length === 0) return [];
+  if (!parsed.some((r) => r.external_id)) return [];
   const db = await getDb();
+  const existing = await db.select<{ external_id: string; booking_date: string; amount_cents: number }[]>(
+    "select external_id, booking_date, amount_cents from transactions where asset_id = $1 and external_id is not null and source = 'import' order by id asc",
+    [assetId],
+  );
+  const byExternalId = groupByExternalId(existing);
   const changes: AmountChange[] = [];
-  for (const row of withExternalId) {
-    const existing = await db.select<{ amount_cents: number }[]>(
-      "select amount_cents from transactions where asset_id = $1 and external_id = $2 and source = 'import'",
-      [assetId, row.external_id],
-    );
-    if (existing.length > 0 && existing[0].amount_cents !== row.amount_cents) {
-      changes.push({
-        external_id: row.external_id!,
-        booking_date: row.booking_date,
-        counterparty: row.counterparty,
-        oldAmountCents: existing[0].amount_cents,
-        newAmountCents: row.amount_cents,
-      });
-    }
+  for (const row of parsed) {
+    const match = takeByExternalId(byExternalId, row);
+    if (!match || match.amount_cents === row.amount_cents) continue;
+    changes.push({
+      external_id: row.external_id!,
+      booking_date: row.booking_date,
+      counterparty: row.counterparty,
+      oldAmountCents: match.amount_cents,
+      newAmountCents: row.amount_cents,
+    });
   }
   return changes;
+}
+
+type WithExternalId = { external_id: string | null; booking_date: string; amount_cents: number };
+
+function groupByExternalId<T extends WithExternalId>(rows: T[]): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const row of rows) {
+    if (!row.external_id) continue;
+    const list = groups.get(row.external_id) ?? [];
+    list.push(row);
+    groups.set(row.external_id, list);
+  }
+  return groups;
+}
+
+/** So weit darf sich das Datum einer Buchung zwischen zwei Exporten verschieben. */
+const MAX_DATE_SHIFT_DAYS = 5;
+
+/**
+ * Sucht die Buchung mit derselben Kennung und vergibt sie. Was Banken „Referenz“ nennen, ist oft
+ * nicht eindeutig: Ein Dauerauftrag trägt jeden Monat dieselbe. Deshalb muss auch das Datum passen,
+ * sonst überschriebe die neue Buchung die alte.
+ */
+function takeByExternalId<T extends WithExternalId>(groups: Map<string, T[]>, row: ParsedRow): T | null {
+  const candidates = row.external_id ? (groups.get(row.external_id) ?? []) : [];
+  let best: { index: number; distance: number } | null = null;
+  for (const [index, candidate] of candidates.entries()) {
+    const days = Math.abs(daysBetween(candidate.booking_date, row.booking_date));
+    if (days > MAX_DATE_SHIFT_DAYS) continue;
+    const distance = days * 2 + (candidate.amount_cents === row.amount_cents ? 0 : 1);
+    if (!best || distance < best.distance) best = { index, distance };
+  }
+  return best ? candidates.splice(best.index, 1)[0] : null;
+}
+
+interface ExistingImportRow {
+  id: number;
+  external_id: string | null;
+  booking_date: string;
+  value_date: string | null;
+  counterparty: string;
+  purpose: string | null;
+  amount_cents: number;
+  extra_fields_json: string | null;
+}
+
+interface UpsertIndex {
+  byExternalId: Map<string, ExistingImportRow[]>;
+  /** Fingerprint -> noch nicht vergebene Bestandsbuchungen */
+  byFingerprint: Map<string, number[]>;
+  /** Index der Dateizeile -> Buchung, die bereits über die Synchronisierung kam */
+  linkedToSync: Map<number, number>;
+}
+
+/** Liest den Bestand des Kontos einmal und ordnet die Dateizeilen zu, statt je Zeile abzufragen. */
+async function buildUpsertIndex(db: Database, assetId: number, parsed: ParsedRow[]): Promise<UpsertIndex> {
+  const existing = await db.select<
+    (ExistingImportRow & { sync_id: string | null; fingerprint: string })[]
+  >(
+    `select id, booking_date, value_date, counterparty, purpose, amount_cents, extra_fields_json, external_id, sync_id, fingerprint
+     from transactions where asset_id = $1 and source = 'import' order by id asc`,
+    [assetId],
+  );
+
+  const index: UpsertIndex = { byExternalId: groupByExternalId(existing), byFingerprint: new Map(), linkedToSync: new Map() };
+  const syncOnly: ReconcileExisting[] = [];
+  for (const row of existing) {
+    if (!row.external_id && row.sync_id) {
+      syncOnly.push({
+        id: row.id,
+        sourceId: null,
+        bookingDate: row.booking_date,
+        valueDate: row.value_date,
+        amountCents: row.amount_cents,
+        counterparty: row.counterparty,
+        purpose: row.purpose,
+      });
+      continue;
+    }
+    const list = index.byFingerprint.get(row.fingerprint) ?? [];
+    list.push(row.id);
+    index.byFingerprint.set(row.fingerprint, list);
+  }
+
+  if (syncOnly.length > 0) {
+    // Zeilen, die schon über ihre Kennung oder den Fingerprint bekannt sind, zählen hier nicht mit.
+    const remaining = new Map([...index.byFingerprint].map(([key, ids]) => [key, ids.length]));
+    const open: number[] = [];
+    const known = groupByExternalId(existing);
+    parsed.forEach((row, i) => {
+      if (row.external_id) {
+        if (!takeByExternalId(known, row)) open.push(i);
+        return;
+      }
+      const left = remaining.get(row.fingerprint) ?? 0;
+      if (left > 0) remaining.set(row.fingerprint, left - 1);
+      else open.push(i);
+    });
+    const { matches } = reconcile(
+      open.map((i) => ({
+        sourceId: null,
+        bookingDate: parsed[i].booking_date,
+        valueDate: parsed[i].value_date,
+        amountCents: parsed[i].amount_cents,
+        counterparty: parsed[i].counterparty,
+        purpose: parsed[i].purpose,
+      })),
+      syncOnly,
+    );
+    for (const [position, id] of matches) index.linkedToSync.set(open[position], id);
+  }
+
+  return index;
+}
+
+/**
+ * Buchungen, die älter sind als der erste Anker (z. B. eine nachgereichte ältere Datei), würden im
+ * Kontostand nicht mitzählen. Der Anker wird deshalb vor die älteste Buchung verschoben und um deren
+ * Summe bereinigt. Der heutige Kontostand bleibt dabei unverändert.
+ */
+async function moveAnchorBeforeOldestTransaction(db: Database, assetId: number): Promise<void> {
+  const anchors = await db.select<{ id: number; valued_at: string; value_cents: number }[]>(
+    "select id, valued_at, value_cents from value_history where asset_id = $1 and source = 'anchor' order by valued_at asc, id asc limit 1",
+    [assetId],
+  );
+  const anchor = anchors[0];
+  if (!anchor) return;
+  const older = await db.select<{ oldest: string | null; total: number | null }[]>(
+    "select min(booking_date) as oldest, sum(amount_cents) as total from transactions where asset_id = $1 and is_deleted = 0 and booking_date <= $2",
+    [assetId, anchor.valued_at],
+  );
+  if (!older[0]?.oldest) return;
+  await db.execute("update value_history set valued_at = $1, value_cents = $2 where id = $3", [
+    isoDayBefore(older[0].oldest),
+    anchor.value_cents - (older[0].total ?? 0),
+    anchor.id,
+  ]);
+}
+
+/** Kontostand = letzter Anker + alle Buchungen danach, dieselbe Regel wie in networth.ts. */
+async function computeAccountBalance(db: Database, assetId: number): Promise<number> {
+  const anchors = await db.select<{ valued_at: string; value_cents: number }[]>(
+    "select valued_at, value_cents from value_history where asset_id = $1 and source = 'anchor' order by valued_at desc, id desc limit 1",
+    [assetId],
+  );
+  const rows = await db.select<{ total: number | null }[]>(
+    "select sum(amount_cents) as total from transactions where asset_id = $1 and is_deleted = 0 and booking_date > $2",
+    [assetId, anchors[0]?.valued_at ?? "0000-01-01"],
+  );
+  return (anchors[0]?.value_cents ?? 0) + (rows[0]?.total ?? 0);
+}
+
+export interface FinalizeAccountImportInput {
+  assetId: number;
+  profileId: number | null;
+  isFirstImport: boolean;
+  /** Vom Nutzer oder von der Bank bestätigter Kontostand in Cent, null wenn unbekannt */
+  currentBalanceInput: number | null;
+  newlyInsertedIds: number[];
+  onProgress?: RunImportInput["onProgress"];
+}
+
+/**
+ * Gemeinsamer Abschluss von Dateiimport und Synchronisierung: Kategorisierung, Vertragserkennung und
+ * Kontostand. Läuft auf der bereits offenen Transaktion des Aufrufers.
+ */
+export async function finalizeAccountImport(
+  db: Database,
+  { assetId, profileId, isFirstImport, currentBalanceInput, newlyInsertedIds, onProgress }: FinalizeAccountImportInput,
+): Promise<{
+  balanceUnconfirmed: boolean;
+  balanceMismatchCents: number | null;
+  pipelineResult: { categorized: number; transfersFound: number };
+}> {
+  onProgress?.("pipeline", 0, 1);
+  const pipelineResult = await runPipelineForTransactions(newlyInsertedIds, db);
+  await detectRecurringPatterns(assetId, db);
+  await detectOwnAccountSuggestions(db);
+  onProgress?.("pipeline", 1, 1);
+
+  let balanceUnconfirmed = false;
+  let balanceMismatchCents: number | null = null;
+
+  if (isFirstImport) {
+    if (currentBalanceInput !== null) {
+      const rows = await db.select<{ oldest: string | null; total: number | null }[]>(
+        "select min(booking_date) as oldest, sum(amount_cents) as total from transactions where asset_id = $1 and is_deleted = 0",
+        [assetId],
+      );
+      await addValueHistoryEntry({
+        asset_id: assetId,
+        valued_at: isoDayBefore(rows[0]?.oldest ?? todayIso()),
+        value_cents: currentBalanceInput - (rows[0]?.total ?? 0),
+        source: "anchor",
+      });
+    } else {
+      balanceUnconfirmed = true;
+    }
+  } else {
+    await moveAnchorBeforeOldestTransaction(db, assetId);
+    if (currentBalanceInput !== null) {
+      const diff = (await computeAccountBalance(db, assetId)) - currentBalanceInput;
+      if (Math.abs(diff) >= 1) balanceMismatchCents = diff;
+    }
+  }
+
+  if (currentBalanceInput !== null) {
+    await db.execute("update assets set last_confirmed_balance_cents = $1 where id = $2", [currentBalanceInput, assetId]);
+  }
+  await db.execute(
+    "update assets set last_import_at = $1, import_profile_id = coalesce($2, import_profile_id) where id = $3",
+    [new Date().toISOString(), profileId, assetId],
+  );
+
+  return { balanceUnconfirmed, balanceMismatchCents, pipelineResult };
 }
 
 interface AccountImportOutcome {
@@ -363,6 +548,13 @@ async function importAccountRows(
   onProgress?.("saving", 0, parsed.length);
 
   if (mode === "replace_all") {
+    const synced = await db.select<{ n: number }[]>(
+      "select count(*) as n from transactions where asset_id = $1 and sync_id is not null and is_deleted = 0",
+      [assetId],
+    );
+    if (synced[0].n > 0) {
+      throw new ImportError("Dieses Konto wird direkt von der Bank aktualisiert. Wähle „Ergänzen“, damit diese Buchungen erhalten bleiben.");
+    }
     interface Preserved {
       category_id: number | null;
       categorization_source: string;
@@ -446,34 +638,32 @@ async function importAccountRows(
     lostMetadataCount = preserved.size - matchedFingerprints.size;
   } else {
     // Upsert-Modus
+    const upsertIndex = await buildUpsertIndex(db, assetId, parsed);
     const CHUNK = 200;
     for (let ci = 0; ci < parsed.length; ci += CHUNK) {
       const chunk = parsed.slice(ci, ci + CHUNK);
-      for (const row of chunk) {
+      for (let offset = 0; offset < chunk.length; offset += 1) {
+        const row = chunk[offset];
+        const linkedId = upsertIndex.linkedToSync.get(ci + offset);
+        if (linkedId !== undefined) {
+          // Diese Buchung kam schon über die Synchronisierung: nur die Kennung der Datei ergänzen.
+          await db.execute(
+            `update transactions set external_id = coalesce(external_id, $1), extra_fields_json = coalesce(extra_fields_json, $2) where id = $3`,
+            [row.external_id, row.extra_fields_json, linkedId],
+          );
+          rowsSkipped += 1;
+          continue;
+        }
+
         let existingId: number | null = null;
-        let existingRow: {
-          booking_date: string;
-          value_date: string | null;
-          counterparty: string;
-          purpose: string | null;
-          amount_cents: number;
-          extra_fields_json: string | null;
-        } | null = null;
+        let existingRow: ExistingImportRow | null = null;
         if (row.external_id) {
-          const rows = await db.select<
-            { id: number; booking_date: string; value_date: string | null; counterparty: string; purpose: string | null; amount_cents: number; extra_fields_json: string | null }[]
-          >(
-            "select id, booking_date, value_date, counterparty, purpose, amount_cents, extra_fields_json from transactions where asset_id = $1 and external_id = $2 and source = 'import'",
-            [assetId, row.external_id],
-          );
-          existingId = rows[0]?.id ?? null;
-          existingRow = rows[0] ?? null;
+          existingRow = takeByExternalId(upsertIndex.byExternalId, row);
+          existingId = existingRow?.id ?? null;
         } else {
-          const rows = await db.select<{ id: number }[]>(
-            "select id from transactions where asset_id = $1 and fingerprint = $2 and source = 'import'",
-            [assetId, row.fingerprint],
-          );
-          existingId = rows[0]?.id ?? null;
+          // Jede Bestandsbuchung wird höchstens einmal vergeben: zwei gleiche Beträge beim selben
+          // Empfänger am selben Tag sind zwei Buchungen, keine Dublette.
+          existingId = upsertIndex.byFingerprint.get(row.fingerprint)?.shift() ?? null;
         }
 
         if (existingId) {
@@ -538,7 +728,8 @@ async function importAccountRows(
               row.extra_fields_json,
             ],
           );
-          newlyInsertedIds.push(insertResult.lastInsertId as number);
+          const newId = insertResult.lastInsertId as number;
+          newlyInsertedIds.push(newId);
           rowsNew += 1;
         }
       }
@@ -546,68 +737,16 @@ async function importAccountRows(
     }
   }
 
-  // Phase C: Kategorisierungs-Pipeline + Contract-Erkennung (innerhalb der Transaktion!)
-  onProgress?.("pipeline", 0, 1);
-  const pipelineResult = await runPipelineForTransactions(newlyInsertedIds, db);
-  await detectRecurringPatterns(assetId, db);
-  await detectOwnAccountSuggestions(db);
-  onProgress?.("pipeline", 1, 1);
-
-  // Kontostand-Verifikation
-  let balanceUnconfirmed = false;
-  let balanceMismatchCents: number | null = null;
-
-  if (isFirstImport) {
-    if (currentBalanceInput !== null) {
-      const sumImported = parsed.reduce((s, r) => s + r.amount_cents, 0);
-      const anchorValue = currentBalanceInput - sumImported;
-      const earliestDate = parsed.reduce(
-        (min, r) => (r.booking_date < min ? r.booking_date : min),
-        parsed[0]?.booking_date ?? todayIso(),
-      );
-      await addValueHistoryEntry({
-        asset_id: assetId,
-        valued_at: isoDayBefore(earliestDate),
-        value_cents: anchorValue,
-        source: "anchor",
-      });
-      await db.execute("update assets set last_confirmed_balance_cents = $1 where id = $2", [
-        currentBalanceInput,
-        assetId,
-      ]);
-    } else {
-      balanceUnconfirmed = true;
-    }
-  } else if (currentBalanceInput !== null) {
-    const totalRows = await db.select<{ total: number | null }[]>(
-      "select sum(amount_cents) as total from transactions where asset_id = $1 and is_deleted = 0",
-      [assetId],
-    );
-    const anchorValue = anchorBefore?.value_cents ?? 0;
-    const computed = anchorValue + (totalRows[0]?.total ?? 0);
-    const diff = computed - currentBalanceInput;
-    if (Math.abs(diff) >= 1) balanceMismatchCents = diff;
-    await db.execute("update assets set last_confirmed_balance_cents = $1 where id = $2", [
-      currentBalanceInput,
-      assetId,
-    ]);
-  }
-
-  await db.execute(
-    "update assets set last_import_at = $1, import_profile_id = coalesce($2, import_profile_id) where id = $3",
-    [new Date().toISOString(), profileId, assetId],
-  );
-
-  return {
-    rowsNew,
-    rowsUpdated,
-    rowsSkipped,
-    lostMetadataCount,
-    balanceUnconfirmed,
-    balanceMismatchCents,
+  const finalized = await finalizeAccountImport(db, {
+    assetId,
+    profileId,
+    isFirstImport,
+    currentBalanceInput,
     newlyInsertedIds,
-    pipelineResult,
-  };
+    onProgress,
+  });
+
+  return { rowsNew, rowsUpdated, rowsSkipped, lostMetadataCount, newlyInsertedIds, ...finalized };
 }
 
 export async function runImport(input: RunImportInput): Promise<RunImportResult> {
@@ -633,7 +772,7 @@ export async function runImport(input: RunImportInput): Promise<RunImportResult>
         input.applyAmountChanges ?? true,
       ),
     );
-    const result = { ...outcome, rowsSkipped: outcome.rowsSkipped + parseSkipped };
+    const result = outcome;
 
     // Phase D: Import-Protokoll (außerhalb der Transaktion – unkritisch, darf schief gehen)
     onProgress?.("finalizing", 0, 1);
@@ -657,6 +796,7 @@ export async function runImport(input: RunImportInput): Promise<RunImportResult>
       rowsNew: result.rowsNew,
       rowsUpdated: result.rowsUpdated,
       rowsSkipped: result.rowsSkipped,
+      rowsUnusable: parseSkipped,
       rowsAutoCategorized: result.pipelineResult.categorized,
       transfersFound: result.pipelineResult.transfersFound,
       rowsIgnoredOtherAccount: ignoredOtherAccount,
@@ -682,6 +822,7 @@ export async function runImport(input: RunImportInput): Promise<RunImportResult>
       rowsNew: 0,
       rowsUpdated: 0,
       rowsSkipped: 0,
+      rowsUnusable: 0,
       rowsAutoCategorized: 0,
       transfersFound: 0,
       rowsIgnoredOtherAccount: 0,
@@ -701,8 +842,8 @@ export interface MultiAccountImportInput {
   rows: string[][];
   roleToIndex: Partial<Record<ColumnRole, number>>;
   roleByColumn?: Record<number, ColumnRole | "keep" | "ignore">;
-  dataTypeByColumn?: Record<number, string>;
   extractCounterpartyFromPurpose?: boolean;
+  invertAmounts?: boolean;
   dateFormat: string;
   decimalFormat: "de" | "en";
   mode: ImportMode;
@@ -724,6 +865,7 @@ export interface MultiAccountImportAccountResult {
   rowsNew: number;
   rowsUpdated: number;
   rowsSkipped: number;
+  rowsUnusable: number;
   rowsAutoCategorized: number;
   transfersFound: number;
   balanceUnconfirmed: boolean;
@@ -767,8 +909,8 @@ export async function detectAmountChangesMultiAccount(input: MultiAccountImportI
       rows: groupRows,
       roleToIndex: input.roleToIndex,
       roleByColumn: input.roleByColumn,
-      dataTypeByColumn: input.dataTypeByColumn,
       extractCounterpartyFromPurpose: input.extractCounterpartyFromPurpose,
+      invertAmounts: input.invertAmounts,
       dateFormat: input.dateFormat,
       decimalFormat: input.decimalFormat,
       mode: input.mode,
@@ -811,8 +953,8 @@ export async function runMultiAccountImport(input: MultiAccountImportInput): Pro
           rows: groupRows,
           roleToIndex: input.roleToIndex,
           roleByColumn: input.roleByColumn,
-      dataTypeByColumn: input.dataTypeByColumn,
           extractCounterpartyFromPurpose: input.extractCounterpartyFromPurpose,
+      invertAmounts: input.invertAmounts,
           dateFormat: input.dateFormat,
           decimalFormat: input.decimalFormat,
           mode: input.mode,
@@ -835,7 +977,8 @@ export async function runMultiAccountImport(input: MultiAccountImportInput): Pro
           rowsRead: groupRows.length,
           rowsNew: outcome.rowsNew,
           rowsUpdated: outcome.rowsUpdated,
-          rowsSkipped: outcome.rowsSkipped + skipped,
+          rowsSkipped: outcome.rowsSkipped,
+          rowsUnusable: skipped,
           rowsAutoCategorized: outcome.pipelineResult.categorized,
           transfersFound: outcome.pipelineResult.transfersFound,
           balanceUnconfirmed: outcome.balanceUnconfirmed,

@@ -1,78 +1,59 @@
-import { Info } from "lucide-react";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useGlobalFilterStore } from "@/stores/globalFilterStore";
-import { usePersons } from "@/hooks/usePersons";
-import { useAssets } from "@/hooks/useAssets";
+import { ArrowDownToLine, Eye, EyeOff, Lock, Search } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ActiveFilters, FilterMenu } from "@/components/FilterMenu";
 import { NotificationBellPopover } from "@/features/benachrichtigungen/NotificationBellPopover";
+import { UpdateButton } from "@/features/sync/UpdateButton";
+import { useNavigationStore, type PageKey } from "@/stores/navigationStore";
+import { useImportStore } from "@/stores/importStore";
+import { useSearchStore } from "@/stores/searchStore";
+import { useSettingsStore } from "@/stores/settingsStore";
+import { useProtectionStore } from "@/stores/protectionStore";
+import { lockNow } from "@/features/schutz/useAutoLock";
+import { shortcut } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
 
-const ALL = "all";
+/** Nur hier wirken Konto und Person. Anderswo stünden die Filter nutzlos da. */
+const FILTERED_PAGES: PageKey[] = ["uebersicht", "vermoegen", "depot", "transaktionen", "budgets", "kategorien"];
 
 export function Globalbar() {
-  const { t } = useTranslation("app");
-  const { data: assets } = useAssets(false);
-  const { data: persons } = usePersons();
-  const selectedAccountId = useGlobalFilterStore((s) => s.selectedAccountId);
-  const selectedPersonId = useGlobalFilterStore((s) => s.selectedPersonId);
-  const setSelectedAccountId = useGlobalFilterStore((s) => s.setSelectedAccountId);
-  const setSelectedPersonId = useGlobalFilterStore((s) => s.setSelectedPersonId);
+  const { t } = useTranslation(["app", "schutz"]);
+  const canLock = useProtectionStore((s) => s.status?.place === "password");
+
+  const hasFilters = useNavigationStore((s) => FILTERED_PAGES.includes(s.currentPage));
+
+  const openSearch = useSearchStore((s) => s.setOpen);
+  const openImport = useImportStore((s) => s.setDialogOpen);
+  const privacyMode = useSettingsStore((s) => s.privacyMode);
+  const setPrivacyMode = useSettingsStore((s) => s.setPrivacyMode);
+  const privacyLabel = privacyMode ? t("globalbar.showAmounts") : t("globalbar.hideAmounts");
 
   return (
-    <div className="flex items-center gap-3 border-b border-border bg-card px-6 py-3">
-      <Select
-        value={selectedAccountId ? String(selectedAccountId) : ALL}
-        onValueChange={(v) => setSelectedAccountId(v === ALL ? null : Number(v))}
-      >
-        <SelectTrigger className="w-[180px]" aria-label={t("globalbar.accountFilter")}>
-          <SelectValue placeholder={t("globalbar.allAccounts")} />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL}>{t("globalbar.allAccounts")}</SelectItem>
-          {assets?.map((a) => (
-            <SelectItem key={a.id} value={String(a.id)}>
-              {a.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-
-      <Select
-        value={selectedPersonId ? String(selectedPersonId) : ALL}
-        onValueChange={(v) => setSelectedPersonId(v === ALL ? null : Number(v))}
-      >
-        <SelectTrigger className="w-[160px]" aria-label={t("globalbar.personFilter")}>
-          <SelectValue placeholder={t("globalbar.allPersons")} />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL}>{t("globalbar.allPersons")}</SelectItem>
-          {persons?.map((p) => (
-            <SelectItem key={p.id} value={String(p.id)}>
-              {p.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <span className="inline-flex size-6 items-center justify-center rounded-full text-slate">
-            <Info className="size-4" />
-          </span>
-        </TooltipTrigger>
-        <TooltipContent className="max-w-[220px]">
-          {t("globalbar.filterHint")}
-        </TooltipContent>
-      </Tooltip>
-
-      <div className="ml-auto flex items-center gap-1">
+    <div className="flex min-h-[60px] items-center gap-2 px-4 pt-3 lg:px-8">
+      {hasFilters && <ActiveFilters />}
+      <div className="ml-auto flex shrink-0 items-center gap-1">
+        {hasFilters && <FilterMenu />}
+        <button
+          type="button"
+          onClick={() => openSearch(true)}
+          className="mr-1 flex h-9 items-center gap-2 rounded-pill bg-fill px-3.5 text-sm text-subtle transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+        >
+          <Search className="size-4" />
+          <span className="sr-only xl:not-sr-only">{t("quickSearch.title")}</span>
+          <kbd className="hidden font-sans text-xs xl:inline">{shortcut("K")}</kbd>
+        </button>
+        <UpdateButton />
+        <Button variant="ghost" size="icon" aria-pressed={privacyMode} aria-label={privacyLabel} title={privacyLabel} onClick={() => void setPrivacyMode(!privacyMode)}>
+          {privacyMode ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+        </Button>
+        {canLock && (
+          <Button variant="ghost" size="icon" aria-label={t("schutz:settings.lockAction")} title={`${t("schutz:settings.lockAction")} (${shortcut("L")})`} onClick={() => void lockNow()}>
+            <Lock className="size-4" />
+          </Button>
+        )}
         <NotificationBellPopover />
+        <Button size="icon" className="ml-1.5" aria-label={t("common.import")} title={t("common.import")} onClick={() => openImport(true)}>
+          <ArrowDownToLine />
+        </Button>
       </div>
     </div>
   );

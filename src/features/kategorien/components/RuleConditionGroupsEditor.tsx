@@ -119,12 +119,12 @@ export function RuleConditionGroupsEditor({ groups, onChange, showPreview = true
     <div className="space-y-3">
       <div className="space-y-3">
         <Label>{t("rules.conditions")}</Label>
-        <p className="text-xs text-slate">
+        <p className="text-xs text-subtle">
           {t("rules.conditionsDesc")}
         </p>
         {groups.map((group, groupIdx) => (
-          <div key={groupIdx} className="space-y-2 rounded-standard border border-border p-3">
-            {groupIdx > 0 && <p className="text-xs font-medium text-petrol">{t("rules.or")}</p>}
+          <div key={groupIdx} className="space-y-2 rounded-card border border-border p-3">
+            {groupIdx > 0 && <p className="text-xs font-medium text-brand">{t("rules.or")}</p>}
             {group.map((c, condIdx) => {
               const suggestionKey = `${groupIdx}-${condIdx}`;
               const isAmount = c.field === "amount";
@@ -186,7 +186,7 @@ export function RuleConditionGroupsEditor({ groups, onChange, showPreview = true
                         placeholder={t("rules.valueSearchPlaceholder")}
                       />
                       {valueSuggestions[suggestionKey]?.length > 0 && c.value && (
-                        <div className="absolute z-10 mt-1 max-h-[160px] w-full overflow-y-auto rounded-klein border border-border bg-card shadow-lg">
+                        <div className="absolute z-10 mt-1 max-h-[160px] w-full overflow-y-auto rounded-control border border-border bg-surface shadow-lg">
                           {valueSuggestions[suggestionKey].map((v) => (
                             <button
                               key={v}
@@ -209,7 +209,7 @@ export function RuleConditionGroupsEditor({ groups, onChange, showPreview = true
 
                   {isBetween && (
                     <>
-                      <span className="text-xs text-slate">{t("rules.andBetween")}</span>
+                      <span className="text-xs text-subtle">{t("rules.andBetween")}</span>
                       <Input className="w-24" value={c.value_to ?? ""} onChange={(e) => updateCondition(groupIdx, condIdx, { value_to: e.target.value })} placeholder={t("rules.to")} />
                     </>
                   )}
@@ -221,28 +221,28 @@ export function RuleConditionGroupsEditor({ groups, onChange, showPreview = true
               );
             })}
             <Button variant="ghost" size="sm" onClick={() => onChange(groups.map((g, gi) => (gi === groupIdx ? [...g, newRuleCondition()] : g)))}>
-              <Plus className="mr-1 size-4" /> {t("rules.addAnd")}
+              <Plus className="size-4" /> {t("rules.addAnd")}
             </Button>
           </div>
         ))}
         <Button variant="outline" size="sm" onClick={() => onChange([...groups, [newRuleCondition()]])}>
-          <Plus className="mr-1 size-4" /> {t("rules.addOr")}
+          <Plus className="size-4" /> {t("rules.addOr")}
         </Button>
       </div>
 
       {showPreview && matchCount !== null && (
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <p className="text-sm text-slate">{t("rules.previewMatches", { count: matchCount })}</p>
+            <p className="text-sm text-subtle">{t("rules.previewMatches", { count: matchCount })}</p>
             {matchSample.length > 0 && (
               <Input value={matchSearch} onChange={(e) => setMatchSearch(e.target.value)} placeholder={t("merchants.searchMatches")} className="h-7 w-48 text-xs" />
             )}
           </div>
           {filteredMatchSample.length > 0 && (
-            <div className="max-h-[220px] overflow-auto rounded-klein border border-border">
+            <div className="max-h-[220px] overflow-auto rounded-control border border-border">
               <table className="w-full text-xs">
                 <thead>
-                  <tr className="border-b border-border bg-accent text-left text-slate">
+                  <tr className="border-b border-border bg-accent text-left text-subtle">
                     <th className="p-2 font-medium">{t("transaktionen:columns.date")}</th>
                     <th className="p-2 font-medium">{t("transaktionen:columns.counterparty")}</th>
                     <th className="p-2 font-medium">{t("rules.condition.field.purpose")}</th>
@@ -254,15 +254,15 @@ export function RuleConditionGroupsEditor({ groups, onChange, showPreview = true
                     <tr key={i} className="border-b border-border last:border-0 hover:bg-accent/50">
                       <td className="p-2 whitespace-nowrap">{formatDate(tx.booking_date, dateDisplayFormat)}</td>
                       <td className="p-2 truncate max-w-[130px]">{tx.counterparty}</td>
-                      <td className="p-2 truncate max-w-[150px] text-slate">{tx.purpose}</td>
-                      <td className={`p-2 whitespace-nowrap text-right font-mono ${tx.amount_cents < 0 ? "text-red-500" : "text-green-600"}`}>{formatEur(tx.amount_cents)}</td>
+                      <td className="p-2 truncate max-w-[150px] text-subtle">{tx.purpose}</td>
+                      <td className={`p-2 whitespace-nowrap num text-right ${tx.amount_cents < 0 ? "text-ink" : "text-positive"}`}>{formatEur(tx.amount_cents)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           )}
-          {matchCount > matchSample.length && <p className="text-xs text-slate text-center">{t("rules.andMore", { count: matchCount - matchSample.length })}</p>}
+          {matchCount > matchSample.length && <p className="text-xs text-subtle text-center">{t("rules.andMore", { count: matchCount - matchSample.length })}</p>}
         </div>
       )}
     </div>

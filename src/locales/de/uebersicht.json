@@ -3,42 +3,39 @@
   "netWorth": "Nettovermögen",
   "income": "Einnahmen",
   "expenses": "Ausgaben",
-  "savings": "Sparquote",
-  "balance": "Bilanz",
   "period": "Zeitraum",
   "noData": "Keine Daten für diesen Zeitraum",
-  "toggleWidgets": "Elemente ein-/ausblenden",
-  "totalIncome": "Gesamt Einnahmen",
-  "totalExpenses": "Ausgaben",
   "netCashflow": "Netto-Cashflow",
   "noSavings": "Keine Sparbuchungen im Zeitraum.",
-  "noIncome": "Keine Einnahmen im Zeitraum.",
   "noExpenses": "Keine Ausgaben im Zeitraum.",
   "noPlanned": "Keine geplanten Buchungen.",
   "noCategory": "Ohne Kategorie",
   "transactions": "Buchungen",
   "open": "Öffnen",
   "contracts": "Verträge",
-  "categorized": "{{done}} von {{total}} Buchungen kategorisiert",
-  "openTasks": "{{count}} offen",
-  "cleanUp": "aufräumen",
   "widgets": {
     "kpis": "Kennzahlen",
     "money_flow": "Geldfluss",
-    "categorization": "Kategorisierung",
     "collection_focus": "Sammlung im Fokus",
     "category_expenses": "Ausgaben nach Kategorie",
     "cashflow": "Cashflow",
     "saving_by_purpose": "Sparen nach Zweck",
     "person_comparison": "Vergleich nach Person",
-    "planned_contracts": "Geplante Buchungen"
+    "planned_contracts": "Geplante Buchungen",
+    "net_worth": "Vermögen",
+    "outlook": "Noch verfügbar",
+    "depot": "Depot",
+    "news": "Neu und zu erledigen"
   },
   "trend": {
-    "vsLastPeriod": "vs. Vorperiode",
-    "vs": "vs. {{label}}: {{change}}",
-    "positive": "besser",
-    "negative": "schlechter",
-    "vsLastYear": "Vorjahr"
+    "vsLastYear": "zum Vorjahr",
+    "unchanged": "Unverändert",
+    "previous": {
+      "week": "zur Vorwoche",
+      "month": "zum Vormonat",
+      "quarter": "zum Vorquartal",
+      "year": "zum Vorjahr"
+    }
   },
   "period_switcher": {
     "week": "Woche",
@@ -47,10 +44,76 @@
     "year": "Jahr",
     "current": "Aktueller Zeitraum",
     "prev": "Vorheriger Zeitraum",
-    "next": "Nächster Zeitraum"
+    "next": "Nächster Zeitraum",
+    "today": "Heute"
   },
   "freshness": {
     "dataUntil": "Daten aktuell bis {{date}}",
     "lastImport": "letzter Import {{date}}"
+  },
+  "saved": "Gespart",
+  "savingRate": "{{rate}} deiner Einnahmen",
+  "customize": {
+    "button": "Anpassen",
+    "title": "Übersicht anpassen",
+    "compare": "Vergleichen mit",
+    "period": "Zeitraum davor",
+    "year": "Vorjahr"
+  },
+  "outlook": {
+    "title": "Noch verfügbar in diesem Monat",
+    "income": "Einnahmen bisher",
+    "expected": "Noch erwartet (Schnitt der letzten drei Monate)",
+    "spent": "Ausgegeben und gespart",
+    "upcoming": "Noch fällige Verträge",
+    "next": "Noch fällig: {{items}}",
+    "nothingDue": "Es stehen keine erkannten Verträge mehr aus."
+  },
+  "empty": {
+    "title": "Noch nichts zu sehen",
+    "description": "Verbinde deine Bank oder importiere einen Kontoauszug. Danach zeigt Klarwert hier Vermögen, Einnahmen und Ausgaben.",
+    "action": "Erstes Konto hinzufügen"
+  },
+  "other": "Sonstige",
+  "uncategorized": "Ohne Kategorie",
+  "leftOver": "Übrig",
+  "cashflowPeriods": "Anzahl Zeiträume",
+  "fromReserves": "Aus Rücklagen",
+  "flowTotal": "Verwendet",
+  "refunds": "Erstattungen",
+  "fromSavings": "Vom Gesparten",
+  "news": {
+    "title": "Neu und zu erledigen",
+    "added_one": "Eine neue Buchung",
+    "added_other": "{{count}} neue Buchungen",
+    "addedAt": "zuletzt am {{date}}",
+    "none": "Noch keine Buchungen importiert",
+    "newTransactions": "Neue Buchungen",
+    "uncategorized_one": "Eine Buchung ohne Kategorie",
+    "uncategorized_other": "{{count}} Buchungen ohne Kategorie",
+    "suggested": "Mögliche Umbuchungen",
+    "allDone": "Alles erledigt. Du musst gerade nichts tun.",
+    "more_one": "Ein weiterer Hinweis in der Glocke oben",
+    "more_other": "{{count}} weitere Hinweise in der Glocke oben",
+    "files_one": "Eine Datei wartet auf ihr Konto",
+    "files_other": "{{count}} Dateien warten auf ihr Konto",
+    "cancelContract": "{{name}} bis {{date}} kündigen?",
+    "bankLogin": "{{name}}: neu anmelden",
+    "bankTan": "{{name}} abrufen, dafür brauchst du eine TAN"
+  },
+  "depot": {
+    "title": "Dein Depot",
+    "change": "{{amount}} ({{rate}}) in einem Jahr",
+    "changeSince": "{{amount}} ({{rate}}) seit {{date}}",
+    "best": "Stärkster Tag",
+    "worst": "Schwächster Tag",
+    "dividends": "Dividenden im Jahr"
+  },
+  "flow": {
+    "fullscreen": "Im Vollbild öffnen",
+    "save": "Als Bild speichern",
+    "png": "Bild (PNG)",
+    "svg": "Vektorgrafik (SVG)",
+    "saved": "Bild gespeichert"
   }
 }

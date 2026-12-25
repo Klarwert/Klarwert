@@ -36,6 +36,8 @@ import { showErrorToast } from "@/lib/errorToast";
 interface BudgetEditorModalProps {
   open: boolean;
   budget: BudgetSummary | null;
+  /** Vorschlag für ein neues Budget */
+  prefill?: { categoryId: number; limitCents: number } | null;
   onOpenChange: (open: boolean) => void;
   onSaved: () => void;
 }
@@ -50,6 +52,7 @@ function displayAmount(cents: number): string {
 export function BudgetEditorModal({
   open,
   budget,
+  prefill,
   onOpenChange,
   onSaved,
 }: BudgetEditorModalProps) {
@@ -70,11 +73,12 @@ export function BudgetEditorModal({
 
   useEffect(() => {
     if (!open) return;
-    setCategoryId(budget?.category_id ?? null);
-    setLimit(budget ? displayAmount(budget.limit_cents) : "");
+    setCategoryId(budget?.category_id ?? prefill?.categoryId ?? null);
+    const limitCents = budget?.limit_cents ?? prefill?.limitCents;
+    setLimit(limitCents === undefined ? "" : displayAmount(limitCents));
     setPeriodType(budget?.period_type ?? "month");
     void listBudgetedCategoryIds().then(setBudgetedIds);
-  }, [open, budget]);
+  }, [open, budget, prefill]);
 
   const categoryConflict = useMemo(() => {
     if (!categoryId || budget?.category_id === categoryId) return null;
@@ -144,7 +148,7 @@ export function BudgetEditorModal({
             <div className="space-y-1.5">
               <Label>{t("editor.category")}</Label>
               {budget ? (
-                <div className="rounded-klein border border-border bg-paper px-3 py-2 text-sm text-charcoal">
+                <div className="rounded-control border border-border bg-fill px-3 py-2 text-sm text-ink">
                   {budget.parentName ? `${translateCategoryName({ name: budget.parentName, template_key: budget.parentTemplateKey })} · ` : ""}
                   {translateCategoryName({ name: budget.categoryName, template_key: budget.categoryTemplateKey })}
                 </div>
@@ -158,7 +162,7 @@ export function BudgetEditorModal({
                 />
               )}
               {categoryConflict && (
-                <p className="text-xs text-brick">
+                <p className="text-xs text-negative">
                   {t("editor.categoryConflict", { name: categoryConflict })}
                 </p>
               )}
@@ -193,7 +197,7 @@ export function BudgetEditorModal({
             </div>
 
             {budget && (
-              <div className="rounded-klein bg-accent px-3 py-2 text-xs text-slate">
+              <div className="rounded-control bg-accent px-3 py-2 text-xs text-subtle">
                 {t("editor.currentUsage", { spent: formatEur(budget.spentCents), limit: formatEur(budget.limit_cents) })}
               </div>
             )}

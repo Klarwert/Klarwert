@@ -9,6 +9,23 @@ use tauri::{command, AppHandle, Runtime, State};
 
 use crate::{DbInstances, DbPool, Error, LastInsertId, Migrations};
 
+/// Klarwert (angepasst): Es gibt genau eine Datenbank. Andere Dateien lassen sich nicht öffnen.
+const KLARWERT_DB: &str = "sqlite:klarwert.db";
+
+/// Klarwert (angepasst): Diese Befehle könnten Dateien an beliebigen Orten anlegen oder die
+/// Verschlüsselung ändern. Die Oberfläche braucht keinen davon.
+const BLOCKED: [&str; 5] = ["attach", "vacuum", "rekey", "sqlcipher_export", "load_extension"];
+
+fn check_query(query: &str) -> Result<(), Error> {
+    let blocked = query
+        .split(|c: char| !c.is_alphanumeric() && c != '_')
+        .any(|word| BLOCKED.iter().any(|b| word.eq_ignore_ascii_case(b)));
+    if blocked {
+        return Err(Error::InvalidDbUrl("Diese Abfrage ist nicht erlaubt".to_string()));
+    }
+    Ok(())
+}
+
 #[command]
 pub(crate) async fn load<R: Runtime>(
     app: AppHandle<R>,
@@ -16,6 +33,12 @@ pub(crate) async fn load<R: Runtime>(
     migrations: State<'_, Migrations>,
     db: String,
 ) -> Result<String, crate::Error> {
+    if db != KLARWERT_DB {
+        return Err(Error::InvalidDbUrl(db));
+    }
+    // Klarwert (angepasst): Nach einem Neuladen der Oberfläche ist die alte Verbindung noch offen,
+    // womöglich mitten in einer Transaktion.
+    crate::close_all(&app).await;
     let pool = DbPool::connect(&db, &app).await?;
 
     if let Some(migrations) = migrations.0.lock().await.remove(&db) {
@@ -60,6 +83,7 @@ pub(crate) async fn execute(
     query: String,
     values: Vec<JsonValue>,
 ) -> Result<(u64, LastInsertId), crate::Error> {
+    check_query(&query)?;
     let instances = db_instances.0.read().await;
 
     let db = instances.get(&db).ok_or(Error::DatabaseNotLoaded(db))?;
@@ -73,8 +97,23 @@ pub(crate) async fn select(
     query: String,
     values: Vec<JsonValue>,
 ) -> Result<Vec<IndexMap<String, JsonValue>>, crate::Error> {
+    check_query(&query)?;
     let instances = db_instances.0.read().await;
 
     let db = instances.get(&db).ok_or(Error::DatabaseNotLoaded(db))?;
     db.select(query, values).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::check_query;
+
+    #[test]
+    fn blocks_other_database_files() {
+        assert!(check_query("select * from transactions where note = 'attached'").is_ok());
+        assert!(check_query("ATTACH DATABASE '/tmp/x.db' AS x").is_err());
+        assert!(check_query("/* */ vacuum\n into '/tmp/x.db'").is_err());
+        assert!(check_query("pragma rekey = 'x'").is_err());
+        assert!(check_query("select sqlcipher_export('x')").is_err());
+    }
 }

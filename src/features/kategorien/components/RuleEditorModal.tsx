@@ -121,7 +121,7 @@ export function RuleEditorModal({ open, rule, defaultCategoryId, defaultConditio
         <div className="max-h-[70vh] space-y-5 overflow-y-auto pr-1">
           <RuleConditionGroupsEditor groups={groups} onChange={setGroups} />
 
-          <div className="space-y-3 rounded-standard border border-border p-3">
+          <div className="space-y-3 rounded-card border border-border p-3">
             <Label>{t("rules.actions")}</Label>
             <CategorySelect value={categoryId} onChange={setCategoryId} placeholder={t("rules.assignCategory")} />
             <Select

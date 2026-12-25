@@ -3,44 +3,221 @@
 @tailwind utilities;
 
 @layer base {
+  /* Farben als RGB-Kanäle, damit Tailwind Deckkraft anwenden kann (bg-brand/10).
+     Farbe trägt nur, was etwas bedeutet: Daten, Auswahl, Gewinn und Verlust. */
   :root {
-    --background: 39 33% 94%; /* paper #f3efe4 */
-    --foreground: 30 6% 14%; /* charcoal #262321 */
-
-    --secondary: 39 20% 90%;
-    --secondary-foreground: 30 6% 14%;
-
-    --muted: 39 20% 90%;
-    --muted-foreground: 200 6% 44%; /* slate */
-
-    --accent: 39 20% 88%;
-    --accent-foreground: 190 45% 15%;
-
-    --popover: 45 60% 99%; /* card #fffdf8 */
-    --popover-foreground: 30 6% 14%;
-
-    --border: 39 15% 82%;
-    --input: 39 15% 82%;
-    --ring: 192 53% 21%; /* petrol-light */
-
-    --radius: 10px;
+    color-scheme: light;
+    --on-brand: 255 255 255;
+    --positive: 10 122 44;
+    --negative: 196 42 39;
+    --warning: 148 88 0;
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04), 0 4px 16px rgb(0 0 0 / 0.03);
+    --shadow-raised: 0 10px 36px rgb(0 0 0 / 0.14), 0 0 0 0.5px rgb(0 0 0 / 0.08);
   }
-}
+  [data-theme="dark"] {
+    color-scheme: dark;
+    --on-brand: 11 11 12;
+    --positive: 69 201 107;
+    --negative: 255 115 108;
+    --warning: 240 180 60;
+    --shadow-card: none;
+    --shadow-raised: 0 16px 48px rgb(0 0 0 / 0.65), 0 0 0 0.5px rgb(255 255 255 / 0.12);
+  }
 
-@layer base {
+  /* Farbwelten (Einstellungen → App). Jede ist eine Tonfamilie mit wenigen Kontrasten: Die häufigsten
+     Anlagearten unterscheiden sich in der Helligkeit, deshalb klappt es auch bei Farbfehlsichtigkeit.
+     palettes.test.ts prüft Kontrast und Abstand. Das Attribut steht am Dokument und an den Mustern der Auswahl. */
+  :root,
+  [data-palette="amethyst"] {
+    --canvas: 246 245 249; --surface: 255 255 255; --raised: 255 255 255; --fill: 236 234 242;
+    --line: 227 224 236; --ink: 21 18 31; --subtle: 98 94 112; --brand: 107 72 207;
+    --action: 21 18 31; --on-action: 255 255 255;
+    --chart-1: 122 85 224; --chart-2: 218 103 64; --chart-3: 37 26 77; --chart-4: 203 146 50;
+    --chart-5: 192 79 148; --chart-6: 46 134 196; --chart-7: 169 151 227; --chart-8: 157 62 91; --chart-other: 170 166 181;
+  }
+  [data-theme="dark"],
+  [data-theme="dark"][data-palette="amethyst"],
+  [data-theme="dark"] [data-palette="amethyst"] {
+    --canvas: 11 10 16; --surface: 22 21 29; --raised: 31 29 40; --fill: 43 41 54;
+    --line: 45 43 56; --ink: 244 243 248; --subtle: 161 158 176; --brand: 171 143 245;
+    --action: 244 243 248; --on-action: 11 10 16;
+    --chart-1: 154 127 240; --chart-2: 241 145 107; --chart-3: 225 218 252; --chart-4: 231 193 128;
+    --chart-5: 224 139 192; --chart-6: 132 201 255; --chart-7: 100 83 192; --chart-8: 181 96 122; --chart-other: 108 105 120;
+  }
+  [data-palette="night"] {
+    --canvas: 245 245 247; --surface: 255 255 255; --raised: 255 255 255; --fill: 236 236 240;
+    --line: 228 228 234; --ink: 17 17 19; --subtle: 99 99 107; --brand: 42 91 215;
+    --action: 17 17 19; --on-action: 255 255 255;
+    --chart-1: 31 111 255; --chart-2: 203 102 0; --chart-3: 27 42 99; --chart-4: 127 78 202;
+    --chart-5: 212 88 139; --chart-6: 192 145 41; --chart-7: 133 161 229; --chart-8: 155 60 89; --chart-other: 165 165 174;
+  }
+  [data-theme="dark"][data-palette="night"],
+  [data-theme="dark"] [data-palette="night"] {
+    --canvas: 0 0 0; --surface: 20 20 22; --raised: 28 28 31; --fill: 43 43 48;
+    --line: 45 45 51; --ink: 245 245 247; --subtle: 156 156 166; --brand: 111 155 255;
+    --action: 245 245 247; --on-action: 0 0 0;
+    --chart-1: 81 167 255; --chart-2: 255 157 88; --chart-3: 206 219 252; --chart-4: 144 112 244;
+    --chart-5: 240 143 180; --chart-6: 233 200 128; --chart-7: 73 86 204; --chart-8: 181 96 122; --chart-other: 107 107 117;
+  }
+  [data-palette="graphite"] {
+    --canvas: 239 242 245; --surface: 255 255 255; --raised: 255 255 255; --fill: 229 234 239;
+    --line: 220 226 232; --ink: 18 22 27; --subtle: 89 99 110; --brand: 51 106 148;
+    --action: 18 22 27; --on-action: 255 255 255;
+    --chart-1: 0 135 217; --chart-2: 196 130 72; --chart-3: 22 41 58; --chart-4: 126 167 199;
+    --chart-5: 138 103 181; --chart-6: 148 125 0; --chart-7: 78 104 133; --chart-8: 168 82 80; --chart-other: 174 178 184;
+  }
+  [data-theme="dark"][data-palette="graphite"],
+  [data-theme="dark"] [data-palette="graphite"] {
+    --canvas: 11 13 16; --surface: 21 24 28; --raised: 28 32 37; --fill: 40 45 52;
+    --line: 42 47 54; --ink: 238 242 246; --subtle: 152 162 174; --brand: 169 205 236;
+    --action: 238 242 246; --on-action: 11 13 16;
+    --chart-1: 148 201 237; --chart-2: 213 164 116; --chart-3: 244 247 250; --chart-4: 103 147 185;
+    --chart-5: 191 162 222; --chart-6: 219 201 111; --chart-7: 69 104 137; --chart-8: 194 125 125; --chart-other: 109 113 120;
+  }
+  [data-palette="champagne"] {
+    --canvas: 246 242 234; --surface: 255 253 249; --raised: 255 253 249; --fill: 236 229 216;
+    --line: 228 220 205; --ink: 27 23 17; --subtle: 107 98 83; --brand: 133 96 30;
+    --action: 27 23 17; --on-action: 255 255 255;
+    --chart-1: 199 153 75; --chart-2: 120 130 59; --chart-3: 56 41 26; --chart-4: 206 91 34;
+    --chart-5: 140 91 133; --chart-6: 107 143 156; --chart-7: 120 90 62; --chart-8: 120 32 51; --chart-other: 181 174 162;
+  }
+  [data-theme="dark"][data-palette="champagne"],
+  [data-theme="dark"] [data-palette="champagne"] {
+    --canvas: 13 10 8; --surface: 26 22 18; --raised: 34 29 24; --fill: 46 42 35;
+    --line: 48 44 37; --ink: 246 241 231; --subtle: 168 159 144; --brand: 223 193 144;
+    --action: 246 241 231; --on-action: 13 10 8;
+    --chart-1: 219 184 123; --chart-2: 232 126 115; --chart-3: 251 245 234; --chart-4: 185 113 73;
+    --chart-5: 190 146 177; --chart-6: 156 154 72; --chart-7: 114 99 40; --chart-8: 164 87 107; --chart-other: 111 106 98;
+  }
+  [data-palette="midnight"] {
+    --canvas: 238 241 248; --surface: 255 255 255; --raised: 255 255 255; --fill: 226 231 243;
+    --line: 217 223 237; --ink: 13 20 40; --subtle: 86 96 122; --brand: 63 82 201;
+    --action: 13 20 40; --on-action: 255 255 255;
+    --chart-1: 75 95 224; --chart-2: 218 97 66; --chart-3: 22 34 90; --chart-4: 204 138 39;
+    --chart-5: 135 72 189; --chart-6: 0 141 193; --chart-7: 142 158 236; --chart-8: 183 67 103; --chart-other: 164 173 194;
+  }
+  [data-theme="dark"][data-palette="midnight"],
+  [data-theme="dark"] [data-palette="midnight"] {
+    --canvas: 6 10 22; --surface: 15 22 40; --raised: 22 32 54; --fill: 32 43 70;
+    --line: 34 45 72; --ink: 237 241 251; --subtle: 149 161 190; --brand: 147 168 255;
+    --action: 237 241 251; --on-action: 6 10 22;
+    --chart-1: 124 144 255; --chart-2: 255 138 107; --chart-3: 207 218 255; --chart-4: 240 184 109;
+    --chart-5: 182 117 213; --chart-6: 97 186 234; --chart-7: 74 92 208; --chart-8: 217 108 140; --chart-other: 102 113 140;
+  }
+  [data-palette="copper"] {
+    --canvas: 248 244 239; --surface: 255 253 251; --raised: 255 253 251; --fill: 239 231 222;
+    --line: 230 220 209; --ink: 31 22 16; --subtle: 110 96 84; --brand: 163 79 28;
+    --action: 31 22 16; --on-action: 255 255 255;
+    --chart-1: 182 96 41; --chart-2: 178 149 0; --chart-3: 63 33 16; --chart-4: 74 121 165;
+    --chart-5: 176 130 203; --chart-6: 106 96 0; --chart-7: 207 148 109; --chart-8: 141 43 41; --chart-other: 181 169 157;
+  }
+  [data-theme="dark"][data-palette="copper"],
+  [data-theme="dark"] [data-palette="copper"] {
+    --canvas: 12 9 7; --surface: 26 21 18; --raised: 36 29 24; --fill: 51 42 35;
+    --line: 53 43 36; --ink: 248 241 234; --subtle: 173 157 143; --brand: 227 154 102;
+    --action: 248 241 234; --on-action: 12 9 7;
+    --chart-1: 222 139 76; --chart-2: 241 195 114; --chart-3: 255 238 222; --chart-4: 136 171 206;
+    --chart-5: 151 117 167; --chart-6: 162 164 113; --chart-7: 144 85 51; --chart-8: 206 89 107; --chart-other: 116 105 96;
+  }
+  [data-palette="coral"] {
+    --canvas: 243 244 246; --surface: 255 255 255; --raised: 255 255 255; --fill: 232 235 239;
+    --line: 223 227 232; --ink: 16 21 27; --subtle: 91 101 112; --brand: 189 63 28;
+    --action: 16 21 27; --on-action: 255 255 255;
+    --chart-1: 214 81 44; --chart-2: 191 150 67; --chart-3: 28 47 73; --chart-4: 55 125 219;
+    --chart-5: 197 86 139; --chart-6: 113 89 193; --chart-7: 130 160 198; --chart-8: 143 47 28; --chart-other: 166 174 184;
+  }
+  [data-theme="dark"][data-palette="coral"],
+  [data-theme="dark"] [data-palette="coral"] {
+    --canvas: 9 12 16; --surface: 19 24 30; --raised: 26 32 39; --fill: 38 46 55;
+    --line: 40 48 58; --ink: 241 244 247; --subtle: 152 163 176; --brand: 255 154 125;
+    --action: 241 244 247; --on-action: 9 12 16;
+    --chart-1: 255 138 107; --chart-2: 242 198 111; --chart-3: 224 232 241; --chart-4: 112 162 241;
+    --chart-5: 221 130 171; --chart-6: 144 124 216; --chart-7: 67 104 143; --chart-8: 175 89 68; --chart-other: 105 115 126;
+  }
+
+  /* Eigener Akzent statt dem der Farbwelt. Nach den Farbwelten, damit er gewinnt. */
+  [data-accent="blue"] { --brand: 27 104 200; }
+  [data-theme="dark"][data-accent="blue"],
+  [data-theme="dark"] [data-accent="blue"] { --brand: 59 147 240; }
+  [data-accent="violet"] { --brand: 107 72 207; }
+  [data-theme="dark"][data-accent="violet"],
+  [data-theme="dark"] [data-accent="violet"] { --brand: 169 139 240; }
+  [data-accent="rose"] { --brand: 176 42 92; }
+  [data-theme="dark"][data-accent="rose"],
+  [data-theme="dark"] [data-accent="rose"] { --brand: 240 138 168; }
+  [data-accent="copper"] { --brand: 163 80 31; }
+  [data-theme="dark"][data-accent="copper"],
+  [data-theme="dark"] [data-accent="copper"] { --brand: 224 147 92; }
+  [data-accent="gold"] { --brand: 128 94 20; }
+  [data-theme="dark"][data-accent="gold"],
+  [data-theme="dark"] [data-accent="gold"] { --brand: 224 188 116; }
+  [data-accent="green"] { --brand: 11 122 92; }
+  [data-theme="dark"][data-accent="green"],
+  [data-theme="dark"] [data-accent="green"] { --brand: 43 184 148; }
+  [data-accent="platinum"] { --brand: 58 66 80; }
+  [data-theme="dark"][data-accent="platinum"],
+  [data-theme="dark"] [data-accent="platinum"] { --brand: 223 228 236; }
+
   * {
     @apply border-border;
   }
   body {
-    @apply bg-paper text-charcoal font-sans antialiased;
-  }
-  .num {
-    @apply font-mono tabular-nums;
+    @apply bg-canvas text-ink font-sans antialiased;
+    font-size: 14px;
+    letter-spacing: -0.006em;
   }
   /* Sonner setzt auf den Toast-Text standardmäßig keine Textmarkierung zu – bei Fehlermeldungen
      will man aber genau das (z. B. um sie zu kopieren), bevor der Toast automatisch verschwindet. */
   [data-sonner-toast],
   [data-sonner-toast] * {
     user-select: text;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-card bg-surface text-ink shadow-card;
+  }
+  /* Karten und Zeilen, hinter denen Buchungen stehen */
+  .card-link {
+    @apply transition-shadow duration-200 hover:shadow-raised;
+  }
+  .row-link {
+    @apply -mx-2 w-[calc(100%+1rem)] rounded-control px-2 py-1.5 transition-colors hover:bg-fill;
+  }
+  .page-title {
+    @apply text-[24px] font-semibold leading-tight tracking-[-0.03em] text-ink;
+  }
+  .num {
+    @apply tabular-nums;
+  }
+}
+
+/* Gedruckt wird nur das Blatt mit dem Wiederherstellungscode. */
+.print-sheet {
+  display: none;
+}
+@media print {
+  body > :not(.print-sheet) {
+    display: none !important;
+  }
+  body {
+    background: white !important;
+  }
+  .print-sheet {
+    display: block;
+    padding: 2cm;
+    white-space: pre-wrap;
+    font: 17pt/1.6 ui-monospace, Menlo, Consolas, monospace;
+    color: black;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
 }

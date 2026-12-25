@@ -1,25 +1,21 @@
 {
   "title": "Contracts",
   "add": "Add contract",
-  "noContracts": "No contracts found.",
   "name": "Contract name",
   "amount": "Amount",
   "interval": {
     "monthly": "Monthly",
     "quarterly": "Quarterly",
     "yearly": "Yearly",
-    "weekly": "Weekly",
     "irregular": "Irregular"
   },
   "nextDue": "Next due",
-  "lastSeen": "Last seen",
   "category": "Category",
   "edit": "Edit contract",
   "delete": "Delete contract",
-  "autoDetected": "Auto-detected",
   "manual": "Manually added",
   "count": "{{count}} contracts",
-  "fixedCosts": "{{amount}} fixed costs/month",
+  "fixedCosts": "{{amount}} per month",
   "search": "Search…",
   "views": {
     "contracts": "Active contracts",
@@ -54,8 +50,12 @@
     "invalidInput": "Please enter a name and valid amount",
     "created": "Contract created",
     "updated": "Contract updated",
-    "deleteConfirm": "Really delete contract? Linked transactions will become 'Uncategorized' again.",
-    "deleted": "Contract deleted"
+    "deleteConfirm": "Your transactions are kept but no longer belong to a contract.",
+    "deleted": "Contract deleted",
+    "cancelBy": "Cancel by (optional)",
+    "cancelByInfo": "Enter the last day on which you can cancel. Klarwert reminds you on the overview from 30 days before.",
+    "cancelByRemove": "Remove",
+    "deleteTitle": "Delete “{{name}}”?"
   },
   "fromTransactions": {
     "title": "Summarise as contract",
@@ -69,5 +69,9 @@
     "createBtn": "Create & Link",
     "createdSuccess": "Contract created and transactions linked.",
     "nameRequired": "Please enter a name."
-  }
+  },
+  "namePlaceholder": "e.g. Netflix",
+  "info": "Contracts keep running until you cancel them, such as rent, mobile phone or Netflix. Klarwert recognises them by regular, equal amounts.\n\nRecurring payments come again and again but are not a contract or vary in amount, such as fuel.",
+  "nextPayment": "next payment {{date}}",
+  "cancelBy": "Cancel by {{date}}"
 }

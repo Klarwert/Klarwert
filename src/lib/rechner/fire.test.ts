@@ -28,6 +28,19 @@ describe("calculateFire", () => {
     expect(result.fireYear).toBe(2034);
   });
 
+  it("rechnet in heutiger Kaufkraft: Höhere Inflation verschiebt das Ziel nach hinten", () => {
+    const base = {
+      mode: "when_free" as const, monthlyNetIncomeCents: 250_000, expectedReturnPercent: 6, swrPercent: 3.5, taxRatePercent: 0, teilfreistellung: true, currentCapitalCents: 5_000_000,
+      monthlySavingsRateCents: 80_000, targetAge: 60, capitalDepletion: false, currentAge: 35,
+    };
+    const without = calculateFire({ ...base, inflationPercent: 0 });
+    const withInflation = calculateFire({ ...base, inflationPercent: 2 });
+    expect(withInflation.requiredCapitalCents).toBe(without.requiredCapitalCents);
+    expect(withInflation.yearsToFire).toBeGreaterThan(without.yearsToFire);
+    // Zwei Prozent Inflation bei sechs Prozent Rendite entsprechen rund 3,92 % ohne Inflation.
+    expect(withInflation.yearsToFire).toBe(calculateFire({ ...base, inflationPercent: 0, expectedReturnPercent: (1.06 / 1.02 - 1) * 100 }).yearsToFire);
+  });
+
   it("Modus 'when_free': bereits erreichtes Kapital ergibt 0 Jahre bis FIRE", () => {
     const result = calculateFire({
       mode: "when_free",

@@ -17,7 +17,9 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { createDepotPosition, updateDepotPosition, upsertDepotPrice } from "@/db/repositories/depot";
 import type { DepotPosition } from "@/db/types";
-import { parseAmountToCents } from "@/lib/money";
+import { todayIso } from "@/lib/dates";
+import { formatShares, parseAmountOrNaN, parseTypedNumber } from "@/lib/money";
+import { parseShares } from "@/lib/portfolio/ledger";
 
 interface Props {
   open: boolean;
@@ -44,7 +46,7 @@ export function DepotPositionModal({ open, assetId, position, onOpenChange, onSa
     if (position) {
       setIsin(position.isin);
       setName(position.name);
-      setShares(position.shares_amount);
+      setShares(formatShares(parseShares(position.shares_amount)));
       setPurchasePrice((position.purchase_price_cents / 100).toFixed(2).replace(".", ","));
       setCurrency(position.currency);
       setManualPrice("");
@@ -63,24 +65,24 @@ export function DepotPositionModal({ open, assetId, position, onOpenChange, onSa
       toast.error(t("modal.errorRequiredFields"));
       return;
     }
-    const purchaseCents = parseAmountToCents(purchasePrice.replace(",", "."));
-    if (purchaseCents === null || isNaN(purchaseCents)) {
+    const purchaseCents = parseAmountOrNaN(purchasePrice);
+    const count = Number.isNaN(parseAmountOrNaN(shares)) ? 0 : parseTypedNumber(shares);
+    if (Number.isNaN(purchaseCents) || !(count > 0)) {
       toast.error(t("modal.errorInvalidPrice"));
       return;
     }
     setSaving(true);
     try {
       if (isEdit && position) {
-        await updateDepotPosition(position.id, isin.trim(), name.trim(), shares.trim(), purchaseCents, currency);
+        await updateDepotPosition(position.id, isin.trim(), name.trim(), String(count), purchaseCents, currency);
       } else {
-        await createDepotPosition(assetId, isin.trim(), name.trim(), shares.trim(), purchaseCents, currency);
+        await createDepotPosition(assetId, isin.trim(), name.trim(), String(count), purchaseCents, currency);
       }
       // Optional: save manual price to depot_prices
       if (manualPrice.trim()) {
-        const manualCents = parseAmountToCents(manualPrice.replace(",", "."));
-        if (manualCents !== null && !isNaN(manualCents)) {
-          const today = new Date().toISOString().split("T")[0];
-          await upsertDepotPrice(isin.trim(), today, manualCents, currency);
+        const manualCents = parseAmountOrNaN(manualPrice);
+        if (!Number.isNaN(manualCents)) {
+          await upsertDepotPrice(isin.trim(), todayIso(), manualCents, currency);
         }
       }
       toast.success(isEdit ? t("modal.updated") : t("modal.added"));
@@ -106,9 +108,9 @@ export function DepotPositionModal({ open, assetId, position, onOpenChange, onSa
               placeholder="DE0005140008"
               value={isin}
               onChange={(e) => setIsin(e.target.value.toUpperCase())}
-              className="font-mono"
+              className="num"
             />
-            <p className="text-xs text-slate">{t("modal.isinHint")}</p>
+            <p className="text-xs text-subtle">{t("modal.isinHint")}</p>
           </div>
           <div className="space-y-1">
             <Label htmlFor="dp-name">{t("modal.nameLabel")}</Label>
@@ -147,13 +149,13 @@ export function DepotPositionModal({ open, assetId, position, onOpenChange, onSa
               id="dp-currency"
               value={currency}
               onChange={(e) => setCurrency(e.target.value.toUpperCase())}
-              className="max-w-[8rem] font-mono"
+              className="num max-w-[8rem]"
               maxLength={3}
             />
           </div>
           {/* Optional manual current price — for when automatic fetching is off */}
           <div className="space-y-1 border-t border-border pt-3">
-            <Label htmlFor="dp-manual-price" className="text-xs text-slate">
+            <Label htmlFor="dp-manual-price" className="text-xs text-subtle">
               {t("modal.manualPriceLabel")}
             </Label>
             <Input
@@ -164,7 +166,7 @@ export function DepotPositionModal({ open, assetId, position, onOpenChange, onSa
               onChange={(e) => setManualPrice(e.target.value)}
               className="max-w-[12rem]"
             />
-            <p className="text-xs text-slate">{t("modal.manualPriceHint")}</p>
+            <p className="text-xs text-subtle">{t("modal.manualPriceHint")}</p>
           </div>
         </div>
         <DialogFooter>
@@ -172,7 +174,7 @@ export function DepotPositionModal({ open, assetId, position, onOpenChange, onSa
             {t("modal.cancel")}
           </Button>
           <Button onClick={() => void handleSave()} disabled={saving}>
-            {saving && <Loader2 className="mr-1.5 size-4 animate-spin" />}
+            {saving && <Loader2 className="animate-spin" />}
             {isEdit ? t("modal.save") : t("modal.add")}
           </Button>
         </DialogFooter>

@@ -63,7 +63,7 @@ export function BankTemplateEditorModal({
   onOpenChange,
   onSaved,
 }: BankTemplateEditorModalProps) {
-  const { t } = useTranslation("profil");
+  const { t } = useTranslation(["profil", "app"]);
   const DELIMITERS: { value: "," | ";" | "\t"; label: string }[] = [
     { value: ";", label: t("templates.editorModal.delimiterSemicolon") },
     { value: ",", label: t("templates.editorModal.delimiterComma") },
@@ -221,7 +221,7 @@ export function BankTemplateEditorModal({
 
           <div className="space-y-2">
             <Label>{t("templates.editorModal.columnsLabel")}</Label>
-            <p className="text-xs text-slate">{t("templates.editorModal.columnsHint")}</p>
+            <p className="text-xs text-subtle">{t("templates.editorModal.columnsHint")}</p>
             <div className="space-y-2">
               {rows.map((row, i) => (
                 <div key={i} className="flex items-center gap-2">
@@ -245,14 +245,14 @@ export function BankTemplateEditorModal({
                       ))}
                     </SelectContent>
                   </Select>
-                  <Button variant="ghost" size="icon" onClick={() => removeRow(i)}>
-                    <Trash2 className="size-4 text-brick" />
+                  <Button variant="ghost" size="icon" aria-label={t("app:common.delete")} onClick={() => removeRow(i)}>
+                    <Trash2 className="size-4 text-negative" />
                   </Button>
                 </div>
               ))}
             </div>
             <Button variant="ghost" size="sm" onClick={addRow}>
-              <Plus className="mr-1 size-4" /> {t("templates.editorModal.addColumn")}
+              <Plus className="size-4" /> {t("templates.editorModal.addColumn")}
             </Button>
           </div>
 

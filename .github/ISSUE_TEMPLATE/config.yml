@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Händler oder Kategorie vorschlagen
+    url: https://github.com/Klarwert/Klarwert-Community-Rules/issues/new/choose
+    about: "Am einfachsten direkt in der App: Kategorien → Händler → Vorschlagen."
+  - name: Neue Bank vorschlagen
+    url: https://github.com/Klarwert/Klarwert-Community-Rules/issues/new/choose
+    about: Damit Klarwert den Kontoauszug deiner Bank von selbst erkennt.
+  - name: Sicherheitslücke melden
+    url: https://github.com/Klarwert/Klarwert/security/policy
+    about: Bitte nicht öffentlich. Hier steht, wie es vertraulich geht.

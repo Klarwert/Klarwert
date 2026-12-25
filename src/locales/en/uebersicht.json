@@ -3,42 +3,39 @@
   "netWorth": "Net worth",
   "income": "Income",
   "expenses": "Expenses",
-  "savings": "Savings rate",
-  "balance": "Balance",
   "period": "Period",
   "noData": "No data for this period",
-  "toggleWidgets": "Show/hide elements",
-  "totalIncome": "Total income",
-  "totalExpenses": "Expenses",
   "netCashflow": "Net cashflow",
   "noSavings": "No savings transactions in this period.",
-  "noIncome": "No income in this period.",
   "noExpenses": "No expenses in this period.",
   "noPlanned": "No planned transactions.",
   "noCategory": "No category",
   "transactions": "Transactions",
   "open": "Open",
   "contracts": "Contracts",
-  "categorized": "{{done}} of {{total}} transactions categorized",
-  "openTasks": "{{count}} open",
-  "cleanUp": "clean up",
   "widgets": {
     "kpis": "Key Metrics",
     "money_flow": "Money Flow",
-    "categorization": "Categorization",
     "collection_focus": "Collection in Focus",
     "category_expenses": "Expenses by Category",
     "cashflow": "Cashflow",
     "saving_by_purpose": "Savings by Purpose",
     "person_comparison": "Comparison by Person",
-    "planned_contracts": "Planned Transactions"
+    "planned_contracts": "Planned Transactions",
+    "net_worth": "Wealth",
+    "outlook": "Still available",
+    "depot": "Portfolio",
+    "news": "New and to do"
   },
   "trend": {
-    "vsLastPeriod": "vs. prev period",
-    "vs": "vs. {{label}}: {{change}}",
-    "positive": "better",
-    "negative": "worse",
-    "vsLastYear": "Last year"
+    "vsLastYear": "vs. last year",
+    "unchanged": "Unchanged",
+    "previous": {
+      "week": "vs. last week",
+      "month": "vs. last month",
+      "quarter": "vs. last quarter",
+      "year": "vs. last year"
+    }
   },
   "period_switcher": {
     "week": "Week",
@@ -47,10 +44,76 @@
     "year": "Year",
     "current": "Current period",
     "prev": "Previous period",
-    "next": "Next period"
+    "next": "Next period",
+    "today": "Today"
   },
   "freshness": {
     "dataUntil": "Data current up to {{date}}",
     "lastImport": "last import {{date}}"
+  },
+  "saved": "Saved",
+  "savingRate": "{{rate}} of your income",
+  "customize": {
+    "button": "Customise",
+    "title": "Customise overview",
+    "compare": "Compare with",
+    "period": "Previous period",
+    "year": "Last year"
+  },
+  "outlook": {
+    "title": "Still available this month",
+    "income": "Income so far",
+    "expected": "Still expected (average of the last three months)",
+    "spent": "Spent and saved",
+    "upcoming": "Contracts still due",
+    "next": "Still due: {{items}}",
+    "nothingDue": "No recognised contracts are still due."
+  },
+  "empty": {
+    "title": "Nothing to see yet",
+    "description": "Connect your bank or import a statement. Klarwert then shows your wealth, income and expenses here.",
+    "action": "Add first account"
+  },
+  "other": "Other",
+  "uncategorized": "No category",
+  "leftOver": "Left over",
+  "cashflowPeriods": "Number of periods",
+  "fromReserves": "From reserves",
+  "flowTotal": "Used",
+  "refunds": "Refunds",
+  "fromSavings": "From savings",
+  "news": {
+    "title": "New and to do",
+    "added_one": "One new transaction",
+    "added_other": "{{count}} new transactions",
+    "addedAt": "last on {{date}}",
+    "none": "No transactions imported yet",
+    "newTransactions": "New transactions",
+    "uncategorized_one": "One transaction without a category",
+    "uncategorized_other": "{{count}} transactions without a category",
+    "suggested": "Possible transfers",
+    "allDone": "All done. Nothing needs your attention.",
+    "more_one": "One more note behind the bell above",
+    "more_other": "{{count}} more notes behind the bell above",
+    "files_one": "One file needs an account",
+    "files_other": "{{count}} files need an account",
+    "cancelContract": "Cancel {{name}} by {{date}}?",
+    "bankLogin": "{{name}}: sign in again",
+    "bankTan": "Fetch {{name}}, you need a TAN for this"
+  },
+  "depot": {
+    "title": "Your portfolio",
+    "change": "{{amount}} ({{rate}}) over one year",
+    "changeSince": "{{amount}} ({{rate}}) since {{date}}",
+    "best": "Best today",
+    "worst": "Weakest today",
+    "dividends": "Dividends per year"
+  },
+  "flow": {
+    "fullscreen": "Open full screen",
+    "save": "Save as image",
+    "png": "Image (PNG)",
+    "svg": "Vector graphic (SVG)",
+    "saved": "Image saved"
   }
 }

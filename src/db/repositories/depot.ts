@@ -1,6 +1,9 @@
+import type Database from "@tauri-apps/plugin-sql";
 import { getDb, runInTransaction } from "@/db/client";
 import type { DepotPosition, DepotPrice } from "@/db/types";
 import { logOperation } from "@/db/repositories/operations";
+import { getSetting } from "@/db/repositories/settings";
+import type { PricePoint } from "@/lib/portfolio/performance";
 
 export async function listDepotPositions(assetId: number): Promise<DepotPosition[]> {
   const db = await getDb();
@@ -62,7 +65,8 @@ export async function upsertDepotPrice(
   dateStr: string,
   priceCents: number,
   currency = "EUR",
-  source: "manual" | "auto" = "manual"
+  source: "manual" | "auto" = "manual",
+  outer?: Database,
 ): Promise<void> {
   await runInTransaction(async (db) => {
     // Vorherigen Preis für den Audit-Trail laden (falls vorhanden)
@@ -92,5 +96,50 @@ export async function upsertDepotPrice(
         isNew ? null : { isin, date_str: dateStr, price_cents: existing[0].price_cents, currency: existing[0].currency, source: existing[0].source }
       );
     }
-  });
+  }, outer);
+}
+
+/**
+ * Alle Kurse je ISIN, aufsteigend nach Datum. Automatisch geladene Kurse in fremder Währung bleiben
+ * außen vor: Klarwert rechnet keine Währungen um (ADR-002), ein Dollarkurs wäre als Eurobetrag falsch.
+ */
+export async function fetchPriceSeries(isins?: string[]): Promise<Map<string, PricePoint[]>> {
+  const db = await getDb();
+  const currency = await getSetting("currency");
+  const filter = isins ? `and isin in (${isins.map((_, i) => `$${i + 2}`).join(", ")})` : "";
+  if (isins && isins.length === 0) return new Map();
+  const rows = await db.select<{ isin: string; date_str: string; price_cents: number }[]>(
+    `select isin, date_str, price_cents from depot_prices
+     where (currency = $1 or source = 'manual') ${filter} order by date_str asc`,
+    [currency, ...(isins ?? [])],
+  );
+  const map = new Map<string, PricePoint[]>();
+  for (const r of rows) {
+    const list = map.get(r.isin) ?? [];
+    list.push({ date: r.date_str, cents: r.price_cents });
+    map.set(r.isin, list);
+  }
+  return map;
+}
+
+/** Speichert automatisch geladene Kurse. Von Hand eingetragene Kurse werden nicht überschrieben. */
+export async function saveAutoPrices(
+  isin: string,
+  quotes: { date: string; priceCents: number }[],
+  currency: string,
+  outer?: Database,
+): Promise<void> {
+  const CHUNK = 200;
+  await runInTransaction(async (db) => {
+    for (let i = 0; i < quotes.length; i += CHUNK) {
+      const chunk = quotes.slice(i, i + CHUNK);
+      const values = chunk.map((_, k) => `($1, $${k * 2 + 3}, $${k * 2 + 4}, $2, 'auto')`).join(", ");
+      await db.execute(
+        `insert into depot_prices (isin, date_str, price_cents, currency, source) values ${values}
+         on conflict (isin, date_str) do update set price_cents = excluded.price_cents, currency = excluded.currency
+         where depot_prices.source = 'auto'`,
+        [isin, currency, ...chunk.flatMap((q) => [q.date, q.priceCents])],
+      );
+    }
+  }, outer);
 }

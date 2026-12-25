@@ -16,8 +16,6 @@ import budgetsDe from "./locales/de/budgets.json";
 import budgetsEn from "./locales/en/budgets.json";
 import profilDe from "./locales/de/profil.json";
 import profilEn from "./locales/en/profil.json";
-import importDe from "./locales/de/import.json";
-import importEn from "./locales/en/import.json";
 import steuerDe from "./locales/de/steuer.json";
 import steuerEn from "./locales/en/steuer.json";
 import vertrageDe from "./locales/de/vertraege.json";
@@ -32,6 +30,13 @@ import onboardingDe from "./locales/de/onboarding.json";
 import onboardingEn from "./locales/en/onboarding.json";
 import categoriesDe from "./locales/de/categories.json";
 import categoriesEn from "./locales/en/categories.json";
+import syncDe from "./locales/de/sync.json";
+import syncEn from "./locales/en/sync.json";
+import feedbackDe from "./locales/de/feedback.json";
+import feedbackEn from "./locales/en/feedback.json";
+import schutzDe from "./locales/de/schutz.json";
+import schutzEn from "./locales/en/schutz.json";
+import { rememberedLanguage } from "./lib/look";
 
 export const defaultNS = "app";
 export const resources = {
@@ -44,7 +49,6 @@ export const resources = {
     kategorien: kategorienDe,
     budgets: budgetsDe,
     profil: profilDe,
-    import: importDe,
     steuer: steuerDe,
     vertraege: vertrageDe,
     sammlungen: sammlungenDe,
@@ -52,6 +56,9 @@ export const resources = {
     depot: depotDe,
     onboarding: onboardingDe,
     categories: categoriesDe,
+    sync: syncDe,
+    feedback: feedbackDe,
+    schutz: schutzDe,
   },
   en: {
     app: appEn,
@@ -62,7 +69,6 @@ export const resources = {
     kategorien: kategorienEn,
     budgets: budgetsEn,
     profil: profilEn,
-    import: importEn,
     steuer: steuerEn,
     vertraege: vertrageEn,
     sammlungen: sammlungenEn,
@@ -70,14 +76,17 @@ export const resources = {
     depot: depotEn,
     onboarding: onboardingEn,
     categories: categoriesEn,
+    sync: syncEn,
+    feedback: feedbackEn,
+    schutz: schutzEn,
   },
 } as const;
 
 void i18n.use(initReactI18next).init({
   resources,
-  lng: "de",
+  lng: rememberedLanguage(),
   fallbackLng: "de",
-  ns: ["app", "rechner", "transaktionen", "uebersicht", "vermoegen", "kategorien", "budgets", "profil", "import", "steuer", "vertraege", "sammlungen", "benachrichtigungen", "depot", "onboarding", "categories"],
+  ns: ["app", "rechner", "transaktionen", "uebersicht", "vermoegen", "kategorien", "budgets", "profil", "steuer", "vertraege", "sammlungen", "benachrichtigungen", "depot", "onboarding", "categories", "sync", "feedback", "schutz"],
   defaultNS,
   interpolation: {
     escapeValue: false, // react already safes from xss

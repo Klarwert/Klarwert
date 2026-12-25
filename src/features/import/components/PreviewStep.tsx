@@ -1,176 +1,136 @@
-import { useTranslation } from "react-i18next";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
+import { AmountInput } from "@/components/AmountInput";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { formatDate } from "@/lib/dates";
+import { formatEurSigned } from "@/lib/money";
 import { cn } from "@/lib/utils";
-import type { ParsedFile } from "@/lib/import/parseFile";
-import type { ImportMode, Asset } from "@/db/types";
+import { useSettingsStore } from "@/stores/settingsStore";
+import { NEW_ACCOUNT_TYPES, type ImportWizardState, type NewAccount } from "../useImportWizard";
 
-interface PreviewStepProps {
-  matchedProfileName: string | null;
-  roleByColumn: Record<number, any>;
-  setStep: (step: any) => void;
-  previewRows: { date: string; counterparty: string; purpose: string; amount: string }[];
-  useMultiAccount: boolean;
-  accountLabels: string[];
-  parsedFile: ParsedFile;
-  roleToIndex: Record<string, number>;
-  accountMapDraft: Record<string, number | "__new__" | "__skip__">;
-  accountAssets: Asset[];
-  mode: ImportMode;
-  setMode: (mode: ImportMode) => void;
-  isFirstImport: boolean;
-  balanceInput: string;
-  setBalanceInput: (v: string) => void;
-  balanceUnknown: boolean;
-  setBalanceUnknown: (fn: (v: boolean) => boolean) => void;
-  balanceHint: { date: string; cents: number } | null;
-}
+const ROWS = 6;
 
-export function PreviewStep({
-  matchedProfileName,
-  roleByColumn,
-  setStep,
-  previewRows,
-  useMultiAccount,
-  accountLabels,
-  parsedFile,
-  roleToIndex,
-  accountMapDraft,
-  accountAssets,
-  mode,
-  setMode,
-  isFirstImport,
-  balanceInput,
-  setBalanceInput,
-  balanceUnknown,
-  setBalanceUnknown,
-  balanceHint,
-}: PreviewStepProps) {
-  const { t } = useTranslation(["app"]);
+export function PreviewStep({ wizard }: { wizard: ImportWizardState }) {
+  const { t, preview, format, targetId, created, setCreated, isMultiAccount } = wizard;
+  const dateFormat = useSettingsStore((s) => s.dateDisplayFormat);
+  if (!preview || !format) return null;
+
+  const { parsed, skipped } = preview;
+  const dates = parsed.map((r) => r.booking_date).sort();
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        {matchedProfileName ? (
-          <p className="text-sm text-sage">Erkanntes Template: {matchedProfileName}</p>
-        ) : (
-          <p className="text-sm text-slate">Benutzerdefinierte Spaltenzuordnung ({Object.keys(roleByColumn).length} Spalten)</p>
-        )}
-        <Button
-          variant="ghost"
-          size="sm"
-          className="text-xs text-petrol underline"
-          onClick={() => setStep("mapping")}
-        >
-          Spaltenzuordnung anpassen / Vom Template abweichen
-        </Button>
-      </div>
-      <div className="max-h-[220px] overflow-auto rounded-klein border border-border">
-        <table className="w-full text-xs">
-          <thead>
-            <tr className="border-b border-border bg-accent">
-              <th className="p-2 text-left">{t("import.roles.date")}</th>
-              <th className="p-2 text-left">{t("import.roles.counterparty")}</th>
-              <th className="p-2 text-left">{t("import.roles.purpose")}</th>
-              <th className="p-2 text-right">{t("import.roles.amount")}</th>
-            </tr>
-          </thead>
+    <div className="space-y-5">
+      <div>
+        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+          <p className="text-sm text-ink">
+            {parsed.length > 0
+              ? t("import.preview.found", { count: parsed.length, from: formatDate(dates[0], dateFormat), to: formatDate(dates[dates.length - 1], dateFormat) })
+              : t("import.preview.nothing")}
+            {skipped > 0 && <span className="text-subtle"> {t("import.preview.unusable", { count: skipped })}</span>}
+          </p>
+          <button type="button" className="text-sm text-brand hover:underline" onClick={() => wizard.setStep("columns")}>
+            {t("import.preview.columns")}
+          </button>
+        </div>
+        <table className="w-full text-sm">
           <tbody>
-            {previewRows.map((r, i) => (
-              <tr key={i} className="border-b border-border last:border-0">
-                <td className="p-2">{r.date}</td>
-                <td className="p-2">{r.counterparty}</td>
-                <td className="p-2 text-slate">{r.purpose}</td>
-                <td className="num p-2 text-right">{r.amount}</td>
+            {parsed.slice(0, ROWS).map((row, i) => (
+              <tr key={i} className="border-t border-border">
+                <td className="num w-24 py-2 pr-3 text-subtle">{formatDate(row.booking_date, dateFormat)}</td>
+                <td className="max-w-0 truncate py-2 pr-3">
+                  <span className="text-ink">{row.counterparty}</span>
+                  {row.purpose && <span className="ml-2 text-subtle">{row.purpose}</span>}
+                </td>
+                <td className={cn("num w-32 py-2 text-right", row.amount_cents > 0 ? "text-positive" : "text-ink")}>{formatEurSigned(row.amount_cents)}</td>
               </tr>
             ))}
           </tbody>
         </table>
+        {parsed.length > ROWS && <p className="border-t border-border pt-2 text-xs text-subtle">{t("import.preview.more", { count: parsed.length - ROWS })}</p>}
       </div>
 
-      {useMultiAccount && (
-        <div className="space-y-1 rounded-klein bg-accent p-3">
-          <p className="text-sm font-medium text-charcoal">{t("import.preview.summary")}</p>
-          {accountLabels.map((label) => {
-            const count = parsedFile.rows.filter(
-              (row) => roleToIndex.bank_account_label !== undefined && (row[roleToIndex.bank_account_label] ?? "").trim() === label,
-            ).length;
-            const value = accountMapDraft[label];
-            const assetName =
-              typeof value === "number"
-                ? accountAssets.find((a) => a.id === value)?.name ?? "?"
-                : value === "__skip__"
-                  ? "wird übersprungen"
-                  : "?";
-            return (
-              <p key={label} className="text-xs text-slate">
-                {label} → {assetName}: {count} Zeilen
-              </p>
-            );
-          })}
-        </div>
-      )}
-
-      <div className="grid grid-cols-2 gap-3">
-        <button
-          type="button"
-          onClick={() => setMode("upsert")}
-          className={cn(
-            "rounded-standard border p-3 text-left text-sm",
-            mode === "upsert" ? "border-petrol bg-petrol/5" : "border-border",
-          )}
-        >
-          <div className="font-medium">{t("import.mode.upsert")}</div>
-          <div className="mt-1 text-xs text-slate">{t("import.mode.upsertDesc")}</div>
-        </button>
-        <button
-          type="button"
-          onClick={() => setMode("replace_all")}
-          className={cn(
-            "rounded-standard border p-3 text-left text-sm",
-            mode === "replace_all" ? "border-petrol bg-petrol/5" : "border-border",
-          )}
-        >
-          <div className="font-medium">{t("import.mode.replace")}</div>
-          <div className="mt-1 text-xs text-slate">{t("import.mode.replaceDesc")}</div>
-        </button>
-      </div>
-
-      {useMultiAccount ? (
-        <p className="text-xs text-slate">
-          Kontostände werden bei Mehrkonto-Dateien nicht hier abgefragt – bitte nach dem Import je Konto auf
-          der Vermögen-Seite bestätigen.
-        </p>
-      ) : (
-        <div className="space-y-1.5">
-          <Label htmlFor="current-balance">
-            Aktueller Kontostand laut Banking{isFirstImport ? " (Pflicht)" : " (optional)"}
-          </Label>
-          <Input
-            id="current-balance"
-            inputMode="decimal"
-            placeholder="0,00"
-            value={balanceInput}
-            disabled={balanceUnknown}
-            onChange={(e) => setBalanceInput(e.target.value)}
-          />
-          {balanceHint && (
-            <p className="text-xs text-sage">
-              Aus Datei übernommen ({balanceHint.date}) – bitte prüfen.
+      {!isMultiAccount && (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="import-target">{t("import.account.target")}</Label>
+            <Select value={String(targetId)} onValueChange={(value) => wizard.setTargetId(value === "new" ? "new" : Number(value))}>
+              <SelectTrigger id="import-target">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="new">{t("import.account.new")}</SelectItem>
+                {wizard.accounts.map((a) => (
+                  <SelectItem key={a.id} value={String(a.id)}>
+                    {a.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="import-balance">{t(wizard.isFirstImport ? "import.balance.label" : "import.balance.labelOptional")}</Label>
+            <AmountInput id="import-balance" placeholder="0,00" value={wizard.balance} disabled={wizard.balanceUnknown} onChange={wizard.setBalance} />
+            <p className="text-xs text-subtle">
+              {format.balanceHint ? t("import.balance.fromFile", { date: formatDate(format.balanceHint.date, dateFormat) }) : t("import.balance.hint")}{" "}
+              {wizard.isFirstImport && (
+                <button type="button" className="text-brand hover:underline" onClick={() => wizard.setBalanceUnknown((v) => !v)}>
+                  {t(wizard.balanceUnknown ? "import.balance.enter" : "import.balance.unknown")}
+                </button>
+              )}
             </p>
-          )}
-          {isFirstImport && (
-            <button
-              type="button"
-              className="text-xs text-petrol underline"
-              onClick={() => setBalanceUnknown((v) => !v)}
-            >
-              {balanceUnknown ? "Doch angeben" : "Weiß ich gerade nicht"}
-            </button>
+          </div>
+          {targetId === "new" && (
+            <>
+              <div className="space-y-1.5">
+                <Label htmlFor="import-name">{t("import.account.name")}</Label>
+                <Input id="import-name" value={created.name} onChange={(e) => setCreated((prev) => ({ ...prev, name: e.target.value }))} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="import-type">{t("import.account.type")}</Label>
+                <Select value={created.type} onValueChange={(value) => setCreated((prev) => ({ ...prev, type: value as NewAccount["type"] }))}>
+                  <SelectTrigger id="import-type">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {NEW_ACCOUNT_TYPES.map((type) => (
+                      <SelectItem key={type} value={type}>
+                        {t(`import.account.types.${type}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </>
           )}
         </div>
       )}
+      {isMultiAccount && <p className="text-sm text-subtle">{t("import.balance.multiAccount")}</p>}
+
+      {wizard.showsInvert && (
+        <Toggle id="import-invert" label={t("import.invert.label")} hint={t("import.invert.hint")} checked={wizard.invertAmounts} onChange={wizard.setInvertAmounts} />
+      )}
+      {wizard.canReplace && (
+        <Toggle
+          id="import-replace"
+          label={t("import.replace.label")}
+          hint={t("import.replace.hint")}
+          checked={wizard.mode === "replace_all"}
+          onChange={(checked) => wizard.setMode(checked ? "replace_all" : "upsert")}
+        />
+      )}
+    </div>
+  );
+}
+
+function Toggle(props: { id: string; label: string; hint: string; checked: boolean; onChange: (checked: boolean) => void }) {
+  return (
+    <div className="flex items-start justify-between gap-4">
+      <div>
+        <Label htmlFor={props.id}>{props.label}</Label>
+        <p className="mt-0.5 text-xs text-subtle">{props.hint}</p>
+      </div>
+      <Switch id={props.id} checked={props.checked} onCheckedChange={props.onChange} />
     </div>
   );
 }

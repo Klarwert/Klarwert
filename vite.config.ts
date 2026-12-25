@@ -1,13 +1,14 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
+import { klarwertDevWeb } from "./scripts/dev-web.mjs";
 
 // @ts-expect-error process is a nodejs global
 const host = process.env.TAURI_DEV_HOST;
 
 // https://vite.dev/config/
-export default defineConfig(async () => ({
-  plugins: [react()],
+export default defineConfig(({ mode }) => ({
+  plugins: [react(), ...(mode === "web" ? [klarwertDevWeb()] : [])],
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),
@@ -20,19 +21,23 @@ export default defineConfig(async () => ({
       output: {
         manualChunks(id) {
           if (id.includes("node_modules")) {
-            if (id.includes("echarts")) {
-              return "vendor-echarts";
-            }
             if (id.includes("read-excel-file")) {
               return "vendor-xlsx";
             }
             if (id.includes("lucide-react")) {
               return "vendor-icons";
             }
-            if (id.includes("@radix-ui") || id.includes("@dnd-kit") || id.includes("cmdk")) {
+            // Nur auf einzelnen Seiten gebraucht: diese Pakete landen beim Code, der sie benutzt.
+            if (/react-day-picker|date-fns|@dnd-kit|papaparse|cmdk/.test(id)) {
+              return undefined;
+            }
+            if (id.includes("@radix-ui")) {
               return "vendor-ui";
             }
             return "vendor";
+          }
+          if (id.includes("/db/migrations/") && id.includes(".sql")) {
+            return "migrationen";
           }
         },
       },
@@ -47,7 +52,8 @@ export default defineConfig(async () => ({
   server: {
     port: 1420,
     strictPort: true,
-    host: host || false,
+    // Die Browser-Vorschau hat Zugriff auf die Testdaten und bleibt immer auf diesem Rechner.
+    host: (mode !== "web" && host) || false,
     hmr: host
       ? {
           protocol: "ws",

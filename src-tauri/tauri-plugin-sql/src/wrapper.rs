@@ -3,12 +3,16 @@
 // SPDX-License-Identifier: MIT
 
 #[cfg(feature = "sqlite")]
-use std::fs::create_dir_all;
+use std::{fs::create_dir_all, str::FromStr};
 
 use indexmap::IndexMap;
 use serde_json::Value as JsonValue;
+#[cfg(feature = "sqlite")]
+use sqlx::sqlite::SqliteConnectOptions;
+#[cfg(any(feature = "mysql", feature = "postgres"))]
+use sqlx::migrate::MigrateDatabase;
 #[cfg(any(feature = "sqlite", feature = "mysql", feature = "postgres"))]
-use sqlx::{migrate::MigrateDatabase, Column, Executor, Pool, Row};
+use sqlx::{Column, Executor, Pool, Row};
 #[cfg(any(feature = "sqlite", feature = "mysql", feature = "postgres"))]
 use tauri::Manager;
 use tauri::{AppHandle, Runtime};
@@ -85,12 +89,25 @@ impl DbPool {
 
                 let conn_url = &path_mapper(app_path, conn_url);
 
-                if !Sqlite::database_exists(conn_url).await.unwrap_or(false) {
-                    Sqlite::create_database(conn_url).await?;
-                }
+                // Klarwert (angepasst): Die Datenbank ist verschlüsselt (SQLCipher).
+                let key = _app
+                    .state::<crate::DatabaseKey>()
+                    .0
+                    .lock()
+                    .ok()
+                    .and_then(|key| key.clone())
+                    .ok_or_else(|| crate::Error::InvalidDbUrl("Klarwert ist gesperrt".to_string()))?;
+                let options = SqliteConnectOptions::from_str(conn_url)?
+                    .create_if_missing(true)
+                    .pragma("key", format!("\"{key}\""));
                 let pool = sqlx::sqlite::SqlitePoolOptions::new()
                     .max_connections(1)
-                    .connect(conn_url)
+                    // Klarwert (angepasst): Die Verbindung muss offen bleiben. Ein Austausch mitten in
+                    // einer Transaktion ließe sie zur Hälfte liegen, und `pragma foreign_keys` ginge verloren.
+                    .min_connections(1)
+                    .max_lifetime(None)
+                    .idle_timeout(None)
+                    .connect_with(options)
                     .await?;
                 Ok(Self::Sqlite(pool))
             }

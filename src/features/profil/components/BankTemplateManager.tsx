@@ -113,59 +113,54 @@ export function BankTemplateManager() {
   }
 
   return (
-    <div className="space-y-3">
-      <p className="text-sm text-slate">
-        {t("templates.description")}
-      </p>
-      <div className="grid gap-2">
+    <div className="space-y-4 py-4">
+      <div className="divide-y divide-border/60">
         {(profiles ?? []).map((p) => (
-          <div className="flex w-full items-center justify-between rounded-klein border border-border bg-paper p-3 hover:bg-accent/50" key={p.id}>
+          <div className="flex w-full flex-wrap items-center justify-between gap-2 py-2.5" key={p.id}>
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-medium text-charcoal">{p.name}</span>
+                <span className="font-medium text-ink">{p.name}</span>
                 {p.is_builtin === 1 && <Badge variant="secondary" className="text-[10px]">{t("templates.builtin")}</Badge>}
                 {p.locally_modified === 1 && <Badge variant="outline" className="text-[10px]">{t("templates.modified")}</Badge>}
               </div>
-              <p className="text-xs text-slate mt-0.5">
-                {p.delimiter} / {p.decimal_format} — {Object.keys(p.column_map_json).length} {t("templates.columnsMapped")}
-              </p>
+              <p className="mt-0.5 text-xs text-subtle">{t("templates.columnsMapped", { count: Object.keys(p.column_map_json).length })}</p>
             </div>
             <div className="flex items-center gap-1">
               <Button variant="ghost" size="sm" onClick={() => openEdit(p)}>
                 {p.is_builtin === 1 ? (
                   <>
-                    <Copy className="mr-1 size-3.5" /> {t("templates.copyAndEdit")}
+                    <Copy className="size-3.5" /> {t("templates.copyAndEdit")}
                   </>
                 ) : (
                   <>
-                    <Pencil className="mr-1 size-3.5" /> {t("app:common.edit")}
+                    <Pencil className="size-3.5" /> {t("app:common.edit")}
                   </>
                 )}
               </Button>
               {p.is_builtin === 0 && (
-                <Button variant="ghost" size="icon" onClick={() => setDeleteTarget(p)}>
-                  <Trash2 className="size-4 text-brick" />
+                <Button variant="ghost" size="icon" aria-label={`${t("app:common.delete")}: ${p.name}`} onClick={() => setDeleteTarget(p)}>
+                  <Trash2 className="size-4 text-negative" />
                 </Button>
               )}
             </div>
           </div>
         ))}
         {(profiles ?? []).length === 0 && (
-          <p className="px-4 py-3 text-sm text-slate">{t("templates.noneFound")}</p>
+          <p className="px-4 py-3 text-sm text-subtle">{t("templates.noneFound")}</p>
         )}
       </div>
       <div className="flex gap-2">
         <Button variant="outline" size="sm" onClick={() => void handleImportFile()}>
-          <Upload className="mr-1.5 size-4" /> {t("app:common.import")}
+          <Upload /> {t("app:common.import")}
         </Button>
         <Button size="sm" onClick={openNew}>
-          <Plus className="mr-1.5 size-4" /> {t("templates.new")}
+          <Plus /> {t("templates.new")}
         </Button>
       </div>
 
       {importProfiles && (
-        <div className="space-y-3 rounded-klein border border-border p-3">
-          <p className="text-sm font-medium text-charcoal">{t("templates.importFromTitle")}</p>
+        <div className="space-y-3 rounded-control border border-border p-3">
+          <p className="text-sm font-medium text-ink">{t("templates.importFromTitle")}</p>
           <div className="max-h-[220px] space-y-1 overflow-y-auto">
             {importProfiles.map((p) => (
               <label key={p.name} className={`flex items-center gap-2 rounded-md border border-border p-2 text-sm ${importSelected.has(p.name) ? "" : "opacity-50"}`}>
@@ -180,8 +175,7 @@ export function BankTemplateManager() {
                     });
                   }}
                 />
-                <span className="text-charcoal">{p.name}</span>
-                <span className="text-slate">{p.delimiter ?? ";"} / {p.decimal_format ?? "de"}</span>
+                <span className="text-ink">{p.name}</span>
               </label>
             ))}
           </div>

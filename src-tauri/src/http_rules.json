@@ -1,0 +1,26 @@
+[
+  { "host": "api.enablebanking.com", "method": "GET", "path": "/application" },
+  { "host": "api.enablebanking.com", "method": "GET", "path": "/aspsps" },
+  { "host": "api.enablebanking.com", "method": "POST", "path": "/auth" },
+  { "host": "api.enablebanking.com", "method": "POST", "path": "/sessions" },
+  { "host": "api.enablebanking.com", "method": "GET", "path": "/sessions/*" },
+  { "host": "api.enablebanking.com", "method": "DELETE", "path": "/sessions/*" },
+  { "host": "api.enablebanking.com", "method": "GET", "path": "/accounts/*/details" },
+  { "host": "api.enablebanking.com", "method": "GET", "path": "/accounts/*/balances" },
+  { "host": "api.enablebanking.com", "method": "GET", "path": "/accounts/*/transactions" },
+
+  { "host": "api.comdirect.de", "method": "POST", "path": "/oauth/token" },
+  { "host": "api.comdirect.de", "method": "DELETE", "path": "/oauth/revoke" },
+  { "host": "api.comdirect.de", "method": "GET", "path": "/api/session/clients/user/v1/sessions" },
+  { "host": "api.comdirect.de", "method": "POST", "path": "/api/session/clients/user/v1/sessions/*/validate" },
+  { "host": "api.comdirect.de", "method": "PATCH", "path": "/api/session/clients/user/v1/sessions/*" },
+  { "host": "api.comdirect.de", "method": "GET", "path": "/api/session/v1/authentications/*" },
+  { "host": "api.comdirect.de", "method": "GET", "path": "/api/banking/clients/user/v2/accounts/balances" },
+  { "host": "api.comdirect.de", "method": "GET", "path": "/api/banking/v1/accounts/*/transactions" },
+  { "host": "api.comdirect.de", "method": "GET", "path": "/api/brokerage/clients/user/v3/depots" },
+  { "host": "api.comdirect.de", "method": "GET", "path": "/api/brokerage/v3/depots/*/positions" },
+  { "host": "api.comdirect.de", "method": "GET", "path": "/api/brokerage/v3/depots/*/transactions" },
+
+  { "host": "query2.finance.yahoo.com", "method": "GET", "path": "/v1/finance/search" },
+  { "host": "query2.finance.yahoo.com", "method": "GET", "path": "/v8/finance/chart/*" }
+]

@@ -4,10 +4,8 @@
   "topics": "Themen",
   "noTopics": "Keine Steuer-Themen gefunden.",
   "noTopicsDesc": "Lege Themen an, um relevante Buchungen für die Steuererklärung zu sammeln.",
-  "addTopic": "Thema anlegen",
   "export": "{{name}} als CSV exportieren",
   "total": "Gesamt",
-  "deductible": "Absetzbar",
   "income": "Einnahmen",
   "expenses": "Ausgaben",
   "topicAdd": "Neues Thema",
@@ -26,8 +24,8 @@
   },
   "contractYearSum": "Jahr: {{sum}}",
   "search": {
-    "title": "Suche",
-    "placeholder": "Suche in Zweck, Empfänger...",
+    "title": "Gefunden",
+    "placeholder": "Alle Buchungen des Jahres durchsuchen",
     "allResults": "Alle {{count}} Treffer anzeigen",
     "noResults": "Keine Treffer"
   },
@@ -56,5 +54,8 @@
     "gesundheitskosten": "Gesundheitskosten",
     "kinderbetreuung": "Kinderbetreuung",
     "kapitalertraege": "Kapitalerträge"
-  }
+  },
+  "bookings_one": "{{count}} Buchung",
+  "bookings_other": "{{count}} Buchungen",
+  "bookings_zero": "Keine Buchungen"
 }

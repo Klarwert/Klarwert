@@ -1,6 +1,7 @@
 import { create } from "zustand";
-import { getAllSettings, setSetting } from "@/db/repositories/settings";
+import { getAllSettings, getSetting, setSetting } from "@/db/repositories/settings";
 import i18n from "@/i18n";
+import { rememberedAccent, rememberedPalette, rememberedTheme, rememberLook, type Accent, type Palette, type Theme } from "@/lib/look";
 
 interface SettingsState {
   loaded: boolean;
@@ -9,8 +10,19 @@ interface SettingsState {
   kirchensteuerAktiv: boolean;
   kirchensteuerSatz: 8 | 9;
   onboardingDone: boolean;
+  /** Der Musterhaushalt ist geladen */
+  demoData: boolean;
   dateDisplayFormat: "dd.MM.yyyy" | "dd.MM.yy" | "dd/MM/yyyy" | "MM/dd/yyyy" | "yyyy-MM-dd";
   language: string;
+  theme: Theme;
+  palette: Palette;
+  accent: Accent;
+  /** Verdeckt alle Beträge, z. B. unterwegs oder beim Bildschirmteilen */
+  privacyMode: boolean;
+  /** Nur Symbole in der Seitenleiste */
+  sidebarCollapsed: boolean;
+  /** 0: nie. Wirkt nur mit App-Passwort. */
+  autoLockMinutes: number;
   load: () => Promise<void>;
   setCurrency: (currency: string) => Promise<void>;
   setImportReminderDays: (days: number) => Promise<void>;
@@ -18,31 +30,51 @@ interface SettingsState {
   completeOnboarding: () => Promise<void>;
   setDateDisplayFormat: (format: SettingsState["dateDisplayFormat"]) => Promise<void>;
   setLanguage: (lang: string) => Promise<void>;
+  setPrivacyMode: (on: boolean) => Promise<void>;
+  setSidebarCollapsed: (on: boolean) => Promise<void>;
 }
 
-export const useSettingsStore = create<SettingsState>((set) => ({
+export const useSettingsStore = create<SettingsState>((set, get) => ({
   loaded: false,
   currency: "EUR",
   importReminderDays: 30,
   kirchensteuerAktiv: false,
   kirchensteuerSatz: 8,
   onboardingDone: false,
+  demoData: false,
   dateDisplayFormat: "dd.MM.yyyy",
-  language: "de",
+  language: i18n.language,
+  theme: rememberedTheme(),
+  palette: rememberedPalette(),
+  accent: rememberedAccent(),
+  privacyMode: false,
+  sidebarCollapsed: false,
+  autoLockMinutes: 15,
 
   load: async () => {
     const all = await getAllSettings();
-    const lang = all.language ?? "de";
+    const onboardingDone = all.onboarding_done === "1";
+    // Vor der Einrichtung hat noch niemand eine Sprache gewählt, dann gilt die des Systems.
+    const lang = onboardingDone ? all.language : i18n.language;
+    if (!onboardingDone && lang !== all.language) await setSetting("language", lang);
     await i18n.changeLanguage(lang);
+    rememberLook({ language: lang, theme: all.theme, palette: all.palette, accent: all.accent_color });
     set({
       loaded: true,
       currency: all.currency ?? "EUR",
       importReminderDays: Number(all.import_reminder_days ?? "30"),
       kirchensteuerAktiv: all.kirchensteuer_aktiv === "1",
       kirchensteuerSatz: all.kirchensteuer_satz === "9" ? 9 : 8,
-      onboardingDone: all.onboarding_done === "1",
+      onboardingDone,
+      demoData: all.demo_data === "1",
       dateDisplayFormat: all.date_display_format ?? "dd.MM.yyyy",
       language: lang,
+      theme: all.theme ?? "system",
+      palette: all.palette,
+      accent: all.accent_color,
+      privacyMode: all.privacy_mode === "1",
+      sidebarCollapsed: all.sidebar_collapsed === "1",
+      autoLockMinutes: Number(all.auto_lock_minutes),
     });
   },
 
@@ -64,7 +96,7 @@ export const useSettingsStore = create<SettingsState>((set) => ({
 
   completeOnboarding: async () => {
     await setSetting("onboarding_done", "1");
-    set({ onboardingDone: true });
+    set({ onboardingDone: true, demoData: (await getSetting("demo_data")) === "1" });
   },
 
   setDateDisplayFormat: async (format) => {
@@ -72,10 +104,20 @@ export const useSettingsStore = create<SettingsState>((set) => ({
     set({ dateDisplayFormat: format });
   },
 
-
   setLanguage: async (lang) => {
     await setSetting("language", lang);
     await i18n.changeLanguage(lang);
+    rememberLook({ language: lang, theme: get().theme, palette: get().palette, accent: get().accent });
     set({ language: lang });
+  },
+
+  setPrivacyMode: async (on) => {
+    await setSetting("privacy_mode", on ? "1" : "0");
+    set({ privacyMode: on });
+  },
+
+  setSidebarCollapsed: async (on) => {
+    set({ sidebarCollapsed: on });
+    await setSetting("sidebar_collapsed", on ? "1" : "0");
   },
 }));

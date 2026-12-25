@@ -6,7 +6,6 @@ import Database from "@tauri-apps/plugin-sql";
 // Niemals einen zweiten Database.load()-Aufruf hinzufügen.
 let dbInstance: Database | null = null;
 let loading: Promise<Database> | null = null;
-let transactionDepth = 0;
 let currentBatchId: string | null = null;
 
 /**
@@ -22,14 +21,19 @@ export function getCurrentBatchId(): string {
 export async function getDb(): Promise<Database> {
   if (dbInstance) return dbInstance;
   if (!loading) {
-    loading = Database.load("sqlite:klarwert.db").then(async (db) => {
-      // Ensure WAL and busy_timeout are set on connection open
-      await db.execute("PRAGMA journal_mode = WAL;");
-      await db.execute("PRAGMA busy_timeout = 5000;");
-      await db.execute("PRAGMA foreign_keys = ON;");
-      dbInstance = db;
-      return db;
-    });
+    loading = Database.load("sqlite:klarwert.db")
+      .then(async (db) => {
+        await db.execute("PRAGMA journal_mode = WAL;");
+        await db.execute("PRAGMA busy_timeout = 5000;");
+        await db.execute("PRAGMA foreign_keys = ON;");
+        dbInstance = db;
+        return db;
+      })
+      .catch((e) => {
+        // Beim nächsten Aufruf neu versuchen, statt den Fehler für immer zu behalten.
+        loading = null;
+        throw e;
+      });
   }
   return loading;
 }
@@ -43,85 +47,60 @@ export async function getDb(): Promise<Database> {
 export function __setTestDatabase(db: Database | null): void {
   dbInstance = db;
   loading = db ? Promise.resolve(db) : null;
-  transactionDepth = 0;
+  queue = Promise.resolve();
+}
+
+let queue: Promise<unknown> = Promise.resolve();
+let savepointCounter = 0;
+
+/** Wartet, bis alle laufenden und wartenden Transaktionen fertig sind. */
+export async function writesDone(): Promise<void> {
+  await queue;
 }
 
 /**
- * Führt `fn` innerhalb einer SQLite-Transaktion aus; bei Fehler vollständiges Rollback.
- * Unterstützt Verschachtelung via SAVEPOINTs – innere Aufrufe werden als Savepoint
- * behandelt, sodass kein "database is locked" durch verschachteltes BEGIN entsteht.
+ * Führt `fn` in einer Transaktion aus. Schlägt etwas fehl, wird alles zurückgerollt.
  *
- * Verbindliche Regel (CLAUDE.md, Abschnitt "Transaktions-Disziplin"):
- * - Jeder mehrschrittige Schreibvorgang (Import, Bulk-Aktionen, Regel-Anwendung)
- *   nutzt dieses Utility – nirgendwo sonst manuell BEGIN/COMMIT schreiben.
+ * - Jeder mehrschrittige Schreibvorgang läuft hierüber, nirgendwo sonst stehen BEGIN oder COMMIT.
+ * - Alle Transaktionen laufen nacheinander, weil es nur eine Verbindung zur Datenbank gibt.
+ * - Wer innerhalb einer Transaktion eine Funktion aufruft, die selbst eine startet, reicht sein `db`
+ *   als `outer` weiter. Dann wird die innere zum Teil der äußeren (Savepoint). Ohne `outer` würde sie
+ *   auf das Ende der äußeren warten, also ewig.
  */
-// Einfacher Mutex für Transaktions-Serialisierung
-let transactionMutex = Promise.resolve();
+export async function runInTransaction<T>(fn: (db: Database) => Promise<T>, outer?: Database): Promise<T> {
+  if (outer) return runInSavepoint(fn, outer);
 
-export async function runInTransaction<T>(fn: (db: Database) => Promise<T>): Promise<T> {
-  // Wenn wir bereits in einer Transaktion sind (depth > 0), laufen wir normal weiter
-  // (das ist die gewollte SAVEPOINT-Verschachtelung).
-  // Wenn wir eine neue Top-Level-Transaktion starten (depth === 0), müssen wir warten,
-  // bis alle vorherigen Top-Level-Transaktionen abgeschlossen sind.
-  
-  let releaseMutex = () => {};
-  if (transactionDepth === 0) {
-    const previousMutex = transactionMutex;
-    let mutexPromiseResolve: () => void;
-    transactionMutex = new Promise((resolve) => {
-      mutexPromiseResolve = resolve;
-    });
-    releaseMutex = mutexPromiseResolve!;
-    await previousMutex;
-  }
-
-  const db = await getDb();
-
-  const depth = transactionDepth;
-  transactionDepth += 1;
-  const savepointName = `sp_${depth}`;
-
-  try {
-    if (depth === 0) {
-      currentBatchId = crypto.randomUUID();
-      await db.execute("begin");
-    } else {
-      await db.execute(`savepoint ${savepointName}`);
-    }
-  } catch (e) {
-    transactionDepth -= 1;
-    if (transactionDepth === 0) {
-      currentBatchId = null;
-      releaseMutex();
-    }
-    throw e;
-  }
-
-  try {
-    const result = await fn(db);
-    if (depth === 0) {
-      await db.execute("commit");
-    } else {
-      await db.execute(`release savepoint ${savepointName}`);
-    }
-    return result;
-  } catch (e) {
+  const run = queue.then(async () => {
+    const db = await getDb();
+    await db.execute("begin");
+    currentBatchId = crypto.randomUUID();
     try {
-      if (depth === 0) {
-        await db.execute("rollback");
-      } else {
-        await db.execute(`rollback to savepoint ${savepointName}`);
-      }
-    } catch { /* ignore rollback errors */ }
-    throw e;
-  } finally {
-    transactionDepth -= 1;
-    if (transactionDepth === 0) {
+      const result = await fn(db);
+      await db.execute("commit");
+      return result;
+    } catch (e) {
+      // SQLite rollt bei manchen Fehlern schon selbst zurück, dann gibt es hier nichts mehr zu tun.
+      await db.execute("rollback").catch(() => undefined);
+      throw e;
+    } finally {
       currentBatchId = null;
-      releaseMutex();
     }
-  }
+  });
+  queue = run.catch(() => undefined);
+  return run;
 }
 
-/** @deprecated Verwende `runInTransaction`. Bleibt für Abwärtskompatibilität. */
-export const withTransaction = runInTransaction;
+async function runInSavepoint<T>(fn: (db: Database) => Promise<T>, db: Database): Promise<T> {
+  savepointCounter += 1;
+  const name = `sp_${savepointCounter}`;
+  await db.execute(`savepoint ${name}`);
+  try {
+    const result = await fn(db);
+    await db.execute(`release savepoint ${name}`);
+    return result;
+  } catch (e) {
+    await db.execute(`rollback to savepoint ${name}`).catch(() => undefined);
+    await db.execute(`release savepoint ${name}`).catch(() => undefined);
+    throw e;
+  }
+}
