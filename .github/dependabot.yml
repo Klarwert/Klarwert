@@ -19,6 +19,9 @@ updates:
       # Neue Hauptversionen brauchen Handarbeit und oft mehrere Pakete zugleich, siehe docs/release.md.
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+      # Gehört zum eigenen SQL-Plugin in src-tauri/tauri-plugin-sql und bleibt auf dessen Version.
+      - dependency-name: "@tauri-apps/plugin-sql"
+        update-types: ["version-update:semver-minor"]
 
   - package-ecosystem: "cargo"
     directory: "/src-tauri"

@@ -108,19 +108,14 @@ jobs:
         if: matrix.platform == 'ubuntu-22.04'
         run: npm run generate-sbom
 
+      # Kein softprops/action-gh-release: Das veröffentlicht den Entwurf beim Hochladen. Mac und Windows fanden
+      # danach keinen Entwurf mehr und legten einen zweiten an (v0.2.0, vermutlich auch v0.1.0 und v0.1.2).
       - name: Upload SBOM to release
         if: matrix.platform == 'ubuntu-22.04'
-        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3
-        with:
-          files: bom.json
-          # tauri-action löst "v__VERSION__" (oben) selbst intern zur echten Versionsnummer auf -
-          # dieser separate Release-Schritt kennt dieses Platzhalter-Templating aber nicht und würde
-          # sonst einen ZWEITEN, eigenen Release mit dem wörtlichen Tag "v__VERSION__" anlegen (genau
-          # das ist am 2026-08-28 passiert: ein öffentlicher "Latest"-Release, der nur bom.json enthielt,
-          # keine Installer). Deshalb hier explizit dieselbe, echte Versionsnummer verwenden.
-          tag_name: v${{ needs.create-release.outputs.version }}
+        run: gh release upload "v${{ needs.create-release.outputs.version }}" bom.json --clobber
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
 
   publish-release:
     needs: [create-release, build-tauri]
@@ -177,7 +172,7 @@ jobs:
                 # Upload straight to the primary release's numeric ID via the API - NOT
                 # `gh release upload <tag>`, which resolves by tag name and would be ambiguous
                 # while both releases still share this tag.
-                gh api "repos/$REPO/releases/$primary_id/assets?name=$asset_name" \
+                gh api "https://uploads.github.com/repos/$REPO/releases/$primary_id/assets?name=$asset_name" \
                   --method POST \
                   --header "Content-Type: application/octet-stream" \
                   --input "/tmp/$asset_name" > /dev/null
