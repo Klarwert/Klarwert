@@ -19,7 +19,7 @@ export function SavingByPurposeWidget() {
   });
 
   if (!sparzwecke || sparzwecke.length === 0) {
-    return <p className="text-sm text-slate">Keine Sparzwecke angelegt.</p>;
+    return <p className="text-sm text-subtle">Keine Sparzwecke angelegt.</p>;
   }
 
   return (
@@ -30,14 +30,14 @@ export function SavingByPurposeWidget() {
         return (
           <div key={s.id}>
             <div className="mb-1 flex items-center justify-between text-sm">
-              <span className="flex items-center gap-1.5 text-charcoal">
+              <span className="flex items-center gap-1.5 text-ink">
                 <span
                   className="inline-block size-2 rounded-full"
                   style={{ backgroundColor: s.color }}
                 />
                 {s.name}
               </span>
-              <span className="num text-charcoal">
+              <span className="num text-ink">
                 {formatEur(total)}
                 {s.target_cents ? ` / ${formatEur(s.target_cents)}` : ""}
               </span>

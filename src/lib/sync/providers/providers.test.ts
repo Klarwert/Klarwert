@@ -1,0 +1,260 @@
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { invoke } from "@tauri-apps/api/core";
+import { __setTestDatabase } from "@/db/client";
+import { runMigrations } from "@/db/migrate";
+import { getSetting, setSetting } from "@/db/repositories/settings";
+import { createSqliteTestDatabase } from "@/test/sqliteTestDb";
+import type { HttpRequest } from "../native";
+import { SyncError } from "../types";
+import { ComdirectClient, decodeRemittanceInfo, MAX_OPEN_TANS } from "./comdirect";
+import { appIdFromFileName, createJwt, EnableBankingClient, mapTransaction, pickBalance, readLoginCode } from "./enableBanking";
+import { mapHoldings, mapScalableTransactions, parseCliOutput } from "./scalable";
+
+vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
+const invokeMock = vi.mocked(invoke);
+
+const APP_ID = "0b1c2d3e-1111-2222-3333-444455556666";
+let pem = "";
+let publicKey: CryptoKey;
+
+beforeAll(async () => {
+  const pair = await crypto.subtle.generateKey(
+    { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
+    true,
+    ["sign", "verify"],
+  );
+  publicKey = pair.publicKey;
+  const der = new Uint8Array(await crypto.subtle.exportKey("pkcs8", pair.privateKey));
+  pem = `-----BEGIN PRIVATE KEY-----\n${btoa(String.fromCharCode(...der))}\n-----END PRIVATE KEY-----`;
+  __setTestDatabase(createSqliteTestDatabase());
+  await runMigrations();
+});
+
+beforeEach(() => {
+  invokeMock.mockReset();
+});
+
+/** Beantwortet native HTTP-Aufrufe über eine Funktion und merkt sich die Anfragen. */
+function serve(handler: (request: HttpRequest) => { status?: number; headers?: Record<string, string>; body: unknown }): HttpRequest[] {
+  const requests: HttpRequest[] = [];
+// eslint-disable-next-line @typescript-eslint/require-await
+  invokeMock.mockImplementation(async (_command, args) => {
+    const { request } = args as { request: HttpRequest };
+    requests.push(request);
+    const { status = 200, headers = {}, body } = handler(request);
+    return { status, headers, body: typeof body === "string" ? body : JSON.stringify(body) };
+  });
+  return requests;
+}
+
+const codeOf = async (promise: Promise<unknown>) =>
+  promise.then(
+    () => "kein Fehler",
+    (e: unknown) => (e instanceof SyncError ? e.code : String(e)),
+  );
+
+describe("Enable Banking", () => {
+  const credentials = () => ({ appId: APP_ID, privateKeyPem: pem, redirectUrl: "https://localhost/klarwert/callback" });
+  const booked = (over: Record<string, unknown> = {}) => ({
+    entry_reference: "ref-1",
+    transaction_amount: { currency: "EUR", amount: "12.34" },
+    credit_debit_indicator: "DBIT",
+    status: "BOOK",
+    booking_date: "2026-12-16",
+    creditor: { name: "Shop" },
+    creditor_account: { iban: "DE1" },
+    remittance_information: ["Zeile 1", "Zeile 2"],
+    ...over,
+  });
+
+  it("signiert so, dass der öffentliche Schlüssel die Signatur bestätigt", async () => {
+    const [header, payload, signature] = (await createJwt(credentials(), 1000)).split(".");
+    const decode = (part: string) => Uint8Array.from(atob(part.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+    expect(JSON.parse(new TextDecoder().decode(decode(header)))).toEqual({ typ: "JWT", alg: "RS256", kid: APP_ID });
+    const valid = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", publicKey, decode(signature), new TextEncoder().encode(`${header}.${payload}`));
+    expect(valid).toBe(true);
+  });
+
+  it("lehnt eine falsche Schlüsseldatei verständlich ab", async () => {
+    expect(await codeOf(createJwt({ ...credentials(), privateKeyPem: "-----BEGIN CERTIFICATE-----" }))).toBe("invalid_key");
+  });
+
+  it("liest die Anwendungs-ID aus dem Dateinamen", () => {
+    expect(appIdFromFileName(`${APP_ID.toUpperCase()} (1).pem`)).toBe(APP_ID);
+    expect(appIdFromFileName("schluessel.pem")).toBeNull();
+  });
+
+  it("akzeptiert nur den Code zur eigenen Anmeldung", () => {
+    expect(readLoginCode("https://localhost/klarwert/callback?code=abc&state=s1", "s1")).toBe("abc");
+    expect(() => readLoginCode("https://localhost/klarwert/callback?code=abc&state=fremd", "s1")).toThrow(SyncError);
+    expect(() => readLoginCode("https://localhost/klarwert/callback?error=access_denied", "s1")).toThrow("login_cancelled");
+  });
+
+  it("holt alle Seiten, auch nach einer leeren, und verwirft vorgemerkte Buchungen", async () => {
+    const requests = serve(({ url }) => {
+      if (url.includes("/sessions/")) return { body: { status: "AUTHORIZED", accounts_data: [{ uid: "uid-neu", identification_hash: "hash" }] } };
+      if (url.includes("/balances")) return { body: { balances: [{ balance_type: "CLBD", balance_amount: { currency: "EUR", amount: "100.50" }, reference_date: "2026-12-15" }] } };
+      if (url.includes("continuation_key=2")) return { body: { transactions: [booked({ entry_reference: "ref-2", credit_debit_indicator: "CRDT", debtor: { name: "Arbeitgeber" } })] } };
+      if (url.includes("continuation_key=1")) return { body: { transactions: [], continuation_key: "2" } };
+      return { body: { transactions: [booked(), booked({ status: "PDNG" })], continuation_key: "1" } };
+    });
+    const [account] = await new EnableBankingClient(credentials()).fetchAccounts("sitzung", [{ externalId: "hash", since: "2026-12-10" }]);
+    expect(account.balance).toEqual({ cents: 10_050, date: "2026-12-15" });
+    expect(account.transactions.map((t) => [t.syncId, t.amountCents, t.counterparty, t.purpose])).toEqual([
+      ["ref-1", -1234, "Shop", "Zeile 1 Zeile 2"],
+      ["ref-2", 1234, "Arbeitgeber", "Zeile 1 Zeile 2"],
+    ]);
+    expect(requests.find((r) => r.url.includes("/transactions"))?.url).toContain("date_from=2026-10-11");
+  });
+
+  it("meldet eine abgelaufene Freigabe und ein Tageslimit unterschiedlich", async () => {
+    const fetchOnce = () => new EnableBankingClient(credentials()).fetchAccounts("s", [{ externalId: "hash", since: null }]);
+    serve(() => ({ status: 401, body: { error: "EXPIRED_SESSION", message: "Session is expired" } }));
+    expect(await codeOf(fetchOnce())).toBe("session_expired");
+    serve(() => ({ status: 429, body: { error: "ASPSP_RATE_LIMIT_EXCEEDED" } }));
+    expect(await codeOf(fetchOnce())).toBe("rate_limited");
+  });
+
+  it("nimmt keinen verfügbaren Betrag mit Dispo als Kontostand", () => {
+    const available = { balance_type: "CLAV", balance_amount: { currency: "EUR", amount: 5000 } };
+    expect(pickBalance([available], "2026-12-24")).toBeNull();
+    expect(pickBalance([available, { balance_type: "ITBD", balance_amount: { currency: "EUR", amount: -12.5 } }], "2026-12-24")).toEqual({ cents: -1250, date: "2026-12-24" });
+  });
+
+  it("nutzt den Verwendungszweck, wenn der Name fehlt", () => {
+    expect(mapTransaction({ ...booked({ creditor: null }), transaction_amount: { amount: 1, currency: "EUR" } } as never)?.counterparty).toBe("Zeile 1 Zeile 2");
+  });
+});
+
+describe("comdirect", () => {
+  const credentials = { clientId: "id", clientSecret: "geheim", username: "12345678" };
+  const tanHeader = (typ: string) => ({
+    "x-once-authentication-info": JSON.stringify({ id: "99", typ, challenge: "0170", link: { href: "/api/session/v1/authentications/A1" } }),
+  });
+  const bank = (typ: string, patchStatus = 200) =>
+    serve(({ method, url }) => {
+      if (url.endsWith("/oauth/token")) return { body: { access_token: "t", refresh_token: "r" } };
+      if (method === "GET" && url.endsWith("/sessions")) return { body: [{ identifier: "S1" }] };
+      if (url.endsWith("/validate")) return { status: 201, headers: tanHeader(typ), body: "" };
+      if (method === "PATCH") return { status: patchStatus, body: "{}" };
+      return { body: { status: "AUTHENTICATED" } };
+    });
+
+  beforeEach(() => setSetting("comdirect_open_tans", "0"));
+
+  it("meldet sich mit SMS-TAN an und setzt den Zähler zurück", async () => {
+    const requests = bank("M_TAN");
+    await ComdirectClient.login(credentials, "pin", (c) => Promise.resolve(c.type === "sms" ? "123456" : null));
+    const patch = requests.find((r) => r.method === "PATCH");
+    expect(patch?.headers?.["x-once-authentication"]).toBe("123456");
+    expect(requests[requests.length - 1].body).toContain("grant_type=cd_secondary");
+    expect(await getSetting("comdirect_open_tans")).toBe("0");
+  });
+
+  it("fordert nach drei unbestätigten TANs keine weitere an", async () => {
+    const requests = bank("P_TAN");
+    for (let i = 0; i < MAX_OPEN_TANS; i += 1) {
+      expect(await codeOf(ComdirectClient.login(credentials, "pin", () => Promise.resolve(null)))).toBe("login_cancelled");
+    }
+    const before = requests.length;
+    expect(await codeOf(ComdirectClient.login(credentials, "pin", () => Promise.resolve("1")))).toBe("tan_locked");
+    expect(requests.length).toBe(before);
+  });
+
+  it("wartet bei Push auf die Freigabe und aktiviert die Sitzung erst danach", async () => {
+    vi.useFakeTimers();
+    try {
+      let polls = 0;
+      const requests = serve(({ method, url }) => {
+        if (url.endsWith("/oauth/token")) return { body: { access_token: "t" } };
+        if (method === "GET" && url.endsWith("/sessions")) return { body: [{ identifier: "S1" }] };
+        if (url.endsWith("/validate")) return { status: 201, headers: tanHeader("P_TAN_PUSH"), body: "" };
+        if (url.includes("/authentications/")) return { body: { status: (polls += 1) < 3 ? "PENDING" : "AUTHENTICATED" } };
+        return { body: "{}" };
+      });
+      const login = ComdirectClient.login(credentials, "pin", () => new Promise(() => undefined));
+      await vi.advanceTimersByTimeAsync(10_000);
+      await login;
+      expect(polls).toBe(3);
+      expect(requests.filter((r) => r.method === "PATCH")).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("setzt den zerteilten Verwendungszweck wieder zusammen", () => {
+    const raw = `01${"Miete Dezember 2026".padEnd(35)}02${"Wohnung 4".padEnd(35)}`;
+    expect(decodeRemittanceInfo(raw)).toBe("Miete Dezember 2026 Wohnung 4");
+    expect(decodeRemittanceInfo("Freitext ohne Blöcke")).toBe("Freitext ohne Blöcke");
+  });
+
+  it("übersetzt Konten, Buchungen und Depot", async () => {
+    serve(({ method, url }) => {
+      if (url.endsWith("/oauth/token")) return { body: { access_token: "t" } };
+      if (method === "GET" && url.endsWith("/sessions")) return { body: [{ identifier: "S1" }] };
+      if (url.endsWith("/validate")) return { status: 201, headers: tanHeader("M_TAN"), body: "" };
+      if (url.includes("/accounts/balances")) return { body: { values: [{ accountId: "K1", account: { iban: "DE1", accountType: { text: "Girokonto" } }, balance: { value: "1234.56", unit: "EUR" } }] } };
+      if (url.includes("/accounts/K1/transactions"))
+        return {
+          body: {
+            paging: { matches: 2 },
+            values: [
+              { reference: "R1", bookingStatus: "BOOKED", bookingDate: "2026-12-01", valutaDate: "2026-02-30", amount: { value: "-20", unit: "EUR" }, creditor: { holderName: "Lidl" } },
+              { reference: "R2", bookingStatus: "BOOKED", bookingDate: "2026-12-02", amount: { value: "-500", unit: "EUR" }, transactionType: { text: "Wertpapiere" }, remittanceInfo: "Kauf MSCI World" },
+            ],
+          },
+        };
+      if (url.includes("/positions")) return { body: { values: [{ quantity: { value: "2" }, purchasePrice: { value: "90", unit: "EUR" }, currentValue: { value: "200", unit: "EUR" }, instrument: { isin: "IE00B4L5Y983", name: "MSCI World" } }] } };
+      if (url.includes("/depots/D1/transactions"))
+        return { body: { values: [{ transactionId: "T1", bookingStatus: "BOOKED", bookingDate: "2026-12-02", quantity: { value: "2" }, executionPrice: { value: "90", unit: "EUR" }, transactionValue: { value: "184.9", unit: "EUR" }, transactionDirection: "IN", transactionType: "BUY", instrument: { isin: "IE00B4L5Y983", name: "MSCI World" } }] } };
+      return { body: "{}" };
+    });
+    const client = await ComdirectClient.login(credentials, "pin", () => Promise.resolve("1"));
+    const [cash, depot] = await client.fetchAccounts([
+      { externalId: "K1", kind: "cash", since: null },
+      { externalId: "D1", kind: "depot", since: null },
+    ]);
+    expect(cash.balance?.cents).toBe(123_456);
+    expect(cash.transactions[0]).toMatchObject({ syncId: "R1", amountCents: -2000, counterparty: "Lidl", valueDate: null, excludeFromStats: false });
+    expect(cash.transactions[1].excludeFromStats).toBe(true);
+    expect(depot.positions).toEqual([expect.objectContaining({ shares: 2, purchasePriceCents: 9000, priceCents: 10_000 })]);
+    expect(depot.depotTransactions).toEqual([expect.objectContaining({ type: "buy", amountCents: -18_490, feeCents: 490 })]);
+  });
+});
+
+describe("Scalable", () => {
+  it("unterscheidet abgemeldet, nicht installiert und kurzzeitig gestört", () => {
+    const run = (exit_code: number, body: unknown) => () => parseCliOutput({ exit_code, stdout: typeof body === "string" ? body : JSON.stringify(body), stderr: "" });
+    expect(run(20, { ok: false, error: { code: "no_session", message: "No active session." } })).toThrow("session_expired");
+    expect(run(30, { ok: false, error: { code: "backend", message: "x" } })).toThrow("bank_unavailable");
+    expect(run(1, "Usage: sc [file]")).toThrow("not_installed");
+  });
+
+  it("übersetzt Bestand mit Zahlen als Text", () => {
+    expect(
+      mapHoldings({
+        items: [{ isin: "US0378331005", name: "Apple", security_type: "STOCK", quantity: "2", fifo_price: "150.5", valuation: 400, valuation_currency: "EUR", quote_timestamp_utc: "2026-12-23T16:00:00Z" }],
+        crypto_items: [{ ticker: "BTC", name: "Bitcoin", position: { filled: "0.01" } }],
+      }),
+    ).toEqual([
+      expect.objectContaining({ isin: "US0378331005", shares: 2, purchasePriceCents: 15_050, priceCents: 20_000, priceDate: "2026-12-23", assetClass: "stock" }),
+      expect.objectContaining({ isin: "BTC", shares: 0.01, priceCents: null, assetClass: "crypto" }),
+    ]);
+  });
+
+  it("trennt Orders, Geldbewegungen und nicht Ausgeführtes", () => {
+    const base = { currency: "EUR", last_event_datetime: "2026-03-09T10:00:00Z", status: "FILLED" };
+    const { cashTransactions, depotTransactions } = mapScalableTransactions(
+      [
+        { ...base, id: "1", isin: "US0378331005", side: "BUY", quantity: "1.23", amount: "200", description: "Apple" },
+        { ...base, id: "2", isin: "US0378331005", side: "SELL", quantity: "1", amount: "300", status: "CANCELLED" },
+        { ...base, id: "3", cash_transaction_type: "DEPOSIT", amount: "500" },
+        { ...base, id: "4", cash_transaction_type: "DISTRIBUTION", amount: 4.2, related_isin: "US0378331005" },
+        { ...base, id: "5", cash_transaction_type: "WITHDRAWAL", amount: "100" },
+      ],
+      [],
+    );
+    expect(depotTransactions.map((t) => [t.type, t.amountCents, t.shares])).toEqual([["buy", -20_000, 1.23], ["dividend", 420, 0]]);
+    expect(cashTransactions.map((t) => [t.amountCents, t.excludeFromStats])).toEqual([[-20_000, true], [50_000, false], [420, false], [-10_000, false]]);
+  });
+});

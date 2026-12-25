@@ -1,189 +1,85 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Plus, X } from "lucide-react";
+import { KlarwertLogo } from "@/components/KlarwertMark";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { StepDots } from "@/components/StepDots";
-import { X } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { runInTransaction } from "@/db/client";
+import { createPerson } from "@/db/repositories/persons";
+import { setSetting } from "@/db/repositories/settings";
+import { AutoBackupsDialog } from "@/features/schutz/AutoBackupsDialog";
+import { showErrorToast } from "@/lib/errorToast";
+import { useNavigationStore } from "@/stores/navigationStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useUiStore } from "@/stores/uiStore";
-import { createPerson } from "@/db/repositories/persons";
-import { seedDemoData } from "@/db/demoData";
-import { showErrorToast } from "@/lib/errorToast";
 
 const CURRENCIES = ["EUR", "USD", "CHF", "GBP"];
 
-type Step = 0 | 1 | 2;
-
+/** Ein einziger Schritt: Name eingeben, dann direkt zum ersten Konto. Alles andere geht später. */
 export function Onboarding() {
   const { t } = useTranslation("onboarding");
-  const [step, setStep] = useState<Step>(0);
-  const [primaryName, setPrimaryName] = useState("");
+  const [name, setName] = useState("");
   const [extraNames, setExtraNames] = useState<string[]>([]);
   const [currency, setCurrency] = useState("EUR");
   const [submitting, setSubmitting] = useState(false);
-
+  const [restoring, setRestoring] = useState(false);
   const setCurrencySetting = useSettingsStore((s) => s.setCurrency);
   const completeOnboarding = useSettingsStore((s) => s.completeOnboarding);
-  const requestOpenCreateAsset = useUiStore((s) => s.requestOpenCreateAsset);
+  const navigate = useNavigationStore((s) => s.navigate);
+  const openAddAccount = useUiStore((s) => s.openAddAccount);
 
-  async function handleSkip() {
+  async function run(action: () => Promise<void>) {
     setSubmitting(true);
     try {
-      await createPerson({ name: "Ich" });
-      await completeOnboarding();
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  async function handleExploreDemo() {
-    setSubmitting(true);
-    try {
-      await seedDemoData();
+      await action();
       await completeOnboarding();
     } catch (e) {
-      showErrorToast(t("step0.demoError", { error: String(e) }));
+      showErrorToast(t("error", { error: String(e) }));
     } finally {
       setSubmitting(false);
     }
   }
 
-  async function handlePersonsSubmit() {
-    const names = [primaryName, ...extraNames].map((n) => n.trim()).filter(Boolean);
-    if (names.length === 0) return;
-    setSubmitting(true);
-    try {
+  const handleStart = () =>
+    run(async () => {
       await setCurrencySetting(currency);
-      for (const name of names) {
-        await createPerson({ name });
-      }
-      setStep(2);
-    } finally {
-      setSubmitting(false);
-    }
-  }
+      await runInTransaction(async () => {
+        await createPerson({ name: name.trim() || t("defaultName") });
+        for (const extra of extraNames) if (extra.trim()) await createPerson({ name: extra.trim() });
+      });
+      navigate("vermoegen");
+      openAddAccount();
+    });
 
-  async function handleCreateAccount() {
-    setSubmitting(true);
-    try {
-      await completeOnboarding();
-      requestOpenCreateAsset();
-    } finally {
-      setSubmitting(false);
-    }
-  }
+  const handleDemo = () =>
+    void run(async () => {
+      await (await import("@/db/demoData")).seedDemoData();
+      await setSetting("demo_data", "1");
+    });
 
   return (
-    <div className="flex h-screen items-center justify-center bg-paper p-6">
-      <div className="w-full max-w-[480px] rounded-standard border border-border bg-card p-8 shadow-sm">
-        <div className="mb-6 flex justify-center">
-          <StepDots total={3} current={step} variant="cumulative" />
-        </div>
+    <div className="flex h-screen overflow-y-auto bg-canvas p-6 text-ink">
+      <div className="card m-auto w-full max-w-[440px] p-8">
+        <KlarwertLogo className="mb-6 w-40" />
+        <h1 className="page-title">{t("title")}</h1>
+        <p className="mt-2 text-sm text-subtle">{t("description")}</p>
 
-        {step === 0 && (
-          <div className="space-y-6 text-center">
-            <div>
-              <h1 className="font-heading text-2xl text-charcoal">{t("step0.title")}</h1>
-              <p className="mt-2 text-sm text-slate">{t("step0.description")}</p>
-            </div>
-            <div className="flex flex-col gap-2">
-              <Button onClick={() => setStep(1)} disabled={submitting}>
-                {t("step0.start")}
-              </Button>
-              <Button variant="ghost" onClick={() => void handleSkip()} disabled={submitting}>
-                {t("step0.skip")}
-              </Button>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <span className="inline-flex w-full">
-                    <Button
-                      variant="ghost"
-                      className="w-full"
-                      disabled={submitting}
-                      onClick={() => void handleExploreDemo()}
-                    >
-                      {t("step0.exploreDemo")}
-                    </Button>
-                  </span>
-                </TooltipTrigger>
-                <TooltipContent>{t("step0.exploreDemoTooltip")}</TooltipContent>
-              </Tooltip>
-            </div>
-          </div>
-        )}
-
-        {step === 1 && (
-          <form
-            className="space-y-5"
-            onSubmit={(e) => {
-              e.preventDefault();
-              void handlePersonsSubmit();
-            }}
-          >
-            <div>
-              <h1 className="font-heading text-xl text-charcoal">{t("step1.title")}</h1>
-              <p className="mt-1 text-sm text-slate">{t("step1.description")}</p>
-            </div>
-
+        <form
+          className="mt-6 space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void handleStart();
+          }}
+        >
+          <div className="grid grid-cols-[1fr_96px] gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="primary-name">{t("step1.yourName")}</Label>
-              <Input
-                id="primary-name"
-                value={primaryName}
-                onChange={(e) => setPrimaryName(e.target.value)}
-                required
-                maxLength={60}
-                autoFocus
-              />
+              <Label htmlFor="primary-name">{t("yourName")}</Label>
+              <Input id="primary-name" value={name} maxLength={60} autoFocus onChange={(e) => setName(e.target.value)} />
             </div>
-
-            {extraNames.map((name, i) => (
-              <div className="flex items-end gap-2" key={i}>
-                <div className="flex-1 space-y-1.5">
-                  <Label htmlFor={`extra-name-${i}`}>{t("step1.additionalPerson")}</Label>
-                  <Input
-                    id={`extra-name-${i}`}
-                    value={name}
-                    maxLength={60}
-                    onChange={(e) => {
-                      const next = [...extraNames];
-                      next[i] = e.target.value;
-                      setExtraNames(next);
-                    }}
-                  />
-                </div>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  aria-label={t("step1.removeAdditionalPerson")}
-                  onClick={() => setExtraNames(extraNames.filter((_, idx) => idx !== i))}
-                >
-                  <X className="size-4" />
-                </Button>
-              </div>
-            ))}
-
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setExtraNames([...extraNames, ""])}
-            >
-              {t("step1.addPerson")}
-            </Button>
-
             <div className="space-y-1.5">
-              <Label htmlFor="currency">{t("step1.currency")}</Label>
+              <Label htmlFor="currency">{t("currency")}</Label>
               <Select value={currency} onValueChange={setCurrency}>
                 <SelectTrigger id="currency">
                   <SelectValue />
@@ -197,25 +93,49 @@ export function Onboarding() {
                 </SelectContent>
               </Select>
             </div>
-
-            <Button type="submit" className="w-full" disabled={submitting || !primaryName.trim()}>
-              {t("step1.continue")}
-            </Button>
-          </form>
-        )}
-
-        {step === 2 && (
-          <div className="space-y-6 text-center">
-            <div>
-              <h1 className="font-heading text-xl text-charcoal">{t("step2.title")}</h1>
-              <p className="mt-2 text-sm text-slate">{t("step2.description")}</p>
-            </div>
-            <Button className="w-full" onClick={() => void handleCreateAccount()} disabled={submitting}>
-              {t("step2.createAccount")}
-            </Button>
           </div>
-        )}
+
+          {extraNames.map((extra, i) => (
+            <div className="flex items-center gap-2" key={i}>
+              <Input
+                value={extra}
+                maxLength={60}
+                aria-label={t("additionalPerson")}
+                placeholder={t("additionalPerson")}
+                onChange={(e) => setExtraNames(extraNames.map((n, idx) => (idx === i ? e.target.value : n)))}
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={t("removeAdditionalPerson")}
+                onClick={() => setExtraNames(extraNames.filter((_, idx) => idx !== i))}
+              >
+                <X className="size-4" />
+              </Button>
+            </div>
+          ))}
+          <Button type="button" variant="ghost" size="sm" className="-ml-3" onClick={() => setExtraNames([...extraNames, ""])}>
+            <Plus />
+            {t("addPerson")}
+          </Button>
+
+          <Button type="submit" className="w-full" disabled={submitting}>
+            {t("start")}
+          </Button>
+          <button type="button" className="w-full text-center text-sm text-brand hover:underline" onClick={() => setRestoring(true)}>
+            {t("restore")}
+          </button>
+        </form>
+
+        <div className="mt-4 border-t border-border pt-4 text-center">
+          <Button variant="outline" className="w-full" disabled={submitting} onClick={handleDemo}>
+            {t("exploreDemo")}
+          </Button>
+          <p className="mt-2 text-xs text-subtle">{t("exploreDemoHint")}</p>
+        </div>
       </div>
+      {restoring && <AutoBackupsDialog onClose={() => setRestoring(false)} />}
     </div>
   );
 }

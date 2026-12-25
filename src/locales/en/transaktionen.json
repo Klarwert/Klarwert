@@ -4,18 +4,16 @@
   "newTransaction": "New transaction",
   "aufraeumen": "Categorize",
   "history": "History",
-  "filterActive": "Filter active",
-  "filterReset": "Reset filter",
   "quickFilters": {
     "uncategorized": "Uncategorized",
     "unreviewed": "Unreviewed",
     "transfers": "Transfers",
-    "savings": "Savings"
+    "savings": "Saved",
+    "info": "Uncategorised: Klarwert could not assign the transaction.\n\nUnreviewed: Klarwert assigned it, but you have not confirmed it yet.\n\nTransfers: money between your own accounts. It counts neither as income nor as spending.\n\nSaved: money you have put aside or invested."
   },
   "filter": {
     "period": "Period",
     "title": "Filter",
-    "periodMode": "Period",
     "periodPage": "Same as page period",
     "periodCustom": "Custom",
     "from": "From",
@@ -26,8 +24,15 @@
     "allSavingsGoals": "All savings goals",
     "amountMin": "Amount min",
     "amountMax": "Amount max",
-    "apply": "Apply",
-    "reset": "Reset"
+    "flags": {
+      "contract": "Contract",
+      "transfer": "Transfer",
+      "saving": "Saving",
+      "reviewed": "Reviewed",
+      "excludedFromStats": "Excluded from statistics",
+      "uncategorized": "Uncategorized"
+    },
+    "remove": "Remove filter “{{label}}”"
   },
   "sort": {
     "date": "Date",
@@ -51,7 +56,7 @@
   },
   "status": {
     "transfer": "Transfer",
-    "saving": "Savings",
+    "saving": "Saved",
     "contract": "Contract",
     "manual": "Manual"
   },
@@ -60,69 +65,42 @@
   "totalCount": "{{count}} transactions",
   "sum": "Total",
   "exported": "CSV exported",
-  "exportFailed": "Export failed",
   "historyPanel": {
     "title": "Recent actions",
     "empty": "No undoable actions available.",
     "undo": "Undo",
-    "undone": "Action undone",
-    "undoFailed": "Undo failed"
+    "undone": "Action undone"
   },
   "drawer": {
     "title": "Transaction details",
-    "editCategory": "Edit category",
     "category": "Category",
     "bookingDate": "Booking date",
-    "valueDate": "Value date",
     "counterparty": "Payee / Payer",
     "purpose": "Reference",
     "amount": "Amount",
-    "account": "Account",
-    "transfer": "Transfer",
-    "saving": "Savings",
-    "sparzweck": "Savings goal",
     "reviewed": "Reviewed",
     "excludeFromStats": "Excluded from statistics",
-    "note": "Note",
     "tags": "Tags",
     "addTag": "Create tag…",
-    "splits": "Split",
-    "addSplit": "Add split",
     "collections": "Collections",
-    "addCollection": "Add to collection",
     "customFields": "Custom fields",
-    "deleteTransaction": "Delete transaction",
     "deleteConfirm": "Really delete this manual transaction?",
     "saved": "Transaction saved",
     "categorization": {
-      "title": "Categorization transparency",
-      "matchedBy": "Matched by",
       "rule": "Rule",
-      "confidence": "Confidence",
-      "alternatives": "Alternatives"
+      "alternatives": "Or:"
     },
     "stage": {
-      "manual": "Set manually",
-      "contract": "Auto-matched via contract",
-      "transfer": "Auto-matched via transfer detection",
-      "similarity": "Similarity fallback (own history)",
-      "none": "No automatic assignment",
-      "merchant_db": "Merchant database",
-      "iban_match": "IBAN match",
-      "alias_match": "Alias match"
+      "manual": "Chosen by you",
+      "contract": "Recognised through a contract",
+      "transfer": "Recognised as a transfer or investment",
+      "similarity": "Like a similar transaction you sorted yourself",
+      "none": "Not assigned yet",
+      "merchant": "Recognised as merchant “{{name}}”"
     },
-    "importedDataLock": "Imported data – corrections must be done via a new import",
-    "categoryLockedHint": "Category is bound by the status flag – remove the flag first to change",
-    "moreBankData": "Bank details"
-  },
-  "aufraeumModus": {
-    "title": "Categorize",
-    "description": "Quickly categorize uncategorized transactions.",
-    "empty": "All transactions are categorized.",
-    "skip": "Skip",
-    "apply": "Apply",
-    "learnRule": "Create rule",
-    "done": "Done"
+    "importedDataLock": "Date, recipient and amount come from your bank and stay unchanged.",
+    "categoryLockedHint": "The kind of transaction sets the category. Switch it to “Normal” to change the category.",
+    "moreBankData": "More details from the bank"
   },
   "create": {
     "title": "New transaction",
@@ -135,37 +113,26 @@
     "save": "Create transaction",
     "saved": "Transaction created"
   },
-  "toContract": {
-    "title": "Group as contract",
-    "name": "Contract name",
-    "interval": "Interval",
-    "category": "Category (optional)"
-  },
   "learnDialog": {
-    "title": "Automatically apply this assignment in future?",
-    "description": "You corrected an automatic category assignment to \"{{category}}\". Should Klarwert do this automatically in future?",
-    "noThanks": "No thanks",
-    "yes": "Yes, apply",
-    "suppressGlobal": "Never apply this global assignment for me",
-    "ruleCreated": "New rule created",
-    "aliasCreated": "New merchant alias created",
+    "title": "Always assign like this?",
+    "description": "All transactions from “{{name}}” will go to “{{category}}”, including earlier ones you haven't changed yourself.",
+    "noThanks": "Only this one",
+    "yes": "Always",
+    "suppressGlobal": "Never assign “{{name}}” automatically",
     "suppressed": "will no longer be assigned automatically for you.",
-    "learnError": "Error while creating"
+    "learned": "“{{name}}” now goes to “{{category}}”."
   },
   "bulkActions": {
     "selected": "{{count}} selected",
     "setCategory": "Set category",
     "addTag": "Add tag",
     "addToCollection": "Add to collection",
-    "markReviewed": "Mark as reviewed",
-    "markTransfer": "Mark as transfer",
-    "markSaving": "Mark as savings",
     "undo": "Undo",
     "ariaLabel": "Bulk actions for {{count}} selected transactions",
     "categoryPlaceholder": "Category",
     "tagPlaceholder": "Tag",
     "collectionPlaceholder": "Collection",
-    "savingPlaceholder": "Savings (+goal)",
+    "savingPlaceholder": "Saved (purpose)",
     "transferButton": "Transfer",
     "unreviewedButton": "Unreviewed",
     "removeFromStatsButton": "Remove from statistics",
@@ -174,20 +141,21 @@
     "toastTagAssigned": "Tag assigned",
     "toastAddedToCollection": "Added to collection",
     "toastCategoryAssigned": "Category assigned",
-    "toastMarkedAsSaving": "Marked as savings",
-    "toastMarkedAsTransfer": "Marked as transfer",
     "toastMarkedAsUnreviewed": "Marked as unreviewed",
     "toastRemovedFromStats": "Removed from statistics"
   },
   "transferSuggestion": {
-    "title": "Possible transfer detected",
     "confirm": "Confirm as transfer",
     "dismiss": "Dismiss",
-    "confirmShort": "Confirm",
-    "dismissShort": "Separate",
-    "detectedByIban": "Detected via IBAN",
-    "detectedByAmount": "Detected via amount pattern",
-    "detectedGeneric": "Detected as a transfer pair."
+    "confirmShort": "Correct",
+    "dismissShort": "Not a transfer",
+    "detectedByIban": "The IBAN or both recipients belong to your accounts.",
+    "detectedByAmount": "Another of your accounts shows the same amount with the opposite sign.",
+    "detectedGeneric": "Looks like a transfer between your own accounts.",
+    "detectedByName": "The recipient has your name. Is this one of your accounts that you don't track here?",
+    "confirmAll": "Confirm all",
+    "confirmedAll_one": "One transfer confirmed",
+    "confirmedAll_other": "{{count}} transfers confirmed"
   },
   "cleanup": {
     "phase1": "Phase 1: Batch",
@@ -205,8 +173,23 @@
     "done": "Done"
   },
   "columnVisibility": {
-    "ariaLabel": "Show/hide columns",
-    "noExtraColumns": "No extra columns in this selection.",
-    "sourceAccount": "Source Account"
+    "sourceAccount": "Source Account",
+    "title": "Columns"
+  },
+  "categoryLocked": "Category is locked because the transaction is marked as a transfer or savings",
+  "allTime": "All time",
+  "kind": {
+    "label": "Type of transaction",
+    "normal": "Normal",
+    "transfer": "Transfer",
+    "saving": "Saved",
+    "markedNormal": "Counts as income or expense again",
+    "markedTransfer": "Marked as transfer",
+    "markedSaving": "Marked as saved",
+    "always": "Always from now on",
+    "learned_zero": "Got it: transactions with “{{name}}” will be treated this way from now on.",
+    "learned_one": "Got it. One more transaction with “{{name}}” was updated.",
+    "learned_other": "Got it. {{count}} more transactions with “{{name}}” were updated.",
+    "help": "Transfers between your own accounts count neither as income nor as an expense. Money saved is shown as its own figure in the overview."
   }
 }

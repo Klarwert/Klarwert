@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Upload } from "lucide-react";
+import { Plus } from "lucide-react";
+import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { NetWorthLineChart } from "@/components/charts/NetWorthLineChart";
 import { AssetListRow } from "@/features/vermoegen/components/AssetListRow";
 import { CreateAssetModal } from "@/features/vermoegen/components/CreateAssetModal";
 import { EditAssetModal } from "@/features/vermoegen/components/EditAssetModal";
 import { UpdateValueModal } from "@/features/vermoegen/components/UpdateValueModal";
+import { BalanceCard } from "@/features/vermoegen/components/BalanceCard";
 import { ImportWizard } from "@/features/import/ImportWizard";
-import { DepotPositionList } from "@/features/depot/components/DepotPositionList";
 import { useAssets } from "@/hooks/useAssets";
 import { usePersons } from "@/hooks/usePersons";
 import { useSettingsStore } from "@/stores/settingsStore";
@@ -26,38 +26,13 @@ import {
   getAccountSparkline,
   getAssetIdsWithAnchor,
   getCurrentBalances,
-  getNetWorthSeries,
 } from "@/db/repositories/networth";
 import { addHistoryEntry } from "@/db/repositories/historyLog";
+import type { AccountType } from "@/db/types";
 import { formatEur } from "@/lib/money";
-import { todayIso } from "@/lib/dates";
+import { groupAccounts } from "@/lib/portfolio/allocation";
+import { todayIso, timestampToIsoDate } from "@/lib/dates";
 import { toast } from "sonner";
-
-const ACCOUNT_TYPE_ORDER: Record<string, number> = {
-  giro: 1,
-  tagesgeld: 2,
-  kreditkarte: 3,
-  depot: 4,
-  darlehen: 5,
-};
-const VALUABLE_TYPE_ORDER: Record<string, number> = {
-  bausparvertrag: 1,
-  bargeld: 2,
-  sonstiges: 3,
-};
-
-function sortAssets(assets: AssetWithOwners[], balances: Map<number, number>): AssetWithOwners[] {
-  return [...assets].sort((a, b) => {
-    const kindDiff = (a.kind === "valuable" ? 1 : 0) - (b.kind === "valuable" ? 1 : 0);
-    if (kindDiff !== 0) return kindDiff;
-    const typeOrderA =
-      a.kind === "account" ? ACCOUNT_TYPE_ORDER[a.account_type ?? ""] ?? 99 : VALUABLE_TYPE_ORDER[a.valuable_type ?? ""] ?? 99;
-    const typeOrderB =
-      b.kind === "account" ? ACCOUNT_TYPE_ORDER[b.account_type ?? ""] ?? 99 : VALUABLE_TYPE_ORDER[b.valuable_type ?? ""] ?? 99;
-    if (typeOrderA !== typeOrderB) return typeOrderA - typeOrderB;
-    return (balances.get(b.id) ?? 0) - (balances.get(a.id) ?? 0);
-  });
-}
 
 export function VermoegenPage() {
   const { t } = useTranslation(["vermoegen", "app"]);
@@ -69,11 +44,13 @@ export function VermoegenPage() {
   const selectedPersonId = useGlobalFilterStore((s) => s.selectedPersonId);
   const setSelectedAccountId = useGlobalFilterStore((s) => s.setSelectedAccountId);
   const navigate = useNavigationStore((s) => s.navigate);
+  const openTransactions = useNavigationStore((s) => s.openTransactions);
 
   const pendingOpenCreateAsset = useUiStore((s) => s.pendingOpenCreateAsset);
   const pendingAssetPrefill = useUiStore((s) => s.pendingAssetPrefill);
   const consumeOpenCreateAssetRequest = useUiStore((s) => s.consumeOpenCreateAssetRequest);
 
+  const openAddAccount = useUiStore((s) => s.openAddAccount);
   const [createOpen, setCreateOpen] = useState(false);
   const [editAsset, setEditAsset] = useState<AssetWithOwners | null>(null);
   const [valueAsset, setValueAsset] = useState<AssetWithOwners | null>(null);
@@ -93,6 +70,13 @@ export function VermoegenPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pendingOpenCreateAsset, consumeOpenCreateAssetRequest]);
+
+  /** Nach dem Anlegen von Hand: Kontoauszug importieren, beim Depot weiter zur Depot-Seite. */
+  function handleCreated(id: number, accountType: AccountType | null) {
+    invalidateAll();
+    if (accountType === "depot") navigate("depot");
+    else if (accountType !== null) setImportAssetId(id);
+  }
 
   // Globalfilter (2.2): Personen-Filter reduziert Liste+Summe, Konto-Filter macht die Seite
   // zur Detailansicht genau dieses einen Kontos.
@@ -115,12 +99,6 @@ export function VermoegenPage() {
   const { data: anchorIds } = useQuery({
     queryKey: ["asset-anchors", assetIds],
     queryFn: getAssetIdsWithAnchor,
-    enabled: filteredAssets.length > 0,
-  });
-
-  const { data: netWorthSeries } = useQuery({
-    queryKey: ["net-worth-series", assetIds],
-    queryFn: () => getNetWorthSeries(filteredAssets, 12),
     enabled: filteredAssets.length > 0,
   });
 
@@ -164,155 +142,135 @@ export function VermoegenPage() {
     invalidateAll();
   }
 
-  const sorted = useMemo(() => (balances ? sortAssets(filteredAssets, balances) : []), [balances, filteredAssets]);
-  const totalCents = sorted.reduce((sum, a) => sum + (balances?.get(a.id) ?? 0), 0);
+  const importDialog = importAssetId !== null && (
+    <ImportWizard
+      assetId={importAssetId}
+      onCompleted={invalidateAll}
+      onShowGuides={() => {
+        setImportAssetId(null);
+        openAddAccount();
+      }}
+      onClose={() => setImportAssetId(null)}
+    />
+  );
+
+  const groups = useMemo(() => (balances ? groupAccounts(filteredAssets, balances) : []), [balances, filteredAssets]);
 
   const staleAssetIds = useMemo(() => {
     if (importReminderDays <= 0) return new Set<number>();
     const today = todayIso();
     const set = new Set<number>();
-    for (const a of sorted) {
+    for (const a of filteredAssets) {
       if (a.kind !== "account" || !a.last_import_at) continue;
       const daysSince =
-        (new Date(today).getTime() - new Date(a.last_import_at.slice(0, 10)).getTime()) /
+        (new Date(today).getTime() - new Date(timestampToIsoDate(a.last_import_at)).getTime()) /
         (1000 * 60 * 60 * 24);
       if (daysSince > importReminderDays) set.add(a.id);
     }
     return set;
-  }, [sorted, importReminderDays]);
-
-  const defaultImportAssetId = selectedAccountId ?? assets?.find((a) => a.kind === "account")?.id ?? null;
+  }, [filteredAssets, importReminderDays]);
 
   if (isLoading) {
-    return <p className="text-sm text-slate">{t("app:common.loading")}</p>;
+    return <p className="text-sm text-subtle">{t("app:common.loading")}</p>;
   }
 
   if (!assets || assets.length === 0) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-4 text-center">
         <div>
-          <h1 className="font-heading text-xl text-charcoal">{t("noAccounts")}</h1>
-          <p className="mt-1 text-sm text-slate">
+          <h1 className="page-title">{t("noAccounts")}</h1>
+          <p className="mt-1 text-sm text-subtle">
             {t("noAccountsDesc")}
           </p>
         </div>
-        <Button onClick={() => setCreateOpen(true)}>
-          <Plus className="mr-1.5 size-4" />
+        <Button onClick={() => openAddAccount()}>
+          <Plus />
           {t("addAsset")}
         </Button>
         <CreateAssetModal
           open={createOpen}
           onOpenChange={setCreateOpen}
-          onCreated={(id, kind) => {
-            invalidateAll();
-            if (kind === "account") setImportAssetId(id);
-          }}
+          initial={createAssetPrefill ?? undefined}
+          onCreated={handleCreated}
         />
-        {importAssetId !== null && (
-          <ImportWizard
-            open={importAssetId !== null}
-            assetId={importAssetId}
-            onOpenChange={(o) => !o && setImportAssetId(null)}
-            onCompleted={invalidateAll}
-          />
-        )}
+        {importDialog}
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4">
-        <div>
-          <h1 className="font-heading text-xl text-charcoal">{t("title")}</h1>
-          <div className="mt-1 flex items-center gap-2 text-sm text-slate">
-            <span>{t("assetCount", { count: sorted.length })}</span>
-            <span aria-hidden="true">·</span>
-            <span className="num">{formatEur(totalCents)}</span>
-            <span aria-hidden="true">·</span>
-            <span>{t("balanceCheck")}</span>
-          </div>
-        </div>
-        <div className="flex gap-2">
-          {defaultImportAssetId !== null && (
-            <Button variant="ghost" onClick={() => setImportAssetId(defaultImportAssetId)}>
-              <Upload className="mr-1.5 size-4" />
-              {t("importFile")}
-            </Button>
-          )}
-          <Button onClick={() => setCreateOpen(true)}>
-            <Plus className="mr-1.5 size-4" />
+      <PageHeader title={t("title")} details={[t("assetCount", { count: filteredAssets.length })]}>
+          <Button variant="secondary" onClick={() => openAddAccount()}>
+            <Plus />
             {t("addAsset")}
           </Button>
-        </div>
-      </div>
+      </PageHeader>
 
-      <div className="rounded-standard border border-border bg-card p-4">
-        <h2 className="mb-3 text-sm font-semibold text-charcoal">{t("netWorthHistory")}</h2>
-        {netWorthSeries && <NetWorthLineChart data={netWorthSeries} />}
-      </div>
+      {groups.length > 0 && <BalanceCard groups={groups} />}
 
-      <div className="rounded-standard border border-border bg-card p-2">
-        {sorted.map((asset) => {
-          const balanceCents = balances?.get(asset.id) ?? 0;
-          const isDepot = asset.account_type === "depot";
-          // Ein Depot hat keinen manuell bestätigten Kontostand - der Wert ergibt sich live aus
-          // depot_positions × Kurs (siehe depotValueAt() in networth.ts), ein "Abweichung vom
-          // bestätigten Saldo"-Hinweis wäre hier bei jeder Kursbewegung irreführend.
-          const mismatch =
-            asset.kind === "account" &&
-            !isDepot &&
-            asset.last_confirmed_balance_cents !== null &&
-            asset.last_confirmed_balance_cents !== undefined &&
-            Math.abs(balanceCents - asset.last_confirmed_balance_cents) >= 1;
-          return (
-            <div key={asset.id}>
-              <AssetListRow
-                asset={asset}
-                balanceCents={balanceCents}
-                sparklineValues={isDepot ? [] : (sparklines?.[asset.id] ?? [])}
-                persons={persons ?? []}
-                isStale={staleAssetIds.has(asset.id)}
-                hasAnchor={asset.kind === "valuable" || isDepot || (anchorIds?.has(asset.id) ?? false)}
-                onRowClick={asset.kind === "account" ? () => {
-                  setSelectedAccountId(asset.id);
-                  navigate("transaktionen");
-                } : undefined}
-                onEdit={() => setEditAsset(asset)}
-                onDelete={() => void handleDeleteClick(asset)}
-                onUpdateValue={() => setValueAsset(asset)}
-                onNewImport={() => setImportAssetId(asset.id)}
-                onEditImportFormat={() => setEditImportFormatAssetId(asset.id)}
-              />
-              {mismatch && (
-                <div className="mx-3 mb-2 rounded-klein bg-brick/10 px-3 py-2 text-xs text-brick">
-                  {t("balanceMismatch", {
-                    calculated: formatEur(balanceCents),
-                    confirmed: formatEur(asset.last_confirmed_balance_cents!),
-                    diff: formatEur(balanceCents - asset.last_confirmed_balance_cents!),
-                  })}{" "}
-                  <button
-                    type="button"
-                    className="underline"
-                    onClick={() => setValueAsset(asset)}
-                  >
-                    {t("updateNow")}
-                  </button>
+      {groups.map(({ group, assets: members, cents }) => (
+        <section key={group} className="space-y-2">
+          <div className="flex items-baseline justify-between gap-4 px-1 pr-5">
+            <h2 className="text-[15px] font-semibold text-ink">{t(`accountGroups.${group}`)}</h2>
+            {members.length > 1 && <span className="num text-sm text-subtle">{formatEur(cents)}</span>}
+          </div>
+          <div className="card p-2">
+            {members.map((asset) => {
+              const balanceCents = balances?.get(asset.id) ?? 0;
+              const isDepot = asset.account_type === "depot";
+              // Ein Depot hat keinen manuell bestätigten Kontostand - der Wert ergibt sich live aus
+              // depot_positions × Kurs (siehe depotValueAt() in networth.ts), ein "Abweichung vom
+              // bestätigten Saldo"-Hinweis wäre hier bei jeder Kursbewegung irreführend.
+              const mismatch =
+                asset.kind === "account" &&
+                !isDepot &&
+                asset.last_confirmed_balance_cents !== null &&
+                asset.last_confirmed_balance_cents !== undefined &&
+                Math.abs(balanceCents - asset.last_confirmed_balance_cents) >= 1;
+              return (
+                <div key={asset.id}>
+                  <AssetListRow
+                    asset={asset}
+                    balanceCents={balanceCents}
+                    sparklineValues={isDepot ? [] : (sparklines?.[asset.id] ?? [])}
+                    persons={persons ?? []}
+                    isStale={staleAssetIds.has(asset.id)}
+                    hasAnchor={asset.kind === "valuable" || isDepot || mismatch || (anchorIds?.has(asset.id) ?? false)}
+                    onRowClick={asset.kind === "account" ? () => {
+                      if (!isDepot) return openTransactions({ label: asset.name, scope: { accountId: asset.id }, period: { type: "month", anchorIso: todayIso() } });
+                      setSelectedAccountId(asset.id);
+                      navigate("depot");
+                    } : undefined}
+                    onEdit={() => setEditAsset(asset)}
+                    onDelete={() => void handleDeleteClick(asset)}
+                    onUpdateValue={() => setValueAsset(asset)}
+                    onNewImport={() => setImportAssetId(asset.id)}
+                    onEditImportFormat={() => setEditImportFormatAssetId(asset.id)}
+                  />
+                  {mismatch && (
+                    <div className="mx-3 mb-2 rounded-control bg-warning/10 px-3 py-2 text-xs leading-relaxed text-warning">
+                      {t("balanceMismatch", {
+                        calculated: formatEur(balanceCents),
+                        confirmed: formatEur(asset.last_confirmed_balance_cents!),
+                        diff: formatEur(asset.last_confirmed_balance_cents! - balanceCents),
+                      })}{" "}
+                      <button
+                        type="button"
+                        className="font-medium underline"
+                        onClick={() => setValueAsset(asset)}
+                      >
+                        {t("updateNow")}
+                      </button>
+                    </div>
+                  )}
                 </div>
-              )}
-              {/* Depot: show positions inline below the row */}
-              {asset.account_type === "depot" && (
-                <div className="mx-3 mb-3 rounded-standard border border-border/50 bg-paper p-4">
-                  <DepotPositionList assetId={asset.id} />
-                </div>
-              )}
-            </div>
-          );
-        })}
-        {sorted.length === 0 && (
-          <p className="p-3 text-sm text-slate">{t("noAccountsFilter")}</p>
-        )}
-      </div>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+      {filteredAssets.length === 0 && <p className="card p-5 text-sm text-subtle">{t("noAccountsFilter")}</p>}
 
       <CreateAssetModal
         open={createOpen}
@@ -321,27 +279,11 @@ export function VermoegenPage() {
           if (!open) setCreateAssetPrefill(null);
         }}
         initial={createAssetPrefill ?? undefined}
-        onCreated={(id, kind) => {
-          invalidateAll();
-          if (kind === "account") setImportAssetId(id);
-        }}
+        onCreated={handleCreated}
       />
-      {importAssetId !== null && (
-        <ImportWizard
-          open={importAssetId !== null}
-          assetId={importAssetId}
-          onOpenChange={(o) => !o && setImportAssetId(null)}
-          onCompleted={invalidateAll}
-        />
-      )}
+      {importDialog}
       {editImportFormatAssetId !== null && (
-        <ImportWizard
-          open={editImportFormatAssetId !== null}
-          assetId={editImportFormatAssetId}
-          onOpenChange={(o) => !o && setEditImportFormatAssetId(null)}
-          onCompleted={invalidateAll}
-          forceMappingMode={true}
-        />
+        <ImportWizard assetId={editImportFormatAssetId} editFormatOnly onCompleted={invalidateAll} onClose={() => setEditImportFormatAssetId(null)} />
       )}
       <EditAssetModal
         asset={editAsset}

@@ -1,0 +1,45 @@
+# ADR-010: Konten automatisch aktualisieren, ohne eigenen Server
+
+**Status:** Akzeptiert
+**Datum:** 2026-12-24
+
+## Kontext
+
+Bisher kamen Buchungen nur über Dateien in die App. Das ist datensparsam, aber mühsam: Wer nicht regelmäßig
+importiert, sieht veraltete Zahlen. Eine Anbindung muss drei Bedingungen erfüllen: Sie kostet nichts, sie
+braucht keinen Klarwert-Server, und sie nutzt nur Wege, die der Anbieter selbst vorsieht.
+
+## Entscheidung
+
+| Anbieter | Weg | Ablauf |
+|---|---|---|
+| DKB, C24 und andere Banken | [Enable Banking](https://enablebanking.com) (PSD2-Kontoinformationsdienst) mit eigenem Zugang des Nutzers | automatisch, etwa alle 90 bis 180 Tage neu anmelden |
+| comdirect (Konto und Depot) | offizielle REST-Schnittstelle | auf Knopfdruck, PIN und TAN bei jedem Abruf |
+| Scalable Capital | offizielles Kommandozeilenprogramm, vom Nutzer selbst installiert | automatisch |
+| Trade Republic | offizieller CSV-Export | Datei auswählen |
+
+- **Alles ist freiwillig.** Ohne eingerichtete Verbindung gibt es keinen Abruf, der Dateiimport bleibt vollwertig.
+- **Nur lesen.** Der native Teil lässt nur die Adressen aus `src-tauri/src/http_rules.json` zu, für Scalable nur fünf
+  feste Lesebefehle. Überweisungen und Orders sind dadurch technisch ausgeschlossen, nicht nur nicht vorgesehen.
+- **Geheimnisse getrennt und verschlüsselt.** Schlüssel, Client-Secret und Sitzungen liegen in `zugaenge.tresor`
+  ([ADR-011](011-verschluesselung.md)), nie in der Datenbank, in Backups oder Logs. Die comdirect-PIN wird gar nicht gespeichert.
+- **Ein Abgleich für alle Wege.** `src/lib/sync/reconcile.ts` erkennt bekannte Buchungen wieder, auch wenn sie vorher aus
+  einer Datei kamen. Gelöschte Buchungen kommen nicht zurück.
+- **Zeitplan nach Wahl:** mehrmals am Tag, täglich, wöchentlich oder nur auf Knopfdruck. Ein verpasster Termin bleibt
+  fällig und läuft beim nächsten Öffnen. Von selbst höchstens alle sechs Stunden, denn Banken erlauben etwa vier Abrufe
+  am Tag ohne Beisein des Kunden. An comdirect erinnert Klarwert nur, weil jeder Abruf eine TAN braucht.
+
+## Verworfen
+
+- **Inoffizielle Schnittstellen für Trade Republic** (pytr und ähnliche): Verstoß gegen die Nutzungsbedingungen, brechen
+  ohne Vorwarnung, verlangen Telefonnummer und PIN.
+- **FinTS/HBCI:** verlangt eine Produktregistrierung und die Banking-PIN in der App. C24 bietet es nicht an.
+- **Ein gemeinsamer Zugang für alle Nutzer:** bräuchte einen Server, der fremde Kontodaten sieht, und kostet Geld.
+
+## Konsequenzen
+
+- Die Einrichtung über Enable Banking dauert einmalig etwa zehn Minuten, weil jeder Nutzer seinen eigenen Zugang anlegt.
+- **Enable Banking sieht die Kontodaten**, die es weiterleitet. Das steht im Einrichtungsdialog. Wer das nicht möchte,
+  bleibt beim Dateiimport.
+- comdirect sperrt den Zugang nach mehreren unbestätigten TAN-Anfragen. Klarwert zählt mit und stoppt vorher.
+- „Es verlassen nie Daten das Gerät“ gilt nur noch ohne eingerichtete Verbindung. README und SECURITY sagen das so.

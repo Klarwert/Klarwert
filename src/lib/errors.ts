@@ -27,6 +27,12 @@ export class MigrationError extends AppError {
   }
 }
 
+/** Aus dem nativen Teil kommen Fehler als Text, sonst als `Error`. */
+export const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
+/** Die Datenbank stammt aus einer neueren App. Dann hilft nur ein Update, kein Zurücksetzen. */
+export class NewerDatabaseError extends MigrationError {}
+
 export class ImportError extends AppError {
   constructor(message = "Fehler beim Importieren der Daten.", technicalDetail?: string) {
     super(message, technicalDetail);

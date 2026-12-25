@@ -1,70 +1,48 @@
+const token = (name) => `rgb(var(--${name}) / <alpha-value>)`;
+
 /** @type {import('tailwindcss').Config} */
 export default {
-  darkMode: ["class"],
+  darkMode: ["selector", '[data-theme="dark"]'],
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
   theme: {
-    container: {
-      center: true,
-      padding: "1.5rem",
-    },
     extend: {
+      // Alle Farben stehen in src/index.css, einmal für hell und einmal für dunkel.
       colors: {
-        petrol: {
-          DEFAULT: "#123138",
-          light: "#1d4750",
-        },
-        charcoal: "#262321",
-        brick: "#b6503a",
-        sage: "#6f9a6d",
-        gold: "#b79a5b",
-        slate: "#6b7a80",
-        paper: "#f3efe4",
-        card: "#fffdf8",
-
-        border: "hsl(var(--border))",
-        input: "hsl(var(--input))",
-        ring: "hsl(var(--ring))",
-        background: "hsl(var(--background))",
-        foreground: "hsl(var(--foreground))",
-        primary: {
-          DEFAULT: "#123138",
-          foreground: "#fffdf8",
-        },
-        secondary: {
-          DEFAULT: "hsl(var(--secondary))",
-          foreground: "hsl(var(--secondary-foreground))",
-        },
-        destructive: {
-          DEFAULT: "#b6503a",
-          foreground: "#fffdf8",
-        },
-        muted: {
-          DEFAULT: "hsl(var(--muted))",
-          foreground: "hsl(var(--muted-foreground))",
-        },
-        accent: {
-          DEFAULT: "hsl(var(--accent))",
-          foreground: "hsl(var(--accent-foreground))",
-        },
-        popover: {
-          DEFAULT: "hsl(var(--popover))",
-          foreground: "hsl(var(--popover-foreground))",
-        },
+        canvas: token("canvas"),
+        surface: token("surface"),
+        raised: token("raised"),
+        fill: token("fill"),
+        ink: token("ink"),
+        subtle: token("subtle"),
+        brand: token("brand"),
+        "on-brand": token("on-brand"),
+        action: token("action"),
+        "on-action": token("on-action"),
+        positive: token("positive"),
+        negative: token("negative"),
+        warning: token("warning"),
+        border: token("line"),
+        input: token("line"),
+        ring: token("brand"),
+        background: token("surface"),
+        foreground: token("ink"),
+        primary: { DEFAULT: token("action"), foreground: token("on-action") },
+        secondary: { DEFAULT: token("fill"), foreground: token("ink") },
+        destructive: { DEFAULT: token("negative"), foreground: token("on-brand") },
+        muted: { DEFAULT: token("fill"), foreground: token("subtle") },
+        accent: { DEFAULT: token("fill"), foreground: token("ink") },
+        popover: { DEFAULT: token("raised"), foreground: token("ink") },
       },
-      borderRadius: {
-        standard: "16px",
-        klein: "10px",
-        pill: "20px",
-        lg: "var(--radius)",
-        md: "calc(var(--radius) - 2px)",
-        sm: "calc(var(--radius) - 4px)",
+      borderRadius: { card: "22px", control: "12px", pill: "999px", lg: "12px", md: "10px", sm: "7px" },
+      boxShadow: {
+        card: "var(--shadow-card)",
+        raised: "var(--shadow-raised)",
       },
       fontFamily: {
-        heading: ["Fraunces", "serif"],
-        sans: ["Inter", "sans-serif"],
-        mono: ["IBM Plex Mono", "monospace"],
+        sans: ["-apple-system", "BlinkMacSystemFont", '"Segoe UI Variable Text"', '"Segoe UI"', "Inter", "Cantarell", "system-ui", "sans-serif"],
+        mono: ["ui-monospace", '"SF Mono"', "Menlo", "Consolas", "monospace"],
       },
     },
   },
   plugins: [require("tailwindcss-animate")],
-}
+};

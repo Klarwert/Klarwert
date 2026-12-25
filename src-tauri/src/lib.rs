@@ -1,33 +1,48 @@
-use keyring::Entry;
+mod backups;
+mod bank_login;
+mod database_file;
+mod http;
+mod instance;
+mod keychain;
+mod protection;
+mod removal;
+mod scalable;
+mod secret;
+#[cfg(test)]
+mod test_folder;
+mod vault;
 
-#[tauri::command]
-fn set_api_credential(key: String, secret: String) -> Result<(), String> {
-    let entry_key = Entry::new("com.aj.klarwert", "alpaca_api_key").map_err(|e| e.to_string())?;
-    entry_key.set_password(&key).map_err(|e| e.to_string())?;
-    
-    let entry_secret = Entry::new("com.aj.klarwert", "alpaca_api_secret").map_err(|e| e.to_string())?;
-    entry_secret.set_password(&secret).map_err(|e| e.to_string())?;
-    
-    Ok(())
-}
+use tauri::Manager;
 
-#[tauri::command]
-fn get_api_credential() -> Result<(String, String), String> {
-    let entry_key = Entry::new("com.aj.klarwert", "alpaca_api_key").map_err(|e| e.to_string())?;
-    let key = entry_key.get_password().unwrap_or_default();
-    
-    let entry_secret = Entry::new("com.aj.klarwert", "alpaca_api_secret").map_err(|e| e.to_string())?;
-    let secret = entry_secret.get_password().unwrap_or_default();
-    
-    Ok((key, secret))
+/// Zugangsdaten, Bankabrufe und Programme sind nur für das Hauptfenster da, nie für das
+/// Anmeldefenster mit der fremden Bankseite.
+pub(crate) fn ensure_main_window(webview: &tauri::Webview) -> Result<(), String> {
+    if webview.label() == "main" {
+        Ok(())
+    } else {
+        Err("Dieser Befehl ist nur im Hauptfenster erlaubt".to_string())
+    }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let mut context = tauri::generate_context!();
+    // Ein Entwicklungsbau bekommt eigene Daten und rührt die der installierten App nie an.
+    if cfg!(debug_assertions) {
+        context.config_mut().identifier.push_str(".dev");
+    }
+    let identifier = context.config().identifier.clone();
+    keychain::init(&identifier);
+    if let Some(code) = removal::handle_command_line(&identifier) {
+        std::process::exit(code);
+    }
+
     tauri::Builder::default()
+        .manage(protection::Unlocked::default())
+        .manage(backups::Picked::default())
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            use tauri::Manager;
             if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
                 let _ = window.set_focus();
             }
         }))
@@ -36,9 +51,38 @@ pub fn run() {
         .plugin(tauri_plugin_sql::Builder::default().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_process::init())
-        .invoke_handler(tauri::generate_handler![set_api_credential, get_api_credential])
-        .run(tauri::generate_context!())
+        .setup(|app| {
+            app.manage(instance::claim(&protection::config_folder(app.handle())?));
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            protection::protection_status,
+            protection::protection_unlock,
+            protection::protection_lock,
+            protection::protection_start_over,
+            protection::protection_set_password,
+            protection::protection_code,
+            protection::protection_encrypt_old_backups,
+            backups::create_backup,
+            backups::list_backups,
+            backups::pick_backup,
+            backups::restore_backup,
+            backups::delete_backups,
+            backups::backup_folders,
+            backups::choose_backup_folder,
+            backups::forget_backup_folder,
+            removal::removal_preview,
+            removal::remove_klarwert,
+            removal::show_klarwert_program,
+            vault::set_api_credential,
+            vault::get_api_credential,
+            vault::vault_get,
+            vault::vault_set,
+            vault::vault_delete,
+            http::http_request,
+            scalable::scalable_cli,
+            bank_login::open_bank_login
+        ])
+        .run(context)
         .expect("error while running tauri application");
 }

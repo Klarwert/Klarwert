@@ -2,7 +2,7 @@
 /**
  * Setzt die Versionsnummer synchron in allen drei Stellen, die sie kennen müssen
  * (package.json, src-tauri/tauri.conf.json, src-tauri/Cargo.toml) - eine davon zu vergessen
- * lässt den Release-Workflow inkonsistente Artefakte bauen (siehe CONTRIBUTING.md "Release-Prozess").
+ * lässt den Release-Workflow inkonsistente Artefakte bauen (siehe docs/release.md).
  *
  * Nutzung: node scripts/bump-version.mjs 0.2.0
  */

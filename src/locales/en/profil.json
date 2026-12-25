@@ -1,11 +1,11 @@
 {
-  "title": "Profile & Settings",
-  "subtitle": "Manage people, settings, backups and data.",
+  "title": "Settings",
   "tabs": {
-    "general": "General",
-    "persons": "People & Accounts",
-    "import": "Import & Quotes",
-    "system": "Data & System"
+    "allgemein": "General",
+    "haushalt": "Household",
+    "banken": "Banks & prices",
+    "sicherheit": "Security",
+    "daten": "Data & app"
   },
   "persons": {
     "title": "People",
@@ -14,76 +14,60 @@
       "child": "Child"
     },
     "birthYear": "Year of birth",
-    "kirchensteuer": "Church tax liable",
-    "bundesland": "Federal state:",
-    "aliases": "Also known as (for transfer detection)",
-    "addAlias": "Add alias",
-    "aliasHint": "Required for transfer and account detection.",
-    "add": "Add person",
+    "aliases": "Also known as",
+    "aliasHint": "If the name looks different on bank statements, for example “Vogel, A.”, add that spelling here. Klarwert then recognises transfers to yourself.",
     "remove": "Person removed",
-    "lastPersonError": "The last person cannot be removed.",
-    "ownerMatrix": "Person-account mapping",
+    "ownerMatrix": "Who owns which account?",
     "showHidden": "Show hidden accounts too",
-    "bundeslandPlaceholder": "Select federal state…",
     "aliasRemove": "Remove alias {{alias}}",
     "aliasPlaceholder": "+ Name variant",
-    "namePlaceholder": "Name of new person…",
-    "aliasMandatoryPlaceholder": "How does the name appear in bank transactions? (Required)",
-    "addBtn": "Person",
+    "addBtn": "Another person",
     "added": "Person added",
     "addError": "Error adding person: {{error}}",
-    "minOwnerError": "At least one person-owner is required.",
+    "minOwnerError": "Every account needs at least one person.",
     "account": "Account",
-    "birthYearError": "Year of birth must be between 1900 and {{year}}."
-  },
-  "settings": {
-    "title": "General",
-    "language": "Language",
-    "currency": "Currency",
-    "dateFormat": "Date format",
-    "importReminder": "Import reminder (days)"
+    "birthYearError": "Year of birth must be between 1900 and {{year}}.",
+    "name": "Name",
+    "unhide": "Show again",
+    "birthYearInfo": "Only for the “Financially free” and “Withdrawal plan” calculators, so they know how long the money should last.",
+    "addShort": "Add",
+    "roleLabel": "Adult or child",
+    "removeTitle": "Remove {{name}}?",
+    "removeText": "Accounts and transactions stay. They then belong to the remaining people only.",
+    "removeConfirm": "Remove"
   },
   "settingsCategories": {
-    "general": "General",
     "notifications": "Notifications",
-    "quotes": "Price data",
-    "experimental": "Experimental",
-    "data": "Data"
+    "look": "Appearance",
+    "tax": "Taxes"
   },
   "settingsKeys": {
     "currency": "Currency",
     "date_display_format": "Date format",
     "language": "Language",
-    "onboarding_done": "Onboarding completed",
-    "kirchensteuer_aktiv": "Church tax active",
-    "kirchensteuer_satz": "Church tax rate (%)",
-    "check_updates_on_startup": "Check for updates on startup",
-    "notification_level": "Notification level",
-    "notify_transfer_detected": "Notify on transfer detection",
-    "import_reminder_days": "Import reminder (days)",
-    "notify_contract_detected": "Notify on contract detection",
-    "quotes_enabled": "Enable quote database",
-    "quotes_provider": "Quote data provider",
-    "quotes_privacy_accepted": "Privacy policy (Quotes) accepted",
-    "db_version": "Database version",
-    "last_sync": "Last synchronization",
-    "enable_experimental_features": "Enable experimental features",
-    "dev_mode": "Developer mode"
-  },
-  "settingsDescriptions": {
-    "dev_mode": "Shows experimental features and debug information."
+    "kirchensteuer_aktiv": "I pay church tax",
+    "kirchensteuer_satz": "Church tax rate",
+    "notification_level": "Show notices",
+    "notify_transfer_detected": "Report possible transfers",
+    "import_reminder_days": "Remind me about new statements (days)",
+    "notify_contract_detected": "Report new contracts",
+    "theme": "Light or dark",
+    "privacy_mode": "Hide amounts",
+    "accent_color": "Accent colour",
+    "palette": "Colour world"
   },
   "settingsValues": {
     "notificationLevel": {
-      "all": "All warnings & hints",
-      "warning": "Warnings & Critical",
-      "critical": "Critical only",
-      "none": "No notifications"
+      "all": "All",
+      "warning": "Warnings only",
+      "critical": "Only the most important",
+      "none": "None"
     },
     "currency": {
       "EUR": "Euro (€)",
       "USD": "US Dollar ($)",
-      "CHF": "Swiss Franc (CHF)"
+      "CHF": "Swiss Franc (CHF)",
+      "GBP": "British pound (£)"
     },
     "dateFormat": {
       "ddMMyyyy": "dd.MM.yyyy (31.12.2023)",
@@ -95,75 +79,88 @@
     "language": {
       "de": "Deutsch",
       "en": "English"
+    },
+    "theme": {
+      "system": "Match system",
+      "light": "Light",
+      "dark": "Dark"
+    },
+    "churchTax": {
+      "8": "8% (Bavaria, Baden-Württemberg)",
+      "9": "9% (other states)"
+    },
+    "accent": {
+      "blue": "Blue",
+      "green": "Emerald",
+      "violet": "Violet",
+      "copper": "Copper",
+      "platinum": "Platinum",
+      "match": "Match the colour world",
+      "rose": "Rose",
+      "gold": "Gold",
+      "own": "Your own colour"
+    },
+    "palette": {
+      "night": "Night",
+      "graphite": "Graphite",
+      "champagne": "Champagne",
+      "midnight": "Midnight",
+      "amethyst": "Amethyst",
+      "copper": "Copper",
+      "coral": "Coral"
     }
   },
   "data": {
-    "title": "Data & Backup",
-    "dbPath": "Database location",
-    "dbPathHint": "The active database file. Do not delete this file to avoid data loss.",
-    "backupDir": "Local backup directory (Automatic)",
-    "backupDirHint": "Klarwert stores automatic backups here (e.g. before updates) and saves CSV exports.",
     "openFolder": "Open folder",
-    "exportJson": "Export as JSON",
-    "exportCsv": "All tables as CSV",
-    "importJson": "Import JSON backup",
-    "exportSuccess": "Backup downloaded successfully",
-    "exportCsvSuccess": "CSV export saved in Klarwert folder (Documents)",
-    "importSuccess": "Backup restored successfully",
-    "hint": "In addition to automatic backups, data can be saved in open formats at any time."
+    "exportJson": "Everything in one file",
+    "exportCsv": "As tables (CSV)",
+    "importJson": "Open a backup file",
+    "exportSuccess": "Backup saved",
+    "exportCsvSuccess": "Saved to {{path}}",
+    "hint": "Protected with its own password if you like.",
+    "restoreTitle": "Restore backup?",
+    "restoreText": "The backup from {{date}} contains {{count}} transactions. It replaces all current data. Klarwert saves a copy of the current data first.",
+    "restoreConfirm": "Restore",
+    "jsonFile": "Klarwert backup",
+    "password": "Password",
+    "passwordOptional": "Password (optional)",
+    "passwordRepeat": "Repeat password",
+    "passwordNew": "With a password nobody else can read the file. Without one it is readable by anyone.",
+    "passwordOpen": "This file is protected. Enter the password you chose when saving it.",
+    "passwordShort": "At least {{count}} characters",
+    "passwordDiffers": "The two passwords still differ.",
+    "passwordWarning": "Remember it well. Without the password the file can never be opened again.",
+    "passwordUnlock": "Open",
+    "saveEncrypted": "Save protected",
+    "saveOpen": "Save without password",
+    "dbPath": "Where your data is stored",
+    "dbPathHint": "This is where the encrypted database is. Do not change or move anything there while Klarwert is running."
   },
   "danger": {
-    "title": "Danger zone",
-    "description": "Deletes all stored data (accounts, transactions, categories, rules).",
-    "button": "Delete all data",
-    "confirmTitle": "Permanently delete all data?",
-    "confirmDescription": "Enter 'delete' to confirm resetting the app.",
-    "confirmButton": "Permanently delete",
-    "confirmInput": "delete",
-    "success": "All data has been deleted.",
-    "error": "Error deleting: {{error}}"
-  },
-  "about": {
-    "title": "About Klarwert",
-    "version": "Version {{version}} (Local Desktop Finance App)",
-    "description": "100% local, private SQLite database, no login, no cloud."
+    "title": "Klarwert on this device",
+    "description": "Start from scratch, remove the app or delete everything.",
+    "button": "Choose"
   },
   "customFields": "Custom fields",
-  "bankTemplates": "Bank templates",
+  "bankTemplates": "Bank formats",
   "communityData": {
-    "title": "Community Data",
-    "description": "Merchant categories and bank profiles, curated by the Klarwert community."
+    "title": "Community merchants and bank formats",
+    "description": "Helps Klarwert recognise transactions and statements. Nothing about you is transmitted."
   },
   "quotes": {
-    "title": "Price Data (Securities)",
-    "description": "Optional fetching of closing prices for your portfolio positions. Disabled by default."
-  },
-  "updates": {
-    "title": "App Updates"
+    "title": "Security prices",
+    "description": "For the current value and return of your portfolios."
   },
   "community": {
-    "check": "Check community update",
-    "desc": "Loads merchant categories and bank profiles from the community repo. No account data leaves your device.",
-    "available": "Available updates",
-    "bankProfiles": "Bank profiles ({{version}})",
-    "merchants": "Merchant rules ({{version}})",
-    "applyMerchants": "Check rule update",
-    "applyBankProfiles": "Apply",
-    "noDetails": "No details (format error)",
-    "noAssignment": "No assignment",
-    "preview": "Preview",
-    "hide": "Hide",
-    "merchantsSuccess": "Merchant database updated (as of {{version}}).",
-    "merchantsError": "Merchant database update failed: {{error}}",
-    "bankProfilesSuccess": "Bank profiles imported: {{parts}} (as of {{version}}).",
-    "bankProfilesError": "Bank profile update failed: {{error}}",
-    "parts": {
-      "new": "{{count}} new",
-      "updated": "{{count}} updated",
-      "skipped": "{{count}} skipped (own modification)",
-      "none": "no change"
-    },
-    "bankProfilesHint": "Bank profiles are automatically offered during the next import if the column fingerprint of your CSV file matches."
+    "found": "{{merchants}} merchants and {{banks}} bank templates, as of {{version}}",
+    "keepsOwn": "Anything you changed yourself stays as it is.",
+    "preview": "Show all",
+    "apply": "Apply",
+    "later": "Not now",
+    "success": "Merchants and bank templates are up to date.",
+    "loadError": "The community data could not be loaded. Check your internet connection and try again. ({{error}})",
+    "applyError": "The community data could not be applied: {{error}}",
+    "upToDate": "You already have the latest data."
   },
   "templates": {
     "removed": "Template removed",
@@ -172,16 +169,13 @@
     "noTemplatesFound": "The file contains no bank templates.",
     "importError": "Import failed",
     "importSuccess": "Templates imported",
-    "description": "Bank templates determine how Klarwert reads a CSV file from your bank (which column is date, amount, recipient, etc.). Built-in templates are protected – edit them to automatically create your own copy.",
-    "builtin": "Built-in",
-    "modified": "modified",
-    "columnsMapped": "columns mapped",
-    "copyAndEdit": "Copy & Edit",
-    "noneFound": "No templates available yet.",
-    "new": "New template",
+    "description": "Define what each column in your bank's file means. The built-in ones stay unchanged, editing creates a copy.",
+    "builtin": "Built in",
+    "modified": "Customised",
+    "copyAndEdit": "Customise",
+    "noneFound": "No bank formats yet.",
+    "new": "New format",
     "importFromTitle": "Bank templates from file",
-    "importPreviewTitle": "Template import preview",
-    "importPreviewDesc": "{{count}} templates found. Which ones should be saved?",
     "deleteTitle": "Delete template?",
     "deleteDesc": "\"{{name}}\" will no longer be used for automatic recognition during import.",
     "editorModal": {
@@ -220,9 +214,16 @@
       "errorNameRequired": "Please enter a name for the template.",
       "errorColumnRequired": "Please enter at least one named column.",
       "errorRolesRequired": "At least 'Date' and 'Amount' must be assigned to a column."
-    }
+    },
+    "columnsMapped_one": "{{count}} column assigned",
+    "columnsMapped_other": "{{count}} columns assigned"
   },
   "customFieldsManager": {
+    "empty": "No custom fields yet.",
+    "type": "Type: {{type}}",
+    "hint": "Extra details for transactions. They are created during import when you take over a column as a custom field.",
+    "deleteConfirm": "All values you have entered there will be lost.",
+    "deleteTitle": "Delete field “{{name}}”?",
     "dataTypes": {
       "text": "Text",
       "integer": "Integer",
@@ -230,59 +231,81 @@
       "boolean": "Yes/No",
       "date": "Date",
       "datetime": "Date + time"
-    },
-    "empty": "No custom fields yet. Fields are created during import from columns you mark as \"Import as extra field\".",
-    "type": "Type: {{type}}",
-    "hint": "New fields are created automatically when you mark columns as \"Import as extra field\" during file import.",
-    "deleteConfirm": "Really delete this field? All associated data will be lost."
+    }
   },
   "quoteSettings": {
-    "loading": "Loading…",
-    "privacyTitle": "Privacy notice – please read",
-    "privacyNote": "Quote requests are cached in the local database. Fetching happens at most once per day per security. This is the only optional network access this app makes – all other data stays exclusively on your device.",
-    "acceptAndEnable": "I understand – Enable",
+    "privacyTitle": "Load prices automatically?",
+    "privacyNote": "Klarwert loads them on the schedule above, every four hours at most, and stores them on your device.",
+    "acceptAndEnable": "Turn on",
     "cancel": "Cancel",
-    "title": "Automatic quote data",
-    "activeStatus": "Active — {{provider}}",
-    "disabledStatus": "Disabled — quotes are maintained manually",
-    "disable": "Disable",
-    "enable": "Enable",
-    "enabledToast": "Quote data enabled.",
-    "disabledToast": "Quote data disabled.",
+    "title": "Load prices automatically",
     "settingsSavedToast": "Quote settings saved.",
     "providerLabel": "Data provider",
-    "alpacaSignup": "Create a free Alpaca account",
     "apiKeyLabel": "API Key ID",
     "apiSecretLabel": "API Secret Key",
-    "apiKeyStorageNote": "API key and secret are stored in the macOS Keychain – not in the app database.",
-    "saveSettings": "Save settings",
+    "apiKeyStorageNote": "Both keys are stored encrypted on this device, never in backups.",
+    "saveSettings": "Save access",
     "providers": {
       "yahoo": {
         "label": "Yahoo Finance",
-        "description": "Free, no registration required. Uses the public Yahoo Finance data service (the same endpoints as the open-source yfinance Python package).",
-        "privacyNote": "Only security identifiers (ISIN/ticker) are sent to Yahoo Finance - no quantities, no portfolio values, no account details."
+        "description": "Free, no sign-up. Yahoo offers no official interface for this and its terms do not provide for automated requests. Loading can fail.",
+        "privacyNote": "Yahoo learns your IP address and which securities you hold, but no quantities, amounts or account data."
       },
       "alpaca": {
         "label": "Alpaca Markets",
-        "description": "Real-time and historical price data. Requires a free Alpaca account and API key/secret (BYOA - Bring Your Own Account).",
-        "privacyNote": "Only ticker symbols are sent to Alpaca Markets - no quantities, no account data. Alpaca stores API usage data per its own privacy policy."
-      },
-      "manual": {
-        "label": "Manual entry",
-        "description": "No network access. Prices are maintained entirely manually.",
-        "privacyNote": "No network access. No data leaves the device."
+        "description": "US prices in dollars. Needs a free Alpaca account and only makes sense if your currency is the US dollar.",
+        "privacyNote": "Alpaca learns your IP address and which securities you hold, but no quantities, amounts or account data."
       }
     }
   },
   "updateChecker": {
-    "autoCheckLabel": "Check automatically on startup",
-    "autoCheckHint": "Asks GitHub once on startup whether a newer version is available.",
-    "checkButton": "Check for updates",
+    "autoCheckLabel": "Look for updates automatically",
+    "autoCheckHint": "Asks GitHub for new versions at start and fetches new merchants and bank formats once a week. Nothing about you is transmitted.",
+    "checkButton": "Check",
     "checkUnavailable": "Update check currently unavailable (e.g. no internet connection).",
     "upToDate": "You're on the latest version.",
     "versionAvailable": "Version {{version}} is available.",
-    "installing": "Installing…",
-    "downloadAndInstall": "Download and install",
-    "updateFailed": "Update failed: {{error}}"
+    "download": "Go to download",
+    "title": "Updates",
+    "app": "Klarwert {{version}}",
+    "appHint": "Klarwert never installs anything by itself, it only shows you the download.",
+    "checking": "Checking …"
+  },
+  "more": "Advanced",
+  "settingsHints": {
+    "privacy_mode": "For example on the go or while sharing your screen.",
+    "currency": "Only changes the symbol. Klarwert does not convert anything.",
+    "import_reminder_days": "Counted from an account's last transaction.",
+    "kirchensteuer_aktiv": "For the tax on dividends and gains in the portfolio and the calculators."
+  },
+  "backup": {
+    "autoTitle": "Automatic backups",
+    "autoText": "Encrypted copies of your data that take you back to an earlier state at any time.",
+    "interval": "Back up automatically",
+    "intervals": {
+      "daily": "Daily",
+      "weekly": "Weekly",
+      "off": "Only before updates"
+    },
+    "last": "Last on {{date}} at {{time}}",
+    "never": "No backup yet",
+    "now": "Back up now",
+    "done": "Backed up",
+    "keepInfo": "Klarwert keeps the last ten backups plus one from each month for a year. It adds one before every update and every restore.",
+    "folder": "Second copy in a folder of your choice",
+    "folderHint": "Protects you if your computer breaks. For example in your cloud or on a USB stick. Nobody can read it there.",
+    "folderChoose": "Choose folder",
+    "folderChange": "Change",
+    "folderForget": "Stop using",
+    "folderMissing": "Not available right now. Is the stick plugged in, is the cloud connected?",
+    "copyFailed": "Backed up, but the second copy failed. Is the folder available?",
+    "restoreAuto": "Restore a backup",
+    "choose": "Choose",
+    "fileTitle": "Backup to take with you",
+    "fileText": "For moving to another computer or for safekeeping. Credentials are never included.",
+    "saveFile": "Save",
+    "openFile": "Open file",
+    "openHint": "You see what is in the file before it replaces anything.",
+    "csvHint": "Each table as its own file, readable in Excel and Numbers. The files are not encrypted."
   }
 }

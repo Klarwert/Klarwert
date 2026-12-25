@@ -1,16 +1,22 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  CheckCheck,
   ChevronDown,
+  ChevronLeft,
   ChevronUp,
   ChevronsUpDown,
+  Columns3,
   Download,
   Filter,
   History,
+  MoreHorizontal,
   Plus,
   Sparkles,
   X,
 } from "lucide-react";
+import { PageHeader } from "@/components/PageHeader";
+import { InfoTooltip } from "@/components/InfoTooltip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -25,11 +31,21 @@ import {
   ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from "@/components/ui/context-menu";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { PeriodSwitcher } from "@/components/PeriodSwitcher";
-import { ColumnVisibilityPopover } from "@/components/ColumnVisibilityPopover";
-import { CORE_OPTIONAL_COLUMNS, buildDynamicOptionalColumns, useColumnVisibility } from "@/hooks/useColumnVisibility";
+import { CORE_OPTIONAL_COLUMNS, buildDynamicOptionalColumns, columnLabel, useColumnVisibility } from "@/hooks/useColumnVisibility";
 import { getPeriodRange } from "@/lib/periods";
+import { useNavigationStore } from "@/stores/navigationStore";
 import { usePeriodStore } from "@/stores/periodStore";
 import { useGlobalFilterStore } from "@/stores/globalFilterStore";
 import { useAssets } from "@/hooks/useAssets";
@@ -43,6 +59,7 @@ import { addTransactionsToCollection } from "@/db/repositories/collections";
 import {
   confirmTransferPair,
   countTransactions,
+  getTransactionTotals,
   dismissTransferPair,
   listTransactions,
   type TransactionFilter,
@@ -52,17 +69,21 @@ import { getCurrentBalances } from "@/db/repositories/networth";
 import { listHistory, undoSoftDelete } from "@/db/repositories/historyLog";
 import { TransferSuggestionPopover } from "@/features/transaktionen/components/TransferSuggestionPopover";
 import { applyBulkFieldUpdate, undoBulkFieldUpdate, undoBulkJoinAdd } from "@/lib/transactionBulkActions";
+import { kindOf, setTransactionKind, type TransactionKind } from "@/lib/transactionKind";
+import { KIND_TOAST, offerToRemember } from "@/features/transaktionen/rememberKind";
 import { cn } from "@/lib/utils";
-import { formatEur } from "@/lib/money";
+import { formatEur, formatEurSigned } from "@/lib/money";
 import { formatDate } from "@/lib/dates";
 import { useSettingsStore } from "@/stores/settingsStore";
-import { toCsv, downloadCsv } from "@/lib/csv";
+import { saveCsv, toCsv } from "@/lib/csv";
+import { showErrorToast } from "@/lib/errorToast";
 import { useTranslation } from "react-i18next";
 import { TransactionDrawer } from "@/features/transaktionen/components/TransactionDrawer";
 import { CreateTransactionModal } from "@/features/transaktionen/components/CreateTransactionModal";
 import {
   DetailFilterModal,
   EMPTY_DETAIL_FILTER,
+  TRISTATE_KEYS,
   type DetailFilterState,
 } from "@/features/transaktionen/components/DetailFilterModal";
 import { BulkActionBar } from "@/features/transaktionen/components/BulkActionBar";
@@ -88,6 +109,26 @@ function extraField(t: TransactionWithTags, key: string): string {
   }
 }
 
+interface SortHeaderProps {
+  column: SortBy;
+  label: string;
+  sortBy: SortBy;
+  sortDir: "asc" | "desc";
+  onSort: (column: SortBy) => void;
+  alignRight?: boolean;
+}
+
+function SortHeader({ column, label, sortBy, sortDir, onSort, alignRight }: SortHeaderProps) {
+  const active = sortBy === column;
+  return (
+    <th className="p-0" aria-sort={active ? (sortDir === "asc" ? "ascending" : "descending") : undefined}>
+      <button type="button" onClick={() => onSort(column)} className={cn("flex w-full items-center gap-1 rounded-control p-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50", alignRight && "justify-end")}>
+        {label} <SortIcon active={active} dir={sortDir} />
+      </button>
+    </th>
+  );
+}
+
 export function TransaktionenPage() {
   const { t } = useTranslation(["transaktionen", "app", "kategorien"]);
   const queryClient = useQueryClient();
@@ -108,6 +149,12 @@ export function TransaktionenPage() {
   }
   const { visible: visibleColumns, toggle: toggleColumn } = useColumnVisibility();
 
+  const target = useNavigationStore((s) => s.target);
+  const origin = useNavigationStore((s) => s.origin);
+  const back = useNavigationStore((s) => s.back);
+  const clearTarget = useNavigationStore((s) => s.clearTarget);
+  const allTime = target !== null && !target.period;
+
   const [search, setSearch] = useState("");
   const [quickUnkategorisiert, setQuickUnkategorisiert] = useState(false);
   const [quickUngeprueft, setQuickUngeprueft] = useState(false);
@@ -127,11 +174,12 @@ export function TransaktionenPage() {
 
   const period = getPeriodRange(periodType, new Date(`${periodAnchorIso}T00:00:00`));
   const usingCustomRange = !!(detailFilter.customDateFrom && detailFilter.customDateTo);
-  const dateFrom = usingCustomRange ? detailFilter.customDateFrom : period.from;
-  const dateTo = usingCustomRange ? detailFilter.customDateTo : period.to;
+  const dateFrom = usingCustomRange ? detailFilter.customDateFrom : allTime ? undefined : period.from;
+  const dateTo = usingCustomRange ? detailFilter.customDateTo : allTime ? undefined : period.to;
 
   const filter: TransactionFilter = useMemo(
     () => ({
+      scope: target?.scope,
       assetId: selectedAccountId,
       personId: selectedPersonId,
       dateFrom,
@@ -157,6 +205,7 @@ export function TransaktionenPage() {
       limit,
     }),
     [
+      target,
       selectedAccountId,
       selectedPersonId,
       dateFrom,
@@ -181,10 +230,11 @@ export function TransaktionenPage() {
     () => [...CORE_OPTIONAL_COLUMNS, ...buildDynamicOptionalColumns(transactions)],
     [transactions],
   );
-  const { data: totalCount } = useQuery({
+  const { data: totals } = useQuery({
     queryKey: ["transactions-count", filter],
-    queryFn: () => countTransactions({ ...filter, limit: undefined, offset: undefined }),
+    queryFn: () => getTransactionTotals(filter),
   });
+  const totalCount = totals?.count ?? 0;
   const { data: uncategorizedCount } = useQuery({
     queryKey: ["uncategorized-count", selectedAccountId, selectedPersonId, dateFrom, dateTo],
     queryFn: () =>
@@ -250,8 +300,24 @@ export function TransaktionenPage() {
       .join(", ");
   }
 
-  function handleExportCsv() {
-    if (!transactions) return;
+  async function changeKind(tx: TransactionWithTags, kind: TransactionKind) {
+    await setTransactionKind([tx.id], kind, tx.sparzweck_id, t(KIND_TOAST[kind]));
+    invalidate();
+    if (kind === "normal") toast(t(KIND_TOAST[kind]));
+    else offerToRemember(tx, kind);
+  }
+
+  async function confirmAllSuggestions() {
+    const all = await listTransactions({ ...filter, limit: undefined });
+    await applyBulkFieldUpdate(all.map((tx) => tx.id), { transfer_status: "confirmed" }, t("transaktionen:transferSuggestion.confirm"));
+    invalidate();
+    toast.success(t("transaktionen:transferSuggestion.confirmedAll", { count: all.length }));
+    if (origin) back();
+  }
+
+  async function handleExportCsv() {
+    // Alle Treffer, nicht nur die gerade geladenen Zeilen.
+    const all = await listTransactions({ ...filter, limit: undefined });
     const optionalCols = optionalColumns.filter((c) => visibleColumns.has(c.key));
     const headers = [
       t("transaktionen:columns.date"),
@@ -264,7 +330,7 @@ export function TransaktionenPage() {
       "Flags",
       ...optionalCols.map((c) => c.label),
     ];
-    const rows = transactions.map((tx) => [
+    const rows = all.map((tx) => [
       tx.booking_date,
       assetName(tx.asset_id),
       tx.counterparty,
@@ -277,14 +343,26 @@ export function TransaktionenPage() {
         .join(", "),
       ...optionalCols.map((c) => (c.key === "tags" ? tagNames(tx) : extraField(tx, c.key))),
     ]);
-    downloadCsv(`transaktionen_${dateFrom}_${dateTo}.csv`, toCsv(headers, rows));
+    await saveCsv(`transaktionen_${dateFrom && dateTo ? `${dateFrom}_${dateTo}` : t("transaktionen:allTime")}`, toCsv(headers, rows));
   }
 
   const activeChips: { label: string; clear: () => void }[] = [];
+  if (target) activeChips.push({ label: target.label, clear: clearTarget });
   if (detailFilter.categoryId) {
     activeChips.push({
       label: `${t("app:common.category")}: ${categoryLabel(detailFilter.categoryId)}`,
       clear: () => setDetailFilter((f) => ({ ...f, categoryId: null })),
+    });
+  }
+  const tag = tags?.find((candidate) => candidate.id === detailFilter.tagId);
+  if (tag) activeChips.push({ label: `${t("app:common.tags")}: ${tag.name}`, clear: () => setDetailFilter((f) => ({ ...f, tagId: null })) });
+  const purpose = sparzweckLabel(detailFilter.sparzweckId);
+  if (purpose) activeChips.push({ label: `${t("transaktionen:filter.savingsGoal")}: ${purpose}`, clear: () => setDetailFilter((f) => ({ ...f, sparzweckId: null })) });
+  for (const key of TRISTATE_KEYS) {
+    if (detailFilter[key] === "all") continue;
+    activeChips.push({
+      label: `${t(detailFilter[key] === "only" ? "app:common.only" : "app:common.without")}: ${t(`transaktionen:filter.flags.${key}`)}`,
+      clear: () => setDetailFilter((f) => ({ ...f, [key]: "all" })),
     });
   }
   if (detailFilter.amountMin || detailFilter.amountMax) {
@@ -305,23 +383,24 @@ export function TransaktionenPage() {
 
   return (
     <div className="space-y-4 pb-20">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-heading text-xl text-charcoal">{t("transaktionen:title")}</h1>
-          <div className="mt-1 flex items-center gap-2 text-sm text-slate">
-            <span>{t("transaktionen:totalCount", { count: totalCount ?? 0 })}</span>
-            {filteredBalance !== null && filteredBalance !== undefined && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="num">{formatEur(filteredBalance)}</span>
-              </>
-            )}
-            <span aria-hidden="true">·</span>
-            <span>{uncategorizedCount ?? 0} {t("transaktionen:quickFilters.uncategorized").toLowerCase()}</span>
-          </div>
-        </div>
-        <PeriodSwitcher scope="transaktionen" />
-      </div>
+      {origin && (
+        <Button variant="ghost" size="sm" className="-ml-2 text-brand" onClick={back} aria-label={t("app:common.backTo", { page: t(`app:nav.${origin}`) })}>
+          <ChevronLeft className="mr-0.5 size-4" />
+          {t(`app:nav.${origin}`)}
+        </Button>
+      )}
+      <PageHeader
+        title={target?.label ?? t("transaktionen:title")}
+        details={[
+          t("transaktionen:totalCount", { count: totalCount }),
+          totalCount > 0 && `${t("transaktionen:sum")} ${formatEurSigned(totals?.sumCents ?? 0)}`,
+          allTime && t("transaktionen:allTime"),
+          !target && filteredBalance !== null && filteredBalance !== undefined && `${t("transaktionen:columns.balance")} ${formatEur(filteredBalance)}`,
+          !target && !!uncategorizedCount && `${uncategorizedCount} ${t("transaktionen:quickFilters.uncategorized").toLowerCase()}`,
+        ]}
+      >
+        {!allTime && <PeriodSwitcher scope="transaktionen" />}
+      </PageHeader>
 
       <div className="flex flex-wrap items-center gap-2">
         <Input
@@ -331,27 +410,62 @@ export function TransaktionenPage() {
           className="max-w-xs"
         />
         <Button variant="ghost" size="sm" onClick={() => setFilterModalOpen(true)}>
-          <Filter className="mr-1.5 size-4" />
+          <Filter />
           {t("app:common.filter")}
-        </Button>
-        <Button variant="ghost" size="sm" onClick={handleExportCsv}>
-          <Download className="mr-1.5 size-4" />
-          {t("app:common.export")} CSV
-        </Button>
-        <Button size="sm" onClick={() => setCreateOpen(true)}>
-          <Plus className="mr-1.5 size-4" />
-          {t("transaktionen:newTransaction")}
         </Button>
         {(uncategorizedCount ?? 0) > 0 && (
           <Button size="sm" variant="ghost" onClick={() => setAufraeumOpen(true)}>
-            <Sparkles className="mr-1.5 size-4" />
+            <Sparkles />
             {uncategorizedCount} {t("transaktionen:aufraeumen").toLowerCase()}
           </Button>
         )}
-        <Button variant="ghost" size="icon" aria-label="Änderungsverlauf" onClick={() => setHistoryOpen(true)}>
-          <History className="size-4" />
-        </Button>
-        <ColumnVisibilityPopover columns={optionalColumns} visible={visibleColumns} onToggle={toggleColumn} />
+        {target?.scope.suggestedTransfers && totalCount > 0 && (
+          <Button size="sm" variant="ghost" onClick={() => void confirmAllSuggestions().catch((e: unknown) => showErrorToast(e instanceof Error ? e : String(e)))}>
+            <CheckCheck />
+            {t("transaktionen:transferSuggestion.confirmAll")}
+          </Button>
+        )}
+        <div className="ml-auto flex items-center gap-1">
+          <Button size="sm" variant="secondary" onClick={() => setCreateOpen(true)}>
+            <Plus />
+            {t("transaktionen:newTransaction")}
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" aria-label={t("app:common.more")} title={t("app:common.more")}>
+                <MoreHorizontal className="size-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => void handleExportCsv().catch((e: unknown) => showErrorToast(e instanceof Error ? e : String(e)))}>
+                <Download className="mr-2 size-4" />
+                {t("app:common.export")}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setHistoryOpen(true)}>
+                <History className="mr-2 size-4" />
+                {t("historyPanel.title")}
+              </DropdownMenuItem>
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger>
+                  <Columns3 className="mr-2 size-4" />
+                  {t("transaktionen:columnVisibility.title")}
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>
+                  {optionalColumns.map((column) => (
+                    <DropdownMenuCheckboxItem
+                      key={column.key}
+                      checked={visibleColumns.has(column.key)}
+                      onCheckedChange={() => toggleColumn(column.key)}
+                      onSelect={(e) => e.preventDefault()}
+                    >
+                      {columnLabel(t, column)}
+                    </DropdownMenuCheckboxItem>
+                  ))}
+                </DropdownMenuSubContent>
+              </DropdownMenuSub>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -366,29 +480,30 @@ export function TransaktionenPage() {
             type="button"
             onClick={chip.toggle}
             className={`rounded-pill border px-3 py-1 text-xs ${
-              chip.active ? "border-petrol bg-petrol text-card" : "border-border text-slate"
+              chip.active ? "border-brand bg-brand text-on-brand" : "border-border text-subtle"
             }`}
           >
             {chip.label}
           </button>
         ))}
+        <InfoTooltip text={t("transaktionen:quickFilters.info")} />
         {activeChips.map((chip) => (
           <span
             key={chip.label}
-            className="flex items-center gap-1 rounded-pill border border-petrol bg-petrol/10 px-3 py-1 text-xs text-petrol"
+            className="flex items-center gap-1 rounded-pill border border-brand bg-brand/10 px-3 py-1 text-xs text-brand"
           >
             {chip.label}
-            <button type="button" onClick={chip.clear} aria-label={`Filter ${chip.label} entfernen`}>
+            <button type="button" onClick={chip.clear} aria-label={t("transaktionen:filter.remove", { label: chip.label })}>
               <X className="size-3" />
             </button>
           </span>
         ))}
       </div>
 
-      {isLoading && <p className="text-sm text-slate">{t("app:common.loading")}</p>}
+      {isLoading && <p className="text-sm text-subtle">{t("app:common.loading")}</p>}
 
       {!isLoading && (!transactions || transactions.length === 0) && (
-        <p className="text-sm text-slate">
+        <p className="text-sm text-subtle">
           {search || activeChips.length > 0 || quickUnkategorisiert || quickUngeprueft || quickTransfers || quickSparen
             ? t("app:common.none")
             : t("transaktionen:noResults")}
@@ -396,11 +511,11 @@ export function TransaktionenPage() {
       )}
 
       {!isLoading && transactions && transactions.length > 0 && (
-        <div className="overflow-x-auto rounded-standard border border-border bg-card">
+        <div className="overflow-x-auto card">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-border text-left text-xs text-slate">
-                <th className="sticky left-0 z-10 w-10 bg-card p-2">
+              <tr className="border-b border-border text-left text-xs text-subtle">
+                <th className="sticky left-0 z-10 w-10 bg-surface p-2">
                   <Checkbox
                     checked={allSelected}
                     onCheckedChange={(checked) =>
@@ -408,26 +523,10 @@ export function TransaktionenPage() {
                     }
                   />
                 </th>
-                <th className="cursor-pointer p-2" onClick={() => toggleSort("booking_date")}>
-                  <span className="flex items-center gap-1">
-                    {t("transaktionen:sort.date")} <SortIcon active={sortBy === "booking_date"} dir={sortDir} />
-                  </span>
-                </th>
-                <th className="cursor-pointer p-2" onClick={() => toggleSort("counterparty")}>
-                  <span className="flex items-center gap-1">
-                    {t("transaktionen:sort.counterparty")} <SortIcon active={sortBy === "counterparty"} dir={sortDir} />
-                  </span>
-                </th>
-                <th className="cursor-pointer p-2" onClick={() => toggleSort("category_id")}>
-                  <span className="flex items-center gap-1">
-                    {t("transaktionen:sort.category")} <SortIcon active={sortBy === "category_id"} dir={sortDir} />
-                  </span>
-                </th>
-                <th className="cursor-pointer p-2 text-right" onClick={() => toggleSort("amount_cents")}>
-                  <span className="flex items-center justify-end gap-1">
-                    {t("transaktionen:sort.amount")} <SortIcon active={sortBy === "amount_cents"} dir={sortDir} />
-                  </span>
-                </th>
+                <SortHeader column="booking_date" label={t("transaktionen:sort.date")} sortBy={sortBy} sortDir={sortDir} onSort={toggleSort} />
+                <SortHeader column="counterparty" label={t("transaktionen:sort.counterparty")} sortBy={sortBy} sortDir={sortDir} onSort={toggleSort} />
+                <SortHeader column="category_id" label={t("transaktionen:sort.category")} sortBy={sortBy} sortDir={sortDir} onSort={toggleSort} />
+                <SortHeader column="amount_cents" label={t("transaktionen:sort.amount")} sortBy={sortBy} sortDir={sortDir} onSort={toggleSort} alignRight />
                 {visibleOptionalColumns.map((c) => (
                   <th key={c.key} className="whitespace-nowrap p-2">
                     {c.label}
@@ -442,12 +541,22 @@ export function TransaktionenPage() {
                     <tr
                       key={tx.id}
                       className={cn(
-                        "group border-b border-border transition-colors hover:bg-accent/50",
+                        "group border-b border-border transition-colors hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50",
                         tx.is_deleted ? "opacity-50" : "",
                       )}
+                      tabIndex={0}
                       onClick={() => setDrawerTx(tx)}
+                      onKeyDown={(e) => {
+                        if (e.target !== e.currentTarget) return;
+                        if (e.key !== "Enter" && e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+                        // Sonst träfe dasselbe Enter gleich noch den ersten Knopf der Buchungsdetails.
+                        e.preventDefault();
+                        if (e.key === "Enter") return setDrawerTx(tx);
+                        const next = e.key === "ArrowDown" ? e.currentTarget.nextElementSibling : e.currentTarget.previousElementSibling;
+                        if (next instanceof HTMLElement) next.focus();
+                      }}
                     >
-                      <td className="sticky left-0 z-10 bg-card p-2" onClick={(e) => e.stopPropagation()}>
+                      <td className="sticky left-0 z-10 bg-surface p-2" onClick={(e) => e.stopPropagation()}>
                         <Checkbox
                           checked={selectedIds.includes(tx.id)}
                           onCheckedChange={(checked) =>
@@ -459,7 +568,7 @@ export function TransaktionenPage() {
                       </td>
                       <td className="p-2">{formatDate(tx.booking_date, dateDisplayFormat)}</td>
                       <td className="p-2">{tx.counterparty}</td>
-                      <td className="p-2 text-slate">
+                      <td className="p-2 text-subtle">
                         {(() => {
                           // Transfer-/Sparen-Status steuert die Darstellung der Kategorie-Zelle statt
                           // eines separaten Empfänger-Spalten-Badges (Bugfix-Runde 3, Punkt 3). Die
@@ -478,7 +587,7 @@ export function TransaktionenPage() {
                             );
                           }
                           if (tx.is_transfer === 1 && tx.transfer_status === "confirmed") {
-                            return <Badge className="bg-sage text-card hover:bg-sage">{label}</Badge>;
+                            return <Badge className="bg-positive/15 text-positive hover:bg-positive/15">{label}</Badge>;
                           }
                           return label;
                         })()}
@@ -496,7 +605,7 @@ export function TransaktionenPage() {
                         else val = extraField(tx, c.key);
                         
                         return (
-                          <td key={c.key} className="whitespace-nowrap p-2 text-slate max-w-[200px] truncate" title={val}>
+                          <td key={c.key} className="whitespace-nowrap p-2 text-subtle max-w-[200px] truncate" title={val}>
                             {val}
                           </td>
                         );
@@ -516,7 +625,7 @@ export function TransaktionenPage() {
                                 void applyBulkFieldUpdate(
                                   [tx.id],
                                   { category_id: c.id, categorization_source: "manual" },
-                                  "Kategorie zugewiesen",
+                                  t("transaktionen:bulkActions.toastCategoryAssigned"),
                                 ).then(invalidate)
                               }
                             >
@@ -538,12 +647,16 @@ export function TransaktionenPage() {
                         ))}
                       </ContextMenuSubContent>
                     </ContextMenuSub>
-                    <ContextMenuItem onClick={() => void applyBulkFieldUpdate([tx.id], { is_transfer: 1 }, "Als Transfer markiert").then(invalidate)}>
-                      {t("transaktionen:bulkActions.markTransfer")}
-                    </ContextMenuItem>
-                    <ContextMenuItem onClick={() => void applyBulkFieldUpdate([tx.id], { is_saving: 1 }, "Als Sparen markiert").then(invalidate)}>
-                      {t("transaktionen:bulkActions.markSaving")}
-                    </ContextMenuItem>
+                    <ContextMenuSub>
+                      <ContextMenuSubTrigger>{t("transaktionen:kind.label")}</ContextMenuSubTrigger>
+                      <ContextMenuSubContent>
+                        {(["normal", "transfer", "saving"] as const).map((kind) => (
+                          <ContextMenuItem key={kind} disabled={kindOf(tx) === kind} onClick={() => void changeKind(tx, kind)}>
+                            {t(`transaktionen:kind.${kind}`)}
+                          </ContextMenuItem>
+                        ))}
+                      </ContextMenuSubContent>
+                    </ContextMenuSub>
                     <ContextMenuSub>
                       <ContextMenuSubTrigger>{t("transaktionen:bulkActions.addToCollection")}</ContextMenuSubTrigger>
                       <ContextMenuSubContent>
@@ -558,8 +671,8 @@ export function TransaktionenPage() {
                       </ContextMenuSubContent>
                     </ContextMenuSub>
                     <ContextMenuSeparator />
-                    <ContextMenuItem onClick={() => void applyBulkFieldUpdate([tx.id], { exclude_from_stats: 1 }, "Aus Statistik entfernt").then(invalidate)}>
-                      Aus Statistik entfernen
+                    <ContextMenuItem onClick={() => void applyBulkFieldUpdate([tx.id], { exclude_from_stats: 1 }, t("transaktionen:bulkActions.toastRemovedFromStats")).then(invalidate)}>
+                      {t("transaktionen:bulkActions.removeFromStatsButton")}
                     </ContextMenuItem>
                   </ContextMenuContent>
                 </ContextMenu>
@@ -611,13 +724,13 @@ export function TransaktionenPage() {
           </SheetHeader>
           <div className="mt-4 space-y-2">
             {(historyEntries ?? []).map((entry) => (
-              <div key={entry.id} className="rounded-klein border border-border p-2 text-xs">
-                <div className="text-charcoal">{entry.description}</div>
-                <div className="mt-0.5 text-slate">{entry.created_at}</div>
+              <div key={entry.id} className="rounded-control border border-border p-2 text-xs">
+                <div className="text-ink">{entry.description}</div>
+                <div className="mt-0.5 text-subtle">{entry.created_at}</div>
                 {entry.is_undoable === 1 && UNDOABLE_ACTION_TYPES.has(entry.action_type) && (
                   <button
                     type="button"
-                    className="mt-1 text-petrol underline"
+                    className="mt-1 text-brand underline"
                     onClick={() => {
                       void (async () => {
                         const payload = JSON.parse(entry.payload_json);
@@ -644,7 +757,7 @@ export function TransaktionenPage() {
               </div>
             ))}
             {(!historyEntries || historyEntries.length === 0) && (
-              <p className="text-sm text-slate">{t("historyPanel.empty")}</p>
+              <p className="text-sm text-subtle">{t("historyPanel.empty")}</p>
             )}
           </div>
         </SheetContent>

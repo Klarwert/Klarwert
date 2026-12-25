@@ -1,8 +1,14 @@
 <svg viewBox="0 0 256 256" xmlns="http://www.w3.org/2000/svg">
-  <!-- Klarwert App-Icon: petrolfarbene Kachel, drei Zeilen als reduziertes Kontoauszug-/Ledger-Motiv,
-       unterste Zeile (das "Ergebnis") in Sage – ruhig, geometrisch, ohne Text, gut lesbar ab 16px. -->
-  <rect x="0" y="0" width="256" height="256" rx="56" fill="#123138"/>
-  <rect x="74" y="81"  width="108" height="22" rx="11" fill="#f3efe4"/>
-  <rect x="74" y="117" width="84"  height="22" rx="11" fill="#f3efe4" opacity="0.72"/>
-  <rect x="74" y="153" width="60"  height="22" rx="11" fill="#6f9a6d"/>
+  <!-- Drei Zeilen eines Kontoauszugs, die letzte ist das Ergebnis. Aus dieser Datei entstehen auch
+       die App-Symbole in src-tauri/icons, siehe docs/release.md. -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9178ec"/>
+      <stop offset="1" stop-color="#5a3dbe"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="57" fill="url(#tile)"/>
+  <rect x="62" y="75" width="132" height="26" rx="13" fill="#fff"/>
+  <rect x="62" y="115" width="102" height="26" rx="13" fill="#fff" opacity="0.62"/>
+  <rect x="62" y="155" width="72" height="26" rx="13" fill="#f2d093"/>
 </svg>

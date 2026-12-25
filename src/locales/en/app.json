@@ -3,6 +3,7 @@
   "nav": {
     "uebersicht": "Overview",
     "vermoegen": "Net Worth",
+    "depot": "Portfolio",
     "transaktionen": "Transactions",
     "kategorien": "Categories",
     "vertraege": "Contracts",
@@ -10,10 +11,16 @@
     "budgets": "Budgets",
     "steuer": "Tax",
     "rechner": "Calculator",
-    "erfassen": "Track",
-    "ordnen": "Organize",
     "planen": "Plan",
-    "haushalt": "Household"
+    "haushalt": "Household",
+    "werkzeuge": "Tools",
+    "label": "Main navigation",
+    "einstellungen": "Settings for {{name}}",
+    "profil": "Settings",
+    "feedback": "Feedback",
+    "collapse": "Collapse sidebar",
+    "expand": "Expand sidebar",
+    "home": "Go to overview"
   },
   "common": {
     "save": "Save",
@@ -39,7 +46,7 @@
     "back": "Back",
     "next": "Next",
     "create": "Create",
-    "import": "Import",
+    "import": "Get new data",
     "export": "Export",
     "actions": "Actions",
     "name": "Name",
@@ -58,25 +65,25 @@
     "without": "Without",
     "selectAccount": "Select account",
     "invalidAmount": "Invalid amount",
-    "amountNotZero": "Amount cannot be 0"
+    "amountNotZero": "Amount cannot be 0",
+    "allCategories": "All categories",
+    "backTo": "Back to {{page}}",
+    "showTransactions": "Show transactions",
+    "showAll": "Show all",
+    "explain": "Explanation",
+    "today": "today",
+    "timeOn": "{{day}}, {{time}}"
   },
   "globalbar": {
+    "hideAmounts": "Hide amounts",
+    "showAmounts": "Show amounts",
     "allAccounts": "All accounts",
     "allPersons": "All persons",
-    "accountFilter": "Account filter",
-    "personFilter": "Person filter",
-    "filterHint": "Filters all displayed amounts and lists. Master data (categories, rules, settings) always remain fully visible."
-  },
-  "currency": {
-    "eur": "Euro (€)",
-    "usd": "US Dollar ($)",
-    "chf": "Swiss Franc (CHF)"
-  },
-  "date": {
-    "today": "Today",
-    "yesterday": "Yesterday",
-    "bookingDate": "Booking date",
-    "valueDate": "Value date"
+    "accountFilter": "Account",
+    "personFilter": "Person",
+    "filterHint": "Filter by account or person",
+    "filter": "Filter",
+    "removeFilter": "Remove filter “{{name}}”"
   },
   "errors": {
     "loadFailed": "Failed to load",
@@ -88,84 +95,135 @@
     "invalidJson": "Invalid JSON format: {{error}}"
   },
   "import": {
-    "title": "Import",
-    "file": {
-      "title": "Select file",
-      "dragDrop": "Drag and drop file here or select (.csv, .xlsx, ≤20 MB)",
-      "errorFormat": "Only .csv or .xlsx are supported.",
-      "errorSize": "File is larger than 20 MB.",
-      "otherFile": "Select different file"
-    },
-    "mapping": {
-      "coreRoles": "Core fields",
-      "bankRoles": "Additional bank fields",
-      "extraRoles": "Import as extra field",
-      "ignore": "Ignore",
-      "type": {
-        "text": "Text",
-        "integer": "Integer",
-        "decimal": "Decimal",
-        "boolean": "Yes/No",
-        "date": "Date",
-        "datetime": "Date + Time"
+    "steps": {
+      "file": {
+        "title": "Import a bank statement",
+        "description": "Choose the CSV or Excel file from your online banking."
       },
-      "errorCore": "Please map date, amount and counterparty."
+      "header": {
+        "title": "Where are the column names?",
+        "description": "Click the row with names such as “Date” and “Amount”."
+      },
+      "columns": {
+        "title": "What is in which column?",
+        "description": "Klarwert needs the date, the amount and the payee or purpose. It remembers the assignment for next time."
+      },
+      "accounts": {
+        "title": "Several accounts in one file",
+        "description": "Decide once where the transactions belong."
+      },
+      "preview": {
+        "title": "Does this look right?",
+        "description": "Transactions Klarwert already knows are skipped."
+      },
+      "progress": {
+        "title": "Importing",
+        "description": "The transactions are being saved."
+      },
+      "result": {
+        "title": "Import finished",
+        "description": "Result of the import."
+      }
     },
-    "accountMapping": {
-      "title": "Target account",
-      "newAccount": "+ Create new account",
-      "ignore": "Do not import",
-      "errorAccount": "Please map each value to an account."
+    "next": "Continue",
+    "file": {
+      "title": "Choose a file or drop it here",
+      "hint": "CSV or Excel (.xlsx), up to 20 MB",
+      "guides": "How do I get the file from my bank?",
+      "otherFile": "Different file",
+      "errorFormat": "Klarwert cannot read this file. It needs a CSV or Excel file (.xlsx).",
+      "errorPdf": "Klarwert cannot read a PDF. Download the transactions as CSV from your online banking instead.",
+      "errorSize": "The file is larger than 20 MB. Choose a shorter period.",
+      "errorEmpty": "There are no transactions in the file.",
+      "errorDepot": "This file comes from a portfolio. Import it on the “Portfolio” page using “Add”.",
+      "errorRead": "The file could not be read: {{error}}"
+    },
+    "columns": {
+      "main": "Important",
+      "more": "More details",
+      "keep": "Keep as extra field",
+      "ignore": "Leave out",
+      "incomplete": "The date, amount or payee is still missing.",
+      "ownFormat": "{{name}} (own assignment)",
+      "saved": "Assignment saved."
+    },
+    "account": {
+      "target": "Account",
+      "new": "New account",
+      "skip": "Do not import",
+      "name": "Account name",
+      "type": "Account type",
+      "types": {
+        "giro": "Current account",
+        "tagesgeld": "Savings account",
+        "kreditkarte": "Credit card"
+      }
     },
     "preview": {
-      "date": "Date",
-      "counterparty": "Counterparty",
-      "purpose": "Purpose",
-      "amount": "Amount",
-      "summary": "Breakdown per account"
+      "found_one": "One transaction from {{from}}.",
+      "found_other": "{{count}} transactions from {{from}} to {{to}}.",
+      "nothing": "No readable transactions found. Check the columns.",
+      "unusable_one": "One row is pending or incomplete and is left out.",
+      "unusable_other": "{{count}} rows are pending or incomplete and are left out.",
+      "more_one": "and one more",
+      "more_other": "and {{count}} more",
+      "columns": "Adjust columns",
+      "start_one": "Import one transaction",
+      "start_other": "Import {{count}} transactions"
     },
-    "mode": {
-      "upsert": "Update (recommended)",
-      "upsertDesc": "Add new transactions, skip duplicates.",
-      "replace": "Reload completely",
-      "replaceDesc": "Replace imported rows, manual ones stay."
+    "balance": {
+      "label": "Balance today",
+      "labelOptional": "Balance today (optional)",
+      "hint": "Klarwert uses it to work out the history.",
+      "fromFile": "From the file, as of {{date}}.",
+      "unknown": "I don’t know right now",
+      "enter": "Enter it after all",
+      "multiAccount": "You enter the balance of each account on the “Net Worth” page afterwards."
+    },
+    "invert": {
+      "label": "Flip the signs",
+      "hint": "Some credit cards list expenses without a minus. In the preview above, expenses must be negative."
+    },
+    "replace": {
+      "label": "Replace earlier imports",
+      "hint": "Deletes all imported transactions of this account and loads them again. Those entered by hand stay."
+    },
+    "changes": {
+      "title": "Amounts have changed",
+      "description_one": "One known transaction has a different amount in the file. Which one should apply?",
+      "description_other": "{{count}} known transactions have a different amount in the file. Which one should apply?",
+      "keep": "Keep the current one",
+      "apply": "Use the new one"
+    },
+    "progress": {
+      "reading": "Reading the file …",
+      "saving": "{{done}} of {{total}} transactions saved …",
+      "pipeline": "Detecting categories and contracts …",
+      "finalizing": "Almost done …"
     },
     "result": {
       "done": "Done",
-      "balanceUnconfirmed": "Balance unconfirmed – can be done later on Assets page.",
-      "amountsChanged": "Amounts have changed",
-      "acceptNewAmount": "Accept new amount",
-      "errorNoFile": "Please select a file first.",
+      "new_zero": "Nothing new, everything was already there.",
+      "new_one": "One new transaction",
+      "new_other": "{{count}} new transactions",
+      "categorized_one": "One sorted automatically",
+      "categorized_other": "{{count}} sorted automatically",
+      "transfers_one": "One transfer between your own accounts detected",
+      "transfers_other": "{{count}} transfers between your own accounts detected",
+      "updated_one": "One known transaction updated",
+      "updated_other": "{{count}} known transactions updated",
+      "known_one": "One was already there",
+      "known_other": "{{count}} were already there",
+      "unusable_one": "One pending or incomplete row left out",
+      "unusable_other": "{{count}} pending or incomplete rows left out",
+      "balanceUnconfirmed": "The balance is still missing. Add it on the “Net Worth” page.",
+      "balanceMismatch": "The balance you entered differs from the transactions by {{amount}}. A period may be missing.",
+      "lostMetadata_one": "For one transaction, notes or category could not be carried over.",
+      "lostMetadata_other": "For {{count}} transactions, notes or category could not be carried over.",
+      "unmapped_one": "One row without an account was left out.",
+      "unmapped_other": "{{count}} rows without an account were left out.",
       "failed": "Import failed: {{error}}",
-      "unchanged": "The existing data is unchanged.",
-      "rowsRead": "Rows read: {{count}}",
-      "rowsNew": "New: {{count}}",
-      "rowsUpdated": "Updated: {{count}}",
-      "rowsSkipped": "Duplicates skipped: {{count}}",
-      "rowsAutoCategorized": "Automatically categorized: {{count}} of {{total}}",
-      "transfersFound": "Transfers detected: {{count}}",
-      "rowsIgnoredOtherAccount": "{{count}} rows from other accounts ignored.",
-      "balanceMismatch": "Balance mismatch: {{amount}}",
-      "lostMetadataCount": "{{count}} transactions with extra data could not be carried over.",
-      "multiAccountSummary": "{{new}} new · {{updated}} updated · {{skipped}} skipped · {{categorized}} auto-categorized",
-      "multiAccountTransfers": " · {{count}} transfers detected",
-      "rowsIgnoredUnmapped": "{{count}} rows without an assignable account identifier ignored."
-    },
-    "headerConfirm": {
-      "description": "The header row could not be clearly detected. Click the row where the actual column names start – everything above it will be discarded."
-    },
-    "progress": {
-      "fileDetected": "File detected · encoding {{encoding}}",
-      "delimiterSuffix": ", delimiter \"{{delimiter}}\"",
-      "rowsFound": "{{count}} transactions found",
-      "profileMatched": "Matching profile detected: \"{{name}}\"",
-      "profileNew": "New bank template created",
-      "accountsDetected": "{{count}} accounts detected",
-      "phaseReading": "Reading file…",
-      "phaseSaving": "Saving {{done}} of {{total}} rows…",
-      "phasePipeline": "Running categorization, contract and transfer detection…",
-      "phaseFinalizing": "Finishing import…",
-      "loading": "Loading…"
+      "unchanged": "Nothing has changed in your data."
     },
     "roles": {
       "date": "Date",
@@ -186,9 +244,107 @@
       "bank_category": "Bank category",
       "bank_subcategory": "Bank subcategory",
       "bank_account_label": "Account name/number (Bank)"
+    },
+    "auto": {
+      "title": "Get new data",
+      "description": "Automatically or from a file. Klarwert skips what it already knows.",
+      "drop": "Choose files or drag them here",
+      "dropHint": "CSV or Excel, several at once if you like",
+      "dropAnywhere": "Drop to import",
+      "reading": "Reading …",
+      "guides": "How to get the file from your bank",
+      "watch": "Read new files automatically",
+      "watchHelp": "Klarwert looks for new files at start, every 30 minutes and when you return to the window. It only reads them and never changes or deletes anything. Known transactions are skipped.",
+      "folders": {
+        "off": "Off",
+        "downloads": "Downloads",
+        "klarwert": "Own folder"
+      },
+      "folderHint": {
+        "off": "You import files by hand.",
+        "downloads": "Download the statement from your bank and you are done. Klarwert only opens CSV and Excel files there.",
+        "klarwert": "Put files into “Documents/Klarwert/Import”."
+      },
+      "openFolder": "Open folder",
+      "history": "Recent files",
+      "assign": "Assign",
+      "ignore": "Stop showing",
+      "show": "View",
+      "gone": "“{{name}}” is no longer in the folder.",
+      "new_one": "One new transaction imported",
+      "new_other": "{{count}} new transactions imported",
+      "rowsNew_one": "one new transaction",
+      "rowsNew_other": "{{count}} new transactions",
+      "nothingNew": "nothing new, all known already",
+      "waiting_one": "Found a new file. Which account does it belong to?",
+      "waiting_other": "Found {{count}} new files. Which accounts do they belong to?",
+      "reason": {
+        "account": "Which account does this file belong to?",
+        "columns": "Unknown layout. Show Klarwert once what is where.",
+        "changed": "Known transactions have different amounts here.",
+        "pdf": "Klarwert cannot read PDFs. Download the transactions as CSV.",
+        "size": "The file is larger than 20 MB.",
+        "empty": "The file contains no transactions.",
+        "error": "The file could not be read."
+      },
+      "offer": "Import new files automatically next time",
+      "offerHint": "Klarwert will then pick up new statements from your Downloads folder.",
+      "byItself": "Automatically",
+      "byFile": "From a file",
+      "connectText": "Connect your bank once, and new transactions and holdings arrive by themselves. Free, read-only and without any Klarwert server.",
+      "connectOther": "Another bank or broker",
+      "connectMore": "Connect another bank"
     }
   },
   "periods": {
     "weekLabel": "Week {{week}} · {{year}}"
+  },
+  "crash": {
+    "title": "Something went wrong here",
+    "text": "Your data is safe. Try again or open another page.",
+    "retry": "Try again",
+    "report": "Report this"
+  },
+  "start": {
+    "errorTitle": "Klarwert could not start",
+    "errorText": "Your data is still there. Try the repair first.",
+    "newerTitle": "Please update Klarwert",
+    "newerText": "Your data is safe and has not been changed.",
+    "repair": "Repair and restart",
+    "busy": "One moment…",
+    "reset": "Reset",
+    "resetTitle": "Reset Klarwert?",
+    "resetText": "All accounts, transactions and rules will be removed. Klarwert saves a copy of your data in the backup folder first.",
+    "resetConfirm": "Reset",
+    "cancel": "Cancel",
+    "updateAvailable": "Klarwert {{version}} is available. You can find it in Settings.",
+    "openText": "Your data is still there, Klarwert just cannot reach it right now."
+  },
+  "quickSearch": {
+    "title": "Search",
+    "placeholder": "Page, account, category, merchant, amount …",
+    "actions": "Actions",
+    "pages": "Pages",
+    "accounts": "Accounts",
+    "categories": "Categories",
+    "bookings": "Transactions",
+    "all": "All transactions with “{{text}}”",
+    "empty": "Nothing found",
+    "keywords": {
+      "uebersicht": "Start dashboard income expenses Sankey",
+      "vermoegen": "accounts balance debts property car total",
+      "depot": "stocks ETF securities dividends compare watchlist savings plan return",
+      "transaktionen": "bookings transfers",
+      "budgets": "limit spending cap",
+      "vertraege": "subscriptions cancel insurance rent",
+      "sammlungen": "holiday project group",
+      "kategorien": "merchants rules tags savings goals",
+      "steuer": "tax return deduct",
+      "rechner": "rent buy property compound interest FIRE retirement withdrawal loan",
+      "profil": "backup language dark light connect bank people quotes updates",
+      "import": "statement CSV file bank upload read",
+      "privacy": "private hide conceal",
+      "feedback": "bug wish help report suggest"
+    }
   }
 }

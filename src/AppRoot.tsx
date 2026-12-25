@@ -1,168 +1,184 @@
-import { useEffect, useState } from "react";
-import { runMigrations, repairDatabase, resetDatabase } from "@/db/migrate";
-import { ensureBuiltinBankProfiles } from "@/lib/import/bankProfiles";
-import { useSettingsStore } from "@/stores/settingsStore";
-import { Onboarding } from "@/features/onboarding/Onboarding";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 import { AppShell } from "@/components/AppShell";
-import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { Button } from "@/components/ui/button";
+import { repairDatabase, resetDatabase, runMigrations } from "@/db/migrate";
+import { getSetting, setSetting } from "@/db/repositories/settings";
+import { Onboarding } from "@/features/onboarding/Onboarding";
+import { AutoBackupsDialog } from "@/features/schutz/AutoBackupsDialog";
+import { LockScreen } from "@/features/schutz/LockScreen";
+import { RecoveryCodeScreen } from "@/features/schutz/RecoveryCodeScreen";
+import { useRecoveryCodeNoted } from "@/features/schutz/useRecoveryCode";
+import { WaitingScreen } from "@/features/schutz/WaitingScreen";
+import { useApplyTheme } from "@/hooks/useTheme";
+import i18n from "@/i18n";
+import { createAutoBackup } from "@/lib/backups";
+import { errorText, NewerDatabaseError } from "@/lib/errors";
+import { ensureBuiltinBankProfiles } from "@/lib/import/bankProfiles";
+import { deleteAllSecrets } from "@/lib/sync/vault";
+import { reevaluateAllRuleBasedTransactions, rescanTransfersAndSavings } from "@/lib/pipeline";
+import { encryptOldBackups } from "@/lib/protection";
+import { queryClient } from "@/lib/queryClient";
+import { findUpdate } from "@/lib/updater";
+import { useProtectionStore } from "@/stores/protectionStore";
+import { useSettingsStore } from "@/stores/settingsStore";
 
-/**
- * DB-Migrationen (Abschnitt 2), Settings/Onboarding-Gate (Abschnitt 3) und
- * Kern-Layout (Abschnitt 4) laufen hier zusammen.
- */
+/** Startet die App: entsperren, Datenbank vorbereiten, Einstellungen laden, dann Einrichtung oder Übersicht. */
 export function AppRoot() {
+  useApplyTheme();
   const [ready, setReady] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [isProcessing, setIsProcessing] = useState(false);
-  const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const [error, setError] = useState<unknown>(null);
   const load = useSettingsStore((s) => s.load);
   const loaded = useSettingsStore((s) => s.loaded);
   const onboardingDone = useSettingsStore((s) => s.onboardingDone);
   const currency = useSettingsStore((s) => s.currency);
+  const privacyMode = useSettingsStore((s) => s.privacyMode);
+  const protection = useProtectionStore((s) => s.status);
+  const refreshProtection = useProtectionStore((s) => s.refresh);
 
-  const initApp = async () => {
-    try {
-      setError(null);
-      await runMigrations();
-      await Promise.all([load(), ensureBuiltinBankProfiles()]);
-      setReady(true);
-      void checkForUpdateOnStartupIfEnabled();
-    } catch (e) {
-      setError(String(e));
-    }
-  };
-
-  /**
-   * Optionaler Auto-Check (Default aus, siehe Profil-Seite): bewusst fire-and-forget, jeder Fehler
-   * bleibt lokal und wird nie als App-Fehler angezeigt – Update-Prüfung ist kein Kernfeature.
-   */
-  const checkForUpdateOnStartupIfEnabled = async () => {
-    try {
-      const { getSetting } = await import("@/db/repositories/settings");
-      if ((await getSetting("check_updates_on_startup")) !== "1") return;
-      const { checkForUpdate } = await import("@/lib/updater");
-      const result = await checkForUpdate();
-      if (result.available) {
-        const { toast } = await import("sonner");
-        toast.info(`Version ${result.version} ist verfügbar – siehe Profil & Einstellungen.`);
+  const start = useCallback(
+    async (prepare: () => Promise<void>) => {
+      try {
+        await prepare();
+        await Promise.all([load(), ensureBuiltinBankProfiles()]);
+        setError(null);
+        setReady(true);
+        void announceUpdate();
+        void improveOlderTransactions();
+      } catch (e) {
+        setError(e);
       }
-    } catch {
-      // Update-Prüfung ist optional; ein Fehler hier darf die App nie beeinträchtigen.
-    }
-  };
+    },
+    [load],
+  );
 
-  useEffect(() => {
-    void initApp();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [load]);
-
-  const handleRepair = async () => {
-    setIsProcessing(true);
+  /** Vor dem ersten Zugriff auf die Datenbank: Der native Teil schließt sie auf oder sagt, was fehlt. */
+  const open = useCallback(async () => {
     try {
+      const { state } = await refreshProtection();
       setError(null);
-      await repairDatabase();
-      await Promise.all([load(), ensureBuiltinBankProfiles()]);
-      setReady(true);
+      if (state === "ready") await start(runMigrations);
     } catch (e) {
-      setError(String(e));
-    } finally {
-      setIsProcessing(false);
+      setError(e);
     }
-  };
+  }, [refreshProtection, start]);
 
-  const handleReset = async () => {
-    setIsProcessing(true);
-    try {
-      setError(null);
-      await resetDatabase();
-      await Promise.all([load(), ensureBuiltinBankProfiles()]);
-      setReady(true);
-    } catch (e) {
-      setError(String(e));
-    } finally {
-      setIsProcessing(false);
-    }
-  };
+  useEffect(() => void open(), [open]);
 
-  if (error) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-slate-100 p-6 text-slate-800 dark:bg-slate-900 dark:text-slate-100">
-        <div className="w-full max-w-lg rounded-xl border border-red-200 bg-white p-6 shadow-xl dark:border-red-900/40 dark:bg-slate-800">
-          <div className="flex items-center gap-3 text-red-600 dark:text-red-400">
-            <svg
-              className="h-6 w-6 shrink-0"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-              />
-            </svg>
-            <h2 className="text-lg font-semibold">Datenbank-Fehler beim App-Start</h2>
-          </div>
+  if (error) return <StartError error={error} onAction={start} onRetry={protection?.state === "ready" ? undefined : open} />;
+  if (protection && protection.state !== "ready") return <LockScreen status={protection} onRetry={open} />;
+  if (!ready || !loaded) return <WaitingScreen forKey={protection === null} />;
+  if (!onboardingDone) return <Onboarding />;
 
-          <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
-            Die lokale SQLite-Datenbank konnte nicht geladen werden. Du kannst versuchen, die Datenbank automatisch zu reparieren, oder sie auf den Werkszustand zurückzusetzen, um neu zu starten.
-          </p>
-
-          <div className="mt-4 max-h-36 overflow-auto rounded border border-slate-200 bg-slate-50 p-3 text-xs font-mono text-red-700 dark:border-slate-700 dark:bg-slate-900 dark:text-red-400">
-            {error}
-          </div>
-
-          <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-end">
-            <Button
-              variant="outline"
-              disabled={isProcessing}
-              onClick={() => void handleRepair()}
-            >
-              {isProcessing ? "Repariere…" : "Erneut versuchen & Reparieren"}
-            </Button>
-
-            <Button
-              variant="destructive"
-              disabled={isProcessing}
-              onClick={() => setShowResetConfirm(true)}
-            >
-              Datenbank zurücksetzen
-            </Button>
-          </div>
-        </div>
-
-        <ConfirmDialog
-          open={showResetConfirm}
-          onOpenChange={setShowResetConfirm}
-          title="Datenbank zurücksetzen?"
-          description="Alle lokalen Kontodaten, Transaktionen und Regeln werden gelöscht. Danach wirst du zum Onboarding weitergeleitet und kannst deine Bankdaten neu importieren."
-          confirmLabel="Ja, alle Daten löschen"
-          cancelLabel="Abbrechen"
-          variant="destructive"
-          onConfirm={() => void handleReset()}
-        />
-      </div>
-    );
-  }
-
-  if (!ready || !loaded) {
-    return (
-      <div className="flex h-screen items-center justify-center text-slate">
-        Lädt…
-      </div>
-    );
-  }
-
-  if (!onboardingDone) {
-    return <Onboarding />;
-  }
-
-  // key=currency: formatEur/formatAmount (money.ts) read the currency setting via a non-reactive
-  // store snapshot, so most components displaying a monetary value never re-render on their own
-  // when it changes. Remounting the whole shell on a currency change is the simplest fix that
-  // doesn't require threading a currency subscription through every component that shows an amount.
-  return <AppShell key={currency} />;
+  // formatEur liest Währung und Privatmodus ohne Abo aus dem Speicher. Der neue Schlüssel baut die
+  // Oberfläche bei einer Änderung neu auf, damit alle Beträge mitziehen.
+  return (
+    <CodeFirst>
+      <AppShell key={`${currency}-${privacyMode}`} />
+    </CodeFirst>
+  );
 }
 
+/** Lässt eigene Daten erst zu, wenn der Wiederherstellungscode sicher abgelegt ist. */
+function CodeFirst({ children }: { children: ReactNode }) {
+  const demo = useSettingsStore((s) => s.demoData);
+  const noted = useRecoveryCodeNoted();
+  useEffect(() => {
+    if (noted) void encryptOldBackups().catch((e) => console.warn("[Sicherung] Ältere Sicherungen nicht verschlüsselt", e));
+  }, [noted]);
+  if (demo || noted) return children;
+  return noted === undefined ? <WaitingScreen forKey={false} /> : <RecoveryCodeScreen onDone={() => undefined} />;
+}
+
+/** Nach einem Update einmalig: Die bessere Erkennung gilt auch für Buchungen, die schon da sind. */
+async function improveOlderTransactions(): Promise<void> {
+  try {
+    if ((await getSetting("detection_version")) === "1") return;
+    await rescanTransfersAndSavings();
+    await reevaluateAllRuleBasedTransactions();
+    await setSetting("detection_version", "1");
+    await queryClient.invalidateQueries();
+  } catch (e) {
+    console.warn("[Umbuchungen] Prüfung älterer Buchungen fehlgeschlagen", e);
+  }
+}
+
+/** Nur wenn in den Einstellungen eingeschaltet. Ohne Internet passiert nichts. */
+async function announceUpdate(): Promise<void> {
+  try {
+    if ((await getSetting("check_updates_on_startup")) !== "1") return;
+    const version = await findUpdate();
+    if (version) toast.info(i18n.t("app:start.updateAvailable", { version }));
+  } catch {
+    // Die Prüfung ist ein Extra und darf den Start nie stören.
+  }
+}
+
+interface StartErrorProps {
+  error: unknown;
+  onAction: (prepare: () => Promise<void>) => Promise<void>;
+  /** Gesetzt, wenn es schon beim Aufschließen hakt. Reparieren hilft dann nicht. */
+  onRetry?: () => Promise<void>;
+}
+
+function StartError({ error, onAction, onRetry }: StartErrorProps) {
+  const { t } = useTranslation(["app", "schutz"]);
+  const [busy, setBusy] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+  const needsUpdate = error instanceof NewerDatabaseError;
+
+  async function run(prepare: () => Promise<void>) {
+    setBusy(true);
+    await onAction(prepare);
+    setBusy(false);
+  }
+
+  const reset = async () => {
+    await createAutoBackup();
+    await resetDatabase();
+    await deleteAllSecrets();
+  };
+
+  return (
+    <div className="flex h-screen items-center justify-center bg-canvas p-6 text-ink">
+      <div className="card w-full max-w-lg space-y-4 p-6 shadow-raised">
+        <h2 className="text-lg font-semibold tracking-tight">{t(needsUpdate ? "start.newerTitle" : "start.errorTitle")}</h2>
+        <p className="text-sm text-subtle">{t(needsUpdate ? "start.newerText" : onRetry ? "start.openText" : "start.errorText")}</p>
+        <div className="max-h-36 select-text overflow-auto rounded-control bg-fill p-3 font-mono text-xs text-subtle">
+          {errorText(error)}
+        </div>
+        {onRetry && (
+          <div className="flex justify-end">
+            <Button onClick={() => void onRetry()}>{t("schutz:retry")}</Button>
+          </div>
+        )}
+        {!needsUpdate && !onRetry && (
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button variant="ghost" className="text-negative" disabled={busy} onClick={() => setConfirmReset(true)}>
+              {t("start.reset")}
+            </Button>
+            <Button variant="outline" disabled={busy} onClick={() => setRestoring(true)}>
+              {t("schutz:backups.open")}
+            </Button>
+            <Button disabled={busy} onClick={() => void run(repairDatabase)}>
+              {t(busy ? "start.busy" : "start.repair")}
+            </Button>
+          </div>
+        )}
+      </div>
+      {restoring && <AutoBackupsDialog onClose={() => setRestoring(false)} />}
+      <ConfirmDialog
+        open={confirmReset}
+        onOpenChange={setConfirmReset}
+        title={t("start.resetTitle")}
+        description={t("start.resetText")}
+        confirmLabel={t("start.resetConfirm")}
+        cancelLabel={t("start.cancel")}
+        onConfirm={() => void run(reset)}
+      />
+    </div>
+  );
+}

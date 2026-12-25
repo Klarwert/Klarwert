@@ -6,8 +6,8 @@ interface ComingSoonPageProps {
 export function ComingSoonPage({ title }: ComingSoonPageProps) {
   return (
     <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
-      <h1 className="font-heading text-xl text-charcoal">{title}</h1>
-      <p className="text-sm text-slate">Diese Seite folgt in einer späteren Phase.</p>
+      <h1 className="page-title">{title}</h1>
+      <p className="text-sm text-subtle">Diese Seite folgt in einer späteren Phase.</p>
     </div>
   );
 }

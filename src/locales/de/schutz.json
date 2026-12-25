@@ -1,0 +1,171 @@
+{
+  "password": "App-Passwort",
+  "unlock": "Entsperren",
+  "unlocking": "Einen Moment …",
+  "cancel": "Abbrechen",
+  "back": "Zurück",
+  "retry": "Noch einmal versuchen",
+  "forgot": "Passwort vergessen?",
+  "enterCode": "Wiederherstellungscode eingeben",
+  "wrongPassword": "Das Passwort stimmt nicht.",
+  "wrongCode": "Der Code passt nicht. Prüfe ihn auf Tippfehler.",
+  "screen": {
+    "locked": {
+      "title": "Klarwert ist gesperrt",
+      "text": "Gib dein App-Passwort ein."
+    },
+    "code": {
+      "title": "Mit Code entsperren",
+      "text": "Gib den Wiederherstellungscode ein, den du dir notiert hast. Danach ist Klarwert ohne Passwort offen, und du kannst ein neues festlegen."
+    },
+    "needs_code": {
+      "title": "Der Schlüssel fehlt",
+      "text": "Deine Daten sind da, aber auf diesem Gerät fehlt der Schlüssel dazu, zum Beispiel nach einem Umzug. Mit deinem Wiederherstellungscode geht es weiter."
+    },
+    "no_keychain": {
+      "title": "Kein Zugriff auf den Schlüsselbund",
+      "text": "Der Schlüssel zu deinen Daten liegt im Schlüsselbund deines Systems, und der ist gerade gesperrt. Entsperre ihn und versuch es noch einmal, oder nimm deinen Wiederherstellungscode."
+    },
+    "unreadable": {
+      "title": "Deine Daten lassen sich nicht öffnen",
+      "text": "Die Datenbank ist beschädigt oder stammt von einem anderen Gerät. Du kannst eine Sicherung zurückholen. Es wird nichts gelöscht."
+    }
+  },
+  "startOver": {
+    "button": "Neu anfangen",
+    "title": "Ohne die alten Daten neu anfangen?",
+    "text": "Klarwert startet leer. Die alte Datei bleibt auf deinem Gerät liegen, falls du den Code später doch findest."
+  },
+  "code": {
+    "label": "Wiederherstellungscode",
+    "explain": "Dein Ersatzschlüssel, falls der Rechner kaputtgeht oder du umziehst. Wer ihn hat, kann deine Daten lesen.",
+    "show": "Code zeigen",
+    "copy": "Kopieren",
+    "copied": "Code kopiert",
+    "save": "Speichern",
+    "where": "Am besten in den Passwortmanager oder ausgedruckt zu deinen Unterlagen. Nicht nur auf diesem Rechner. Im Alltag brauchst du ihn nie, Klarwert öffnet sich ohne Passwort.",
+    "fileName": "Klarwert-Wiederherstellungscode.txt",
+    "fileText": "Wiederherstellungscode für Klarwert\n\n{{code}}\n\nMit diesem Code lassen sich deine Daten und Sicherungen öffnen. Bewahre ihn getrennt von deinem Rechner auf und gib ihn niemandem.\n",
+    "screenTitle": "Leg deinen Ersatzschlüssel ab",
+    "screenText": "Deine Daten sind verschlüsselt und liegen nur auf diesem Gerät. Geht es kaputt oder ziehst du um, kommst du nur mit diesem Code wieder an deine Sicherungen.",
+    "print": "Drucken",
+    "saved": "Gespeichert. Leg die Datei auch außerhalb dieses Rechners ab.",
+    "next": "Ich habe ihn abgelegt",
+    "close": "Fertig",
+    "finish": "Fertig",
+    "showAgain": "Code noch einmal zeigen",
+    "checkLabel": "Zur Sicherheit: Wie lauten die letzten vier Zeichen?",
+    "checkWrong": "Das passt nicht. Schau noch einmal auf den Code, den du abgelegt hast.",
+    "fromFile": "Aus gespeicherter Datei laden",
+    "notInFile": "In dieser Datei steht kein Wiederherstellungscode."
+  },
+  "backups": {
+    "open": "Sicherung zurückholen",
+    "title": "Sicherung zurückholen",
+    "text": "Die Sicherung ersetzt deine jetzigen Daten. Vorher legt Klarwert vom jetzigen Stand eine eigene Sicherung an.",
+    "none": "Hier liegen noch keine Sicherungen.",
+    "at": "{{date}}, {{time}} Uhr",
+    "restore": "Zurückholen",
+    "otherKey": "Diese Sicherung stammt von einem anderen Gerät. Dafür braucht es den Wiederherstellungscode von dort.",
+    "pick": "Andere Datei wählen, zum Beispiel von einem Stick"
+  },
+  "lock": {
+    "title": {
+      "set": "App-Passwort festlegen",
+      "change": "App-Passwort ändern",
+      "remove": "App-Passwort abschalten?"
+    },
+    "text": {
+      "set": "Klarwert fragt dann bei jedem Start danach. Ohne Passwort oder Wiederherstellungscode kommt niemand an deine Daten, auch nicht über die Dateien.",
+      "change": "Dein Wiederherstellungscode bleibt gleich.",
+      "remove": "Deine Daten bleiben verschlüsselt. Der Schlüssel liegt dann wieder im Schlüsselbund deines Systems, und Klarwert öffnet sich ohne Nachfrage."
+    },
+    "current": "Jetziges Passwort",
+    "new": "Neues Passwort",
+    "repeat": "Passwort wiederholen",
+    "short": "Mindestens {{count}} Zeichen",
+    "differs": "Die beiden Passwörter sind noch verschieden.",
+    "tip": "Mehrere Wörter hintereinander sind sicher und leicht zu merken.",
+    "confirm": {
+      "set": "Festlegen",
+      "change": "Ändern",
+      "remove": "Abschalten"
+    },
+    "done": {
+      "set": "App-Passwort festgelegt",
+      "change": "App-Passwort geändert",
+      "remove": "App-Passwort abgeschaltet"
+    }
+  },
+  "settings": {
+    "lockTitle": "App-Sperre",
+    "password": "App-Passwort (freiwillig)",
+    "passwordOff": "Aus. Klarwert öffnet sich ohne Nachfrage.",
+    "passwordOn": "Klarwert fragt bei jedem Start danach.",
+    "set": "Festlegen",
+    "change": "Ändern",
+    "remove": "Abschalten",
+    "autoLock": "Von selbst sperren",
+    "minutes": {
+      "0": "Nie",
+      "1": "Nach 1 Minute",
+      "5": "Nach 5 Minuten",
+      "15": "Nach 15 Minuten",
+      "60": "Nach 1 Stunde"
+    },
+    "lockNow": "Jetzt sperren",
+    "lockNowHint": "Geht auch mit {{shortcut}}.",
+    "keyTitle": "Verschlüsselung",
+    "encrypted": "Deine Daten sind verschlüsselt",
+    "place": {
+      "keychain": "Der Schlüssel liegt im Schlüsselbund deines Systems.",
+      "password": "Der Schlüssel ist mit deinem App-Passwort geschützt.",
+      "file": "Dieses System hat keinen Schlüsselbund, deshalb liegt der Schlüssel in einer Datei neben der Datenbank. Leg am besten ein App-Passwort fest."
+    },
+    "encryptedInfo": "Datenbank, Sicherungen und Zugangsdaten zu Banken sind mit AES-256 verschlüsselt. Kopiert jemand die Dateien, sind sie ohne den Schlüssel wertlos.",
+    "codeNoted": "Abgelegt. Du kannst ihn jederzeit noch einmal ansehen.",
+    "codeOpen": "Noch nicht abgelegt. Ohne ihn sind deine Daten verloren, wenn der Rechner kaputtgeht.",
+    "showCode": "Anzeigen",
+    "lockAction": "Klarwert sperren"
+  },
+  "news": {
+    "code": "Wiederherstellungscode ablegen"
+  },
+  "remove": {
+    "title": "Klarwert zurücksetzen oder entfernen",
+    "text": "Du entscheidest, was mit deinen Daten passiert.",
+    "restart": {
+      "title": "Von vorn anfangen",
+      "text": "Löscht alle Konten, Buchungen und Regeln, trennt die Banken und entfernt die Zugangsdaten. Die App bleibt.",
+      "button": "Daten löschen"
+    },
+    "keep": {
+      "title": "App entfernen, Daten behalten",
+      "text": "Deine Daten bleiben verschlüsselt auf diesem Gerät. Installierst du Klarwert wieder, ist alles da.",
+      "button": "Klarwert beenden"
+    },
+    "everything": {
+      "title": "Alles restlos löschen",
+      "text": "Datenbank, Sicherungen, Exporte, Zugangsdaten, Einstellungen und Zwischenspeicher. Auf diesem Gerät bleibt nichts zurück.",
+      "button": "Alles löschen und beenden"
+    },
+    "program": {
+      "mac": "Klarwert beendet sich und zeigt dir die App im Finder. Zieh sie dort in den Papierkorb.",
+      "windows": "Klarwert beendet sich und startet die Deinstallation. Klappt das nicht, entferne es unter „Einstellungen“, „Apps“.",
+      "linux": "Klarwert beendet sich. Entferne danach das Paket mit deiner Paketverwaltung oder lösche die AppImage-Datei."
+    },
+    "keepBackups": "Sicherungen behalten",
+    "keepDocuments": "Sicherungen und Exporte behalten",
+    "needsCode": "Die Sicherungen gehen danach nur noch mit deinem Wiederherstellungscode auf. Notiere ihn vorher unter „Sicherheit“.",
+    "list_one": "Ein Ordner oder eine Datei wird gelöscht",
+    "list_other": "Diese {{count}} Ordner und Dateien werden gelöscht",
+    "keychain": "Schlüssel im Schlüsselbund",
+    "confirm": "Das lässt sich nicht rückgängig machen. Zum Bestätigen „{{word}}“ eingeben:",
+    "word": "löschen"
+  },
+  "waiting": {
+    "title": "Klarwert öffnet deine Daten …",
+    "mac": "Fragt dein Mac nach einem Passwort? Dann ist dein Schlüsselbund gesperrt. Gemeint ist das Passwort, mit dem du dich am Mac anmeldest. Klarwert selbst hat keins.",
+    "other": "Fragt dein System nach dem Schlüsselbund? Entsperre ihn und erlaube Klarwert den Zugriff. Klarwert holt sich dort nur den eigenen Schlüssel."
+  }
+}

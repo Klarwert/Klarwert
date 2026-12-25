@@ -1,0 +1,109 @@
+import { AppError } from "@/lib/errors";
+import type { AssetClass, DepotTransactionType } from "@/db/types";
+
+/** Einheitliche Form, in die jeder Anbieter seine Antworten übersetzt. */
+
+export interface SyncAccount {
+  /** Beim Anbieter dauerhaft gleiche Kennung, nicht die einer einzelnen Sitzung. */
+  externalId: string;
+  name: string;
+  iban: string | null;
+  kind: "cash" | "depot";
+  currency: string;
+}
+
+export interface SyncCashTransaction {
+  /** Kennung beim Anbieter, null wenn die Bank keine liefert. */
+  syncId: string | null;
+  bookingDate: string;
+  valueDate: string | null;
+  /** Ausgabe negativ, Einnahme positiv */
+  amountCents: number;
+  counterparty: string;
+  counterpartyIban: string | null;
+  purpose: string | null;
+  /** Wertpapierkäufe und -verkäufe sind keine Ausgaben oder Einnahmen. */
+  excludeFromStats?: boolean;
+}
+
+export interface SyncBalance {
+  cents: number;
+  /** Bis einschließlich dieses Tages sind Buchungen im Kontostand enthalten. */
+  date: string;
+}
+
+export interface SyncDepotPosition {
+  isin: string;
+  name: string;
+  shares: number;
+  /** Einstandskurs je Stück in Cent, null wenn unbekannt */
+  purchasePriceCents: number | null;
+  /** Aktueller Kurs je Stück in Cent, null wenn unbekannt */
+  priceCents: number | null;
+  priceDate: string | null;
+  currency: string;
+  assetClass?: AssetClass;
+}
+
+export interface SyncDepotTransaction {
+  externalId: string | null;
+  date: string;
+  type: DepotTransactionType;
+  isin: string | null;
+  name: string;
+  /** Positiv, nur bei 'split' mit Vorzeichen */
+  shares: number;
+  /** Geldfluss inkl. Gebühren und Steuern: Kauf negativ, Verkauf und Dividende positiv */
+  amountCents: number;
+  feeCents: number;
+  taxCents: number;
+  currency: string;
+  assetClass?: AssetClass;
+}
+
+export interface SyncAccountData {
+  externalId: string;
+  /** null = der Anbieter nennt keinen Kontostand */
+  balance: SyncBalance | null;
+  transactions: SyncCashTransaction[];
+  /** null = der Anbieter liefert keinen Bestand, er wird aus den Buchungen berechnet */
+  positions: SyncDepotPosition[] | null;
+  depotTransactions: SyncDepotTransaction[];
+}
+
+export type SyncErrorCode =
+  | "network"
+  | "rate_limited"
+  | "bank_unavailable"
+  | "session_expired"
+  | "missing_credentials"
+  | "invalid_credentials"
+  | "invalid_key"
+  | "app_inactive"
+  | "no_accounts"
+  | "login_cancelled"
+  | "login_failed"
+  | "tan_timeout"
+  | "tan_locked"
+  | "not_installed"
+  | "unexpected";
+
+/** Fehler mit festem Code. Die Oberfläche übersetzt den Code in eine Erklärung samt nächstem Schritt. */
+export class SyncError extends AppError {
+  readonly code: SyncErrorCode;
+
+  constructor(code: SyncErrorCode, technicalDetail?: string) {
+    super(technicalDetail ? `${code}: ${technicalDetail}` : code, technicalDetail);
+    this.code = code;
+  }
+
+  /** Hilft nur ein neues Anmelden? */
+  get needsReconnect(): boolean {
+    return this.code === "session_expired" || this.code === "missing_credentials";
+  }
+}
+
+export function toSyncError(error: unknown): SyncError {
+  if (error instanceof SyncError) return error;
+  return new SyncError("unexpected", error instanceof Error ? error.message : String(error));
+}

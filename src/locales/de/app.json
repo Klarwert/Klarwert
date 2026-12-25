@@ -3,6 +3,7 @@
   "nav": {
     "uebersicht": "Übersicht",
     "vermoegen": "Vermögen",
+    "depot": "Depot",
     "transaktionen": "Transaktionen",
     "kategorien": "Kategorien",
     "vertraege": "Verträge",
@@ -10,10 +11,16 @@
     "budgets": "Budgets",
     "steuer": "Steuer",
     "rechner": "Rechner",
-    "erfassen": "Erfassen",
-    "ordnen": "Ordnen",
     "planen": "Planen",
-    "haushalt": "Haushalt"
+    "haushalt": "Haushalt",
+    "werkzeuge": "Werkzeuge",
+    "label": "Hauptnavigation",
+    "einstellungen": "Einstellungen von {{name}}",
+    "profil": "Einstellungen",
+    "feedback": "Feedback",
+    "collapse": "Seitenleiste einklappen",
+    "expand": "Seitenleiste ausklappen",
+    "home": "Zur Übersicht"
   },
   "common": {
     "save": "Speichern",
@@ -39,7 +46,7 @@
     "back": "Zurück",
     "next": "Weiter",
     "create": "Erstellen",
-    "import": "Importieren",
+    "import": "Neue Daten holen",
     "export": "Exportieren",
     "actions": "Aktionen",
     "name": "Name",
@@ -58,25 +65,25 @@
     "without": "Ohne",
     "selectAccount": "Konto wählen",
     "invalidAmount": "Ungültiger Betrag",
-    "amountNotZero": "Betrag darf nicht 0 sein"
+    "amountNotZero": "Betrag darf nicht 0 sein",
+    "allCategories": "Alle Kategorien",
+    "backTo": "Zurück zu {{page}}",
+    "showTransactions": "Buchungen anzeigen",
+    "showAll": "Alle anzeigen",
+    "explain": "Erklärung",
+    "today": "heute",
+    "timeOn": "{{day}}, {{time}} Uhr"
   },
   "globalbar": {
+    "hideAmounts": "Beträge verbergen",
+    "showAmounts": "Beträge anzeigen",
     "allAccounts": "Alle Konten",
     "allPersons": "Alle Personen",
-    "accountFilter": "Konto-Filter",
-    "personFilter": "Personen-Filter",
-    "filterHint": "Filtert alle angezeigten Beträge und Listen. Stammdaten (Kategorien, Regeln, Einstellungen) bleiben immer vollständig sichtbar."
-  },
-  "currency": {
-    "eur": "Euro (€)",
-    "usd": "US-Dollar ($)",
-    "chf": "Schweizer Franken (CHF)"
-  },
-  "date": {
-    "today": "Heute",
-    "yesterday": "Gestern",
-    "bookingDate": "Buchungsdatum",
-    "valueDate": "Wertstellungsdatum"
+    "accountFilter": "Konto",
+    "personFilter": "Person",
+    "filterHint": "Nach Konto oder Person filtern",
+    "filter": "Filter",
+    "removeFilter": "Filter „{{name}}“ aufheben"
   },
   "errors": {
     "loadFailed": "Laden fehlgeschlagen",
@@ -88,84 +95,135 @@
     "invalidJson": "Ungültiges JSON-Format: {{error}}"
   },
   "import": {
-    "title": "Import",
-    "file": {
-      "title": "Datei auswählen",
-      "dragDrop": "Datei hierher ziehen oder auswählen (.csv, .xlsx, ≤20 MB)",
-      "errorFormat": "Nur .csv oder .xlsx werden unterstützt.",
-      "errorSize": "Datei ist größer als 20 MB.",
-      "otherFile": "Andere Datei wählen"
-    },
-    "mapping": {
-      "coreRoles": "Kernfelder",
-      "bankRoles": "Weitere Bankfelder",
-      "extraRoles": "Als Extra-Feld importieren",
-      "ignore": "Ignorieren",
-      "type": {
-        "text": "Text",
-        "integer": "Ganzzahl",
-        "decimal": "Dezimalzahl",
-        "boolean": "Ja/Nein",
-        "date": "Datum",
-        "datetime": "Datum + Uhrzeit"
+    "steps": {
+      "file": {
+        "title": "Kontoauszug importieren",
+        "description": "Wähle die CSV- oder Excel-Datei aus deinem Online-Banking."
       },
-      "errorCore": "Bitte Datum, Betrag und Empfänger zuordnen."
+      "header": {
+        "title": "Wo stehen die Spaltennamen?",
+        "description": "Klicke auf die Zeile mit Namen wie „Datum“ und „Betrag“."
+      },
+      "columns": {
+        "title": "Was steht in welcher Spalte?",
+        "description": "Klarwert braucht Datum, Betrag und den Empfänger oder Verwendungszweck. Die Zuordnung merkt es sich fürs nächste Mal."
+      },
+      "accounts": {
+        "title": "Mehrere Konten in einer Datei",
+        "description": "Lege einmal fest, wohin die Buchungen gehören."
+      },
+      "preview": {
+        "title": "Stimmt das so?",
+        "description": "Bereits bekannte Buchungen werden übersprungen."
+      },
+      "progress": {
+        "title": "Import läuft",
+        "description": "Die Buchungen werden gespeichert."
+      },
+      "result": {
+        "title": "Import abgeschlossen",
+        "description": "Ergebnis des Imports."
+      }
     },
-    "accountMapping": {
-      "title": "Zielkonto",
-      "newAccount": "+ Neues Konto anlegen",
-      "ignore": "Nicht importieren",
-      "errorAccount": "Bitte jeden Wert einem Konto zuordnen."
+    "next": "Weiter",
+    "file": {
+      "title": "Datei auswählen oder hierher ziehen",
+      "hint": "CSV oder Excel (.xlsx), bis 20 MB",
+      "guides": "Wie bekomme ich die Datei von meiner Bank?",
+      "otherFile": "Andere Datei",
+      "errorFormat": "Diese Datei kann Klarwert nicht lesen. Es braucht eine CSV- oder Excel-Datei (.xlsx).",
+      "errorPdf": "Ein PDF kann Klarwert nicht lesen. Lade im Online-Banking stattdessen die Umsätze als CSV herunter.",
+      "errorSize": "Die Datei ist größer als 20 MB. Wähle einen kürzeren Zeitraum.",
+      "errorEmpty": "In der Datei stehen keine Buchungen.",
+      "errorDepot": "Das ist eine Datei aus einem Depot. Importiere sie auf der Seite „Depot“ über „Hinzufügen“.",
+      "errorRead": "Die Datei ließ sich nicht lesen: {{error}}"
+    },
+    "columns": {
+      "main": "Wichtig",
+      "more": "Weitere Angaben",
+      "keep": "Als Zusatzfeld übernehmen",
+      "ignore": "Weglassen",
+      "incomplete": "Es fehlen noch Datum, Betrag oder Empfänger.",
+      "ownFormat": "{{name}} (eigene Zuordnung)",
+      "saved": "Zuordnung gespeichert."
+    },
+    "account": {
+      "target": "Konto",
+      "new": "Neues Konto",
+      "skip": "Nicht importieren",
+      "name": "Name des Kontos",
+      "type": "Art des Kontos",
+      "types": {
+        "giro": "Girokonto",
+        "tagesgeld": "Tagesgeld",
+        "kreditkarte": "Kreditkarte"
+      }
     },
     "preview": {
-      "date": "Datum",
-      "counterparty": "Empfänger",
-      "purpose": "Zweck",
-      "amount": "Betrag",
-      "summary": "Aufschlüsselung je Konto"
+      "found_one": "Eine Buchung vom {{from}}.",
+      "found_other": "{{count}} Buchungen vom {{from}} bis {{to}}.",
+      "nothing": "Keine lesbaren Buchungen gefunden. Prüfe die Spalten.",
+      "unusable_one": "Eine Zeile ist vorgemerkt oder unvollständig und bleibt draußen.",
+      "unusable_other": "{{count}} Zeilen sind vorgemerkt oder unvollständig und bleiben draußen.",
+      "more_one": "und eine weitere",
+      "more_other": "und {{count}} weitere",
+      "columns": "Spalten anpassen",
+      "start_one": "Eine Buchung importieren",
+      "start_other": "{{count}} Buchungen importieren"
     },
-    "mode": {
-      "upsert": "Aktualisieren (empfohlen)",
-      "upsertDesc": "Neue Buchungen ergänzen, Duplikate überspringen.",
-      "replace": "Komplett neu laden",
-      "replaceDesc": "Importierte Zeilen ersetzen, manuelle bleiben."
+    "balance": {
+      "label": "Heutiger Kontostand",
+      "labelOptional": "Heutiger Kontostand (optional)",
+      "hint": "Damit rechnet Klarwert den Verlauf aus.",
+      "fromFile": "Aus der Datei, Stand {{date}}.",
+      "unknown": "Weiß ich gerade nicht",
+      "enter": "Doch eingeben",
+      "multiAccount": "Den Kontostand trägst du danach je Konto auf der Seite „Vermögen“ ein."
+    },
+    "invert": {
+      "label": "Vorzeichen umdrehen",
+      "hint": "Manche Kreditkarten führen Ausgaben ohne Minus. In der Vorschau oben müssen Ausgaben negativ sein."
+    },
+    "replace": {
+      "label": "Frühere Importe ersetzen",
+      "hint": "Löscht alle importierten Buchungen dieses Kontos und lädt sie neu. Von Hand eingetragene bleiben."
+    },
+    "changes": {
+      "title": "Beträge haben sich geändert",
+      "description_one": "Eine bekannte Buchung hat in der Datei einen anderen Betrag. Welcher soll gelten?",
+      "description_other": "{{count}} bekannte Buchungen haben in der Datei einen anderen Betrag. Welcher soll gelten?",
+      "keep": "Bisherigen behalten",
+      "apply": "Neuen übernehmen"
+    },
+    "progress": {
+      "reading": "Datei wird gelesen …",
+      "saving": "{{done}} von {{total}} Buchungen gespeichert …",
+      "pipeline": "Kategorien und Verträge werden erkannt …",
+      "finalizing": "Gleich fertig …"
     },
     "result": {
       "done": "Fertig",
-      "balanceUnconfirmed": "Saldo unbestätigt – nachholbar auf der Vermögen-Seite.",
-      "amountsChanged": "Beträge haben sich geändert",
-      "acceptNewAmount": "Neuen Betrag übernehmen",
-      "errorNoFile": "Bitte zuerst eine Datei auswählen.",
+      "new_zero": "Nichts Neues, alles war schon da.",
+      "new_one": "Eine neue Buchung",
+      "new_other": "{{count}} neue Buchungen",
+      "categorized_one": "Eine davon automatisch einsortiert",
+      "categorized_other": "{{count}} automatisch einsortiert",
+      "transfers_one": "Eine Umbuchung zwischen eigenen Konten erkannt",
+      "transfers_other": "{{count}} Umbuchungen zwischen eigenen Konten erkannt",
+      "updated_one": "Eine bekannte Buchung aktualisiert",
+      "updated_other": "{{count}} bekannte Buchungen aktualisiert",
+      "known_one": "Eine war schon da",
+      "known_other": "{{count}} waren schon da",
+      "unusable_one": "Eine vorgemerkte oder unvollständige Zeile ausgelassen",
+      "unusable_other": "{{count}} vorgemerkte oder unvollständige Zeilen ausgelassen",
+      "balanceUnconfirmed": "Der Kontostand fehlt noch. Trage ihn auf der Seite „Vermögen“ nach.",
+      "balanceMismatch": "Der eingegebene Kontostand weicht um {{amount}} von den Buchungen ab. Vielleicht fehlt ein Zeitraum.",
+      "lostMetadata_one": "Zu einer Buchung ließen sich Notizen oder Kategorie nicht übernehmen.",
+      "lostMetadata_other": "Zu {{count}} Buchungen ließen sich Notizen oder Kategorie nicht übernehmen.",
+      "unmapped_one": "Eine Zeile ohne Konto wurde ausgelassen.",
+      "unmapped_other": "{{count}} Zeilen ohne Konto wurden ausgelassen.",
       "failed": "Import fehlgeschlagen: {{error}}",
-      "unchanged": "Der Altbestand ist unverändert.",
-      "rowsRead": "Gelesene Zeilen: {{count}}",
-      "rowsNew": "Neu: {{count}}",
-      "rowsUpdated": "Aktualisiert: {{count}}",
-      "rowsSkipped": "Übersprungene Duplikate: {{count}}",
-      "rowsAutoCategorized": "Automatisch kategorisiert: {{count}} von {{total}}",
-      "transfersFound": "Erkannte Transfers: {{count}}",
-      "rowsIgnoredOtherAccount": "{{count}} Zeilen anderer Konten ignoriert.",
-      "balanceMismatch": "Saldo-Abweichung: {{amount}}",
-      "lostMetadataCount": "{{count}} Buchungen mit Zusatzdaten konnten nicht übertragen werden.",
-      "multiAccountSummary": "{{new}} neu · {{updated}} aktualisiert · {{skipped}} übersprungen · {{categorized}} automatisch kategorisiert",
-      "multiAccountTransfers": " · {{count}} Transfers erkannt",
-      "rowsIgnoredUnmapped": "{{count}} Zeilen ohne zuordenbare Kontokennung ignoriert."
-    },
-    "headerConfirm": {
-      "description": "Die Kopfzeile konnte nicht eindeutig erkannt werden. Klicke auf die Zeile, ab der die echten Spaltennamen stehen – alles darüber wird verworfen."
-    },
-    "progress": {
-      "fileDetected": "Datei erkannt · Encoding {{encoding}}",
-      "delimiterSuffix": ", Trennzeichen \"{{delimiter}}\"",
-      "rowsFound": "{{count}} Buchungen gefunden",
-      "profileMatched": "Passendes Profil erkannt: \"{{name}}\"",
-      "profileNew": "Neues Bank-Template angelegt",
-      "accountsDetected": "{{count}} Konten erkannt",
-      "phaseReading": "Datei wird gelesen…",
-      "phaseSaving": "{{done}} von {{total}} Zeilen werden gespeichert…",
-      "phasePipeline": "Kategorisierung, Vertrags- und Transfer-Erkennung läuft…",
-      "phaseFinalizing": "Import wird abgeschlossen…",
-      "loading": "Lädt…"
+      "unchanged": "An deinen Daten hat sich nichts geändert."
     },
     "roles": {
       "date": "Datum",
@@ -186,9 +244,107 @@
       "bank_category": "Bank-Kategorie",
       "bank_subcategory": "Bank-Unterkategorie",
       "bank_account_label": "Kontoname/Kontonummer (Bank)"
+    },
+    "auto": {
+      "title": "Neue Daten holen",
+      "description": "Automatisch oder mit einer Datei. Was Klarwert schon kennt, überspringt es.",
+      "drop": "Dateien auswählen oder hierher ziehen",
+      "dropHint": "CSV oder Excel, auch mehrere auf einmal",
+      "dropAnywhere": "Loslassen zum Importieren",
+      "reading": "Wird gelesen …",
+      "guides": "So kommst du an die Datei deiner Bank",
+      "watch": "Neue Dateien von selbst einlesen",
+      "watchHelp": "Klarwert schaut beim Start, alle 30 Minuten und beim Zurückkehren ins Fenster nach neuen Dateien. Es liest sie nur und ändert oder löscht nichts. Bekannte Buchungen werden übersprungen.",
+      "folders": {
+        "off": "Aus",
+        "downloads": "Downloads",
+        "klarwert": "Eigener Ordner"
+      },
+      "folderHint": {
+        "off": "Dateien liest du nur von Hand ein.",
+        "downloads": "Lade den Kontoauszug bei deiner Bank herunter, mehr ist nicht zu tun. Klarwert öffnet dort nur CSV- und Excel-Dateien.",
+        "klarwert": "Lege Dateien in „Dokumente/Klarwert/Import“ ab."
+      },
+      "openFolder": "Ordner öffnen",
+      "history": "Letzte Dateien",
+      "assign": "Zuordnen",
+      "ignore": "Nicht mehr anzeigen",
+      "show": "Ansehen",
+      "gone": "„{{name}}“ liegt nicht mehr im Ordner.",
+      "new_one": "Eine neue Buchung eingelesen",
+      "new_other": "{{count}} neue Buchungen eingelesen",
+      "rowsNew_one": "eine neue Buchung",
+      "rowsNew_other": "{{count}} neue Buchungen",
+      "nothingNew": "nichts Neues, alles schon bekannt",
+      "waiting_one": "Eine neue Datei gefunden. Zu welchem Konto gehört sie?",
+      "waiting_other": "{{count}} neue Dateien gefunden. Zu welchen Konten gehören sie?",
+      "reason": {
+        "account": "Zu welchem Konto gehört die Datei?",
+        "columns": "Der Aufbau ist unbekannt. Zeig Klarwert einmal, was wo steht.",
+        "changed": "Bekannte Buchungen haben hier andere Beträge.",
+        "pdf": "Ein PDF kann Klarwert nicht lesen. Lade die Umsätze als CSV herunter.",
+        "size": "Die Datei ist größer als 20 MB.",
+        "empty": "In der Datei stehen keine Buchungen.",
+        "error": "Die Datei ließ sich nicht lesen."
+      },
+      "offer": "Beim nächsten Mal von selbst einlesen",
+      "offerHint": "Klarwert findet neue Kontoauszüge dann im Ordner „Downloads“.",
+      "byItself": "Automatisch",
+      "byFile": "Mit einer Datei",
+      "connectText": "Verbinde deine Bank einmal, danach kommen neue Buchungen und Depotstände von selbst. Kostenlos, nur lesend und ohne Klarwert-Server.",
+      "connectOther": "Andere Bank oder anderes Depot",
+      "connectMore": "Weitere Bank verbinden"
     }
   },
   "periods": {
     "weekLabel": "KW {{week}} · {{year}}"
+  },
+  "crash": {
+    "title": "Hier ist etwas schiefgelaufen",
+    "text": "Deine Daten sind sicher. Versuche es noch einmal oder öffne eine andere Seite.",
+    "retry": "Nochmal versuchen",
+    "report": "Fehler melden"
+  },
+  "start": {
+    "errorTitle": "Klarwert konnte nicht starten",
+    "errorText": "Deine Daten sind noch da. Versuche zuerst die Reparatur.",
+    "newerTitle": "Bitte aktualisiere Klarwert",
+    "newerText": "Deine Daten sind sicher und wurden nicht verändert.",
+    "repair": "Reparieren und neu starten",
+    "busy": "Einen Moment…",
+    "reset": "Zurücksetzen",
+    "resetTitle": "Klarwert zurücksetzen?",
+    "resetText": "Alle Konten, Buchungen und Regeln werden entfernt. Vorher legt Klarwert eine Kopie deiner Daten im Backup-Ordner an.",
+    "resetConfirm": "Zurücksetzen",
+    "cancel": "Abbrechen",
+    "updateAvailable": "Klarwert {{version}} ist da. Du findest es unter Einstellungen.",
+    "openText": "Deine Daten sind noch da, Klarwert kommt nur gerade nicht an sie heran."
+  },
+  "quickSearch": {
+    "title": "Suchen",
+    "placeholder": "Seite, Konto, Kategorie, Händler, Betrag …",
+    "actions": "Aktionen",
+    "pages": "Seiten",
+    "accounts": "Konten",
+    "categories": "Kategorien",
+    "bookings": "Buchungen",
+    "all": "Alle Buchungen mit „{{text}}“",
+    "empty": "Nichts gefunden",
+    "keywords": {
+      "uebersicht": "Start Dashboard Einnahmen Ausgaben Sankey",
+      "vermoegen": "Konten Kontostand Schulden Immobilie Auto Gesamt",
+      "depot": "Aktien ETF Portfolio Wertpapiere Dividenden Vergleich Watchlist Sparplan Rendite",
+      "transaktionen": "Buchungen Umsätze Umbuchungen",
+      "budgets": "Limit Ausgabengrenze",
+      "vertraege": "Abos Kündigen Versicherung Miete",
+      "sammlungen": "Urlaub Projekt Gruppe",
+      "kategorien": "Händler Regeln Tags Sparzwecke Sparziel",
+      "steuer": "Steuererklärung Finanzamt absetzen",
+      "rechner": "Mieten Kaufen Immobilie Zinseszins FIRE Rente Entnahme Kredit",
+      "profil": "Backup Sicherung Sprache Dunkel Hell Bank verbinden Personen Kurse Updates",
+      "import": "Kontoauszug CSV Datei Bank hochladen einlesen",
+      "privacy": "Privat verstecken ausblenden",
+      "feedback": "Fehler Wunsch Hilfe melden vorschlagen"
+    }
   }
 }

@@ -275,11 +275,17 @@ export const BUILTIN_BANK_PROFILES: BuiltinBankProfile[] = [
   },
 ];
 
-let seeded = false;
+let running: Promise<void> | null = null;
 
-/** Legt die mitgelieferten Bankprofile beim ersten Start an (idempotent und synchronisiert Aktualisierungen). */
-export async function ensureBuiltinBankProfiles(): Promise<void> {
-  if (seeded) return;
+/** Legt die mitgelieferten Bankprofile an und gleicht sie ab. Gleichzeitige Aufrufe teilen sich einen Lauf. */
+export function ensureBuiltinBankProfiles(): Promise<void> {
+  running ??= syncBuiltinBankProfiles().finally(() => {
+    running = null;
+  });
+  return running;
+}
+
+async function syncBuiltinBankProfiles(): Promise<void> {
   const existing = await listImportProfiles();
   const existingMap = new Map(existing.filter((p) => p.is_builtin).map((p) => [p.name, p]));
   for (const profile of BUILTIN_BANK_PROFILES) {
@@ -311,6 +317,5 @@ export async function ensureBuiltinBankProfiles(): Promise<void> {
       });
     }
   }
-  seeded = true;
 }
 

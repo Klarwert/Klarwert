@@ -1,15 +1,16 @@
-import { Pencil, Trash2, TriangleAlert, MoreHorizontal } from "lucide-react";
+import { TriangleAlert, MoreHorizontal } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Badge } from "@/components/ui/badge";
+import { InfoTooltip } from "@/components/InfoTooltip";
 import { Button } from "@/components/ui/button";
 import { Sparkline } from "@/components/charts/Sparkline";
 import { formatEur } from "@/lib/money";
-import { formatDate } from "@/lib/dates";
+import { formatDate, timestampToIsoDate } from "@/lib/dates";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { cn } from "@/lib/utils";
 import type { AssetWithOwners } from "@/db/repositories/assets";
@@ -70,6 +71,12 @@ export function AssetListRow({
     .map((p) => p.name)
     .join(", ");
 
+  const isDepot = asset.account_type === "depot";
+  const lastImport = asset.last_import_at
+    ? t("vermoegen:lastImported", { date: formatDate(timestampToIsoDate(asset.last_import_at), dateDisplayFormat) })
+    : t("vermoegen:notImported");
+  const details = [typeLabel, ownerNames || t("vermoegen:noOwner"), isDepot ? t("vermoegen:depotLiveValue") : asset.kind === "account" && lastImport];
+
   return (
     <div
       role={onRowClick ? "button" : undefined}
@@ -77,57 +84,46 @@ export function AssetListRow({
       onClick={onRowClick}
       onKeyDown={onRowClick ? (e) => { if (e.key === "Enter" || e.key === " ") onRowClick(); } : undefined}
       className={cn(
-        "flex items-center gap-4 rounded-klein border border-transparent px-3 py-3",
-        isStale && "border-gold/60 bg-gold/5",
+        "flex items-center gap-4 rounded-control border border-transparent px-3 py-3",
+        isStale && "border-warning/60 bg-warning/5",
         onRowClick && "cursor-pointer transition-colors hover:bg-accent",
       )}
     >
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <span className="truncate font-medium text-charcoal">{asset.name}</span>
-          <Badge variant="outline" className="shrink-0 text-xs font-normal">
-            {typeLabel}
-          </Badge>
-          {asset.kind === "account" && !hasAnchor && (
-            <Badge className="shrink-0 bg-gold text-charcoal hover:bg-gold">
+        <p className="truncate font-medium text-ink">{asset.name}</p>
+        <p className="mt-0.5 truncate text-xs text-subtle">{details.filter(Boolean).join(" · ")}</p>
+        {asset.kind === "account" && !hasAnchor && (
+          <div className="mt-1.5 flex items-center gap-1.5">
+            <button
+              type="button"
+              className="rounded-pill bg-warning/15 px-2.5 py-0.5 text-xs font-medium text-warning hover:bg-warning/25"
+              onClick={(e) => {
+                e.stopPropagation();
+                onUpdateValue();
+              }}
+            >
               {t("vermoegen:unconfirmedBalance")}
-            </Badge>
-          )}
-        </div>
-        <div className="mt-0.5 text-xs text-slate">
-          {ownerNames || t("vermoegen:noOwner")}
-          {asset.kind === "account" && asset.account_type !== "depot" && (
-            <>
-              {" · "}
-              {asset.last_import_at
-                ? t("vermoegen:lastImported", { date: formatDate(asset.last_import_at.slice(0, 10), dateDisplayFormat) })
-                : t("vermoegen:notImported")}
-            </>
-          )}
-          {asset.account_type === "depot" && (
-            <>
-              {" · "}
-              {t("vermoegen:depotLiveValue")}
-            </>
-          )}
-        </div>
+            </button>
+            <InfoTooltip text={t("vermoegen:unconfirmedBalanceInfo")} />
+          </div>
+        )}
       </div>
 
       {asset.kind === "account" && <Sparkline values={sparklineValues} />}
 
-      <div className="num w-28 shrink-0 text-right text-sm text-charcoal">
+      <div className="num w-28 shrink-0 text-right text-sm font-medium text-ink">
         {formatEur(balanceCents)}
       </div>
 
-      <div className="flex shrink-0 items-center gap-1">
-        {asset.kind === "account" && asset.account_type !== "depot" && (
+      <div className="flex min-w-[108px] shrink-0 items-center justify-end gap-1">
+        {asset.kind === "account" && !isDepot && (
           <Button
             size="sm"
             variant="ghost"
             onClick={(e) => { e.stopPropagation(); onNewImport(); }}
-            className={isStale ? "text-gold" : undefined}
+            className={isStale ? "text-warning" : undefined}
           >
-            {isStale && <TriangleAlert className="mr-1 size-3.5" />}
+            {isStale && <TriangleAlert className="size-3.5" />}
             Import
           </Button>
         )}
@@ -136,26 +132,22 @@ export function AssetListRow({
             {t("vermoegen:updateValueBtn")}
           </Button>
         )}
-        <Button size="icon" variant="ghost" aria-label={t("app:common.edit")} onClick={(e) => { e.stopPropagation(); onEdit(); }}>
-          <Pencil className="size-4" />
-        </Button>
-        <Button size="icon" variant="ghost" aria-label={t("app:common.delete")} onClick={(e) => { e.stopPropagation(); onDelete(); }}>
-          <Trash2 className="size-4" />
-        </Button>
-        {asset.kind === "account" && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button size="icon" variant="ghost" aria-label={t("app:common.more")} onClick={(e) => e.stopPropagation()}>
-                <MoreHorizontal className="size-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onClick={(e) => { e.stopPropagation(); onEditImportFormat?.(); }}>
-                {t("vermoegen:editImportFormat")}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button size="icon" variant="ghost" aria-label={t("app:common.more")} onClick={(e) => e.stopPropagation()}>
+              <MoreHorizontal className="size-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+            <DropdownMenuItem onSelect={onEdit}>{t("app:common.edit")}</DropdownMenuItem>
+            {asset.kind === "account" && !isDepot && <DropdownMenuItem onSelect={onUpdateValue}>{t("vermoegen:setBalance")}</DropdownMenuItem>}
+            {asset.kind === "account" && <DropdownMenuItem onSelect={onEditImportFormat}>{t("vermoegen:editImportFormat")}</DropdownMenuItem>}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem className="text-negative" onSelect={onDelete}>
+              {t("app:common.delete")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </div>
   );

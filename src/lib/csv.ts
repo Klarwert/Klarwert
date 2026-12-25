@@ -1,21 +1,18 @@
+import { saveFile } from "./saveFile";
+
+const NUMBER = /^[+-]?[\d.,]+$/;
+
 function escapeCsvCell(value: string): string {
-  if (/[;"\n]/.test(value)) {
-    return `"${value.replace(/"/g, '""')}"`;
-  }
-  return value;
+  // Ein Verwendungszweck wie "=HYPERLINK(...)" darf in Excel nicht als Formel ausgeführt werden.
+  const safe = /^[=+\-@\t\r]/.test(value) && !NUMBER.test(value) ? `'${value}` : value;
+  return /[;"\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
 export function toCsv(headers: string[], rows: string[][]): string {
-  const lines = [headers, ...rows].map((row) => row.map(escapeCsvCell).join(";"));
-  return lines.join("\r\n");
+  return [headers, ...rows].map((row) => row.map(escapeCsvCell).join(";")).join("\r\n");
 }
 
-export function downloadCsv(filename: string, csv: string): void {
-  const blob = new Blob([`﻿${csv}`], { type: "text/csv;charset=utf-8;" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
+export function saveCsv(name: string, csv: string): Promise<boolean> {
+  // Das unsichtbare Zeichen am Anfang sagt Excel, dass Umlaute als UTF-8 gespeichert sind.
+  return saveFile(name, "csv", `\uFEFF${csv}`);
 }

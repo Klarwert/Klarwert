@@ -2,6 +2,7 @@ import { getDb } from "@/db/client";
 import { listRules, type RuleWithConditions } from "@/db/repositories/rules";
 import type Database from "@tauri-apps/plugin-sql";
 import type { RuleCondition, RuleField, RuleOperator } from "@/db/types";
+import { parseAmountOrNaN } from "@/lib/money";
 
 export interface SuggestTx {
   asset_id: number;
@@ -47,9 +48,9 @@ export function conditionMatches(
     return normalize(raw).includes(normalize(value));
   }
   if (field === "amount") {
-    const target = Math.round(Number.parseFloat(value.replace(",", ".")) * 100);
+    const target = parseAmountOrNaN(value);
     if (operator === "between") {
-      const targetTo = Math.round(Number.parseFloat((extras?.valueTo ?? "").replace(",", ".")) * 100);
+      const targetTo = parseAmountOrNaN(extras?.valueTo ?? "");
       if (Number.isNaN(target) || Number.isNaN(targetTo)) return false;
       return tx.amount_cents >= Math.min(target, targetTo) && tx.amount_cents <= Math.max(target, targetTo);
     }

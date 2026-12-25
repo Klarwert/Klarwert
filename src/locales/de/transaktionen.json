@@ -4,18 +4,16 @@
   "newTransaction": "Neue Buchung",
   "aufraeumen": "Aufräumen",
   "history": "Verlauf",
-  "filterActive": "Filter aktiv",
-  "filterReset": "Filter zurücksetzen",
   "quickFilters": {
     "uncategorized": "Unkategorisiert",
-    "unreviewed": "Ungepüft",
-    "transfers": "Transfers",
-    "savings": "Sparen"
+    "unreviewed": "Ungeprüft",
+    "transfers": "Umbuchungen",
+    "savings": "Gespart",
+    "info": "Unkategorisiert: Klarwert konnte die Buchung nicht einordnen.\n\nUngeprüft: Klarwert hat sie eingeordnet, du hast sie aber noch nicht bestätigt.\n\nUmbuchungen: Geld zwischen deinen eigenen Konten. Es zählt weder als Einnahme noch als Ausgabe.\n\nGespart: Geld, das du zurückgelegt oder angelegt hast."
   },
   "filter": {
     "period": "Zeitraum",
     "title": "Filter",
-    "periodMode": "Zeitraum",
     "periodPage": "Wie Seiten-Zeitraum",
     "periodCustom": "Benutzerdefiniert",
     "from": "Von",
@@ -26,8 +24,15 @@
     "allSavingsGoals": "Alle Sparzwecke",
     "amountMin": "Betrag Min",
     "amountMax": "Betrag Max",
-    "apply": "Anwenden",
-    "reset": "Zurücksetzen"
+    "flags": {
+      "contract": "Vertrag",
+      "transfer": "Umbuchung",
+      "saving": "Sparen",
+      "reviewed": "Geprüft",
+      "excludedFromStats": "Aus Statistik entfernt",
+      "uncategorized": "Ohne Kategorie"
+    },
+    "remove": "Filter „{{label}}“ entfernen"
   },
   "sort": {
     "date": "Datum",
@@ -50,8 +55,8 @@
     "sparzweck": "Sparzweck"
   },
   "status": {
-    "transfer": "Transfer",
-    "saving": "Sparen",
+    "transfer": "Umbuchung",
+    "saving": "Gespart",
     "contract": "Vertrag",
     "manual": "Manuell"
   },
@@ -60,69 +65,42 @@
   "totalCount": "{{count}} Transaktionen",
   "sum": "Summe",
   "exported": "CSV exportiert",
-  "exportFailed": "Export fehlgeschlagen",
   "historyPanel": {
     "title": "Letzte Aktionen",
     "empty": "Keine rückgängig machbaren Aktionen vorhanden.",
     "undo": "Rückgängig",
-    "undone": "Aktion rückgängig gemacht",
-    "undoFailed": "Rückgängig fehlgeschlagen"
+    "undone": "Aktion rückgängig gemacht"
   },
   "drawer": {
     "title": "Buchungsdetails",
-    "editCategory": "Kategorie bearbeiten",
     "category": "Kategorie",
     "bookingDate": "Buchungsdatum",
-    "valueDate": "Wertstellungsdatum",
     "counterparty": "Empfänger / Auftraggeber",
     "purpose": "Verwendungszweck",
     "amount": "Betrag",
-    "account": "Konto",
-    "transfer": "Transfer",
-    "saving": "Sparen",
-    "sparzweck": "Sparzweck",
     "reviewed": "Geprüft",
     "excludeFromStats": "Aus Statistik entfernt",
-    "note": "Notiz",
     "tags": "Tags",
     "addTag": "Tag erstellen…",
-    "splits": "Aufteilung",
-    "addSplit": "Aufteilung hinzufügen",
     "collections": "Sammlungen",
-    "addCollection": "Zur Sammlung hinzufügen",
     "customFields": "Zusätzliche Felder",
-    "deleteTransaction": "Buchung löschen",
     "deleteConfirm": "Diese manuelle Buchung wirklich löschen?",
     "saved": "Buchung gespeichert",
     "categorization": {
-      "title": "Kategorisierungs-Transparenz",
-      "matchedBy": "Gefunden durch",
       "rule": "Regel",
-      "confidence": "Konfidenz",
-      "alternatives": "Alternativen"
+      "alternatives": "Oder:"
     },
     "stage": {
-      "manual": "Manuell gesetzt",
-      "contract": "Automatisch über Vertrag",
-      "transfer": "Automatisch über Transfer-Erkennung",
-      "similarity": "Ähnlichkeits-Fallback (eigene Historie)",
-      "none": "Keine automatische Zuordnung",
-      "merchant_db": "Händler-Datenbank",
-      "iban_match": "IBAN-Treffer",
-      "alias_match": "Alias-Treffer"
+      "manual": "Von dir gewählt",
+      "contract": "Über einen Vertrag erkannt",
+      "transfer": "Als Umbuchung oder Geldanlage erkannt",
+      "similarity": "Wie eine ähnliche Buchung, die du eingeordnet hast",
+      "none": "Noch nicht zugeordnet",
+      "merchant": "Als Händler „{{name}}“ erkannt"
     },
-    "importedDataLock": "Importierte Daten – Korrektur über neuen Import",
-    "categoryLockedHint": "Kategorie wird durch die Markierung gesetzt – zum Ändern zuerst Markierung aufheben",
-    "moreBankData": "Bankdaten"
-  },
-  "aufraeumModus": {
-    "title": "Aufräumen",
-    "description": "Unkategorisierte Buchungen schnell kategorisieren.",
-    "empty": "Alle Buchungen sind kategorisiert.",
-    "skip": "Überspringen",
-    "apply": "Übernehmen",
-    "learnRule": "Regel anlegen",
-    "done": "Fertig"
+    "importedDataLock": "Datum, Empfänger und Betrag kommen von deiner Bank und bleiben unverändert.",
+    "categoryLockedHint": "Die Art der Buchung legt die Kategorie fest. Stell sie auf „Normal“, um die Kategorie zu ändern.",
+    "moreBankData": "Weitere Angaben der Bank"
   },
   "create": {
     "title": "Transaktion anlegen",
@@ -135,38 +113,27 @@
     "save": "Buchung erstellen",
     "saved": "Buchung erstellt"
   },
-  "toContract": {
-    "title": "Als Vertrag zusammenfassen",
-    "name": "Name des Vertrags",
-    "interval": "Intervall",
-    "category": "Kategorie (optional)"
-  },
   "learnDialog": {
-    "title": "Diese Zuordnung künftig automatisch übernehmen?",
-    "description": "Du hast eine automatische Kategoriezuordnung auf \"{{category}}\" korrigiert. Soll Klarwert das künftig selbst so zuordnen?",
-    "noThanks": "Nein, danke",
-    "yes": "Ja, übernehmen",
-    "suppressGlobal": "Diese globale Zuordnung bei mir nie anwenden",
-    "ruleCreated": "Neue Regel erstellt",
-    "aliasCreated": "Neuer Händler-Alias angelegt",
+    "title": "Immer so zuordnen?",
+    "description": "Alle Buchungen von „{{name}}“ kommen dann in „{{category}}“, auch die bisherigen, die du nicht selbst geändert hast.",
+    "noThanks": "Nur diese Buchung",
+    "yes": "Immer",
+    "suppressGlobal": "„{{name}}“ nie automatisch zuordnen",
     "suppressed": "wird bei dir künftig nicht mehr automatisch zugeordnet.",
-    "learnError": "Fehler beim Anlegen"
+    "learned": "„{{name}}“ kommt ab jetzt in „{{category}}“."
   },
   "bulkActions": {
     "selected": "{{count}} ausgewählt",
     "setCategory": "Kategorie setzen",
     "addTag": "Tag hinzufügen",
     "addToCollection": "Zu Sammlung hinzufügen",
-    "markReviewed": "Als geprüft markieren",
-    "markTransfer": "Als Transfer markieren",
-    "markSaving": "Als Sparen markieren",
     "undo": "Rückgängig",
     "ariaLabel": "Sammelaktionen für {{count}} ausgewählte Transaktionen",
     "categoryPlaceholder": "Kategorie",
     "tagPlaceholder": "Tag",
     "collectionPlaceholder": "Sammlung",
-    "savingPlaceholder": "Sparen (+Zweck)",
-    "transferButton": "Transfer",
+    "savingPlaceholder": "Gespart (Zweck)",
+    "transferButton": "Umbuchung",
     "unreviewedButton": "Ungeprüft",
     "removeFromStatsButton": "Aus Statistik entfernen",
     "summarizeAsContractButton": "Als Vertrag zusammenfassen",
@@ -174,20 +141,21 @@
     "toastTagAssigned": "Tag zugewiesen",
     "toastAddedToCollection": "Zu Sammlung hinzugefügt",
     "toastCategoryAssigned": "Kategorie zugewiesen",
-    "toastMarkedAsSaving": "Als Sparen markiert",
-    "toastMarkedAsTransfer": "Als Transfer markiert",
     "toastMarkedAsUnreviewed": "Als ungeprüft markiert",
     "toastRemovedFromStats": "Aus Statistik entfernt"
   },
   "transferSuggestion": {
-    "title": "Möglicher Transfer erkannt",
-    "confirm": "Als Transfer bestätigen",
+    "confirm": "Als Umbuchung bestätigen",
     "dismiss": "Ablehnen",
-    "confirmShort": "Bestätigen",
-    "dismissShort": "Trennen",
-    "detectedByIban": "Erkannt über IBAN",
-    "detectedByAmount": "Erkannt über Betragsmuster",
-    "detectedGeneric": "Als Transfer-Paar erkannt."
+    "confirmShort": "Stimmt",
+    "dismissShort": "Stimmt nicht",
+    "detectedByIban": "Die IBAN oder beide Empfänger gehören zu deinen Konten.",
+    "detectedByAmount": "Auf einem anderen deiner Konten steht der gleiche Betrag mit umgekehrtem Vorzeichen.",
+    "detectedGeneric": "Sieht nach einer Umbuchung zwischen eigenen Konten aus.",
+    "detectedByName": "Der Empfänger heißt wie du. Ist das ein eigenes Konto, das du hier nicht führst?",
+    "confirmAll": "Alle bestätigen",
+    "confirmedAll_one": "Eine Umbuchung bestätigt",
+    "confirmedAll_other": "{{count}} Umbuchungen bestätigt"
   },
   "cleanup": {
     "phase1": "Phase 1: Stapel",
@@ -205,8 +173,23 @@
     "done": "Fertig"
   },
   "columnVisibility": {
-    "ariaLabel": "Spalten ein-/ausblenden",
-    "noExtraColumns": "Keine Extra-Spalten in dieser Auswahl.",
-    "sourceAccount": "Quellkonto"
+    "sourceAccount": "Quellkonto",
+    "title": "Spalten"
+  },
+  "categoryLocked": "Kategorie ist gesperrt, weil die Buchung eine Umbuchung oder gespart ist",
+  "allTime": "Gesamter Zeitraum",
+  "kind": {
+    "label": "Art der Buchung",
+    "normal": "Normal",
+    "transfer": "Umbuchung",
+    "saving": "Gespart",
+    "markedNormal": "Zählt wieder als Einnahme oder Ausgabe",
+    "markedTransfer": "Als Umbuchung markiert",
+    "markedSaving": "Als gespart markiert",
+    "always": "Künftig immer",
+    "learned_zero": "Gemerkt: Buchungen mit „{{name}}“ werden künftig so eingeordnet.",
+    "learned_one": "Gemerkt. Eine weitere Buchung mit „{{name}}“ wurde angepasst.",
+    "learned_other": "Gemerkt. {{count}} weitere Buchungen mit „{{name}}“ wurden angepasst.",
+    "help": "Umbuchungen zwischen eigenen Konten zählen weder als Einnahme noch als Ausgabe. Gespartes erscheint in der Übersicht als eigener Betrag."
   }
 }

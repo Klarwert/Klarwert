@@ -1,18 +1,16 @@
 {
   "title": "Sammlungen",
   "add": "Sammlung",
-  "noCollections": "Noch keine Sammlungen.",
+  "noCollections": "Noch keine Sammlungen. Leg eine an, zum Beispiel für den nächsten Urlaub.",
   "name": "Name",
-  "description": "Sammlungen = einmalige Projekte. Laufende Sparströme gehören zu Sparzwecken (Profil/Vermögen), dauerhafte Etiketten zu Tags.",
-  "transactions": "{{count}} Transaktionen",
+  "description": "Für einmalige Vorhaben wie einen Urlaub: Sammle alle Buchungen, die dazugehören.",
   "total": "Gesamt",
   "edit": "Sammlung bearbeiten",
   "delete": "Sammlung löschen",
   "addTransactions": "Buchungen hinzufügen",
   "removeTransaction": "Buchung entfernen",
   "completed": "Abgeschlossen",
-  "addByPeriod": "Transaktionen im Zeitraum hinzufügen",
-  "noTransactions": "Noch keine Transaktionen zugeordnet.",
+  "noTransactions": "Noch keine Buchungen. Füge alle auf einmal hinzu, zum Beispiel über den Reisezeitraum.",
   "remove": "Entfernen",
   "deleteTitle": "\"{{name}}\" löschen?",
   "deleteDesc": "Entfernt nur die Sammlung – zugeordnete Transaktionen bleiben unverändert.",
@@ -49,5 +47,8 @@
     "back": "Zurück",
     "addCount": "{{count}} hinzufügen",
     "addedToast": "{{count}} Transaktionen hinzugefügt"
-  }
+  },
+  "bookings_one": "{{count}} Buchung",
+  "bookings_other": "{{count}} Buchungen",
+  "goal": "Ziel {{target}}"
 }

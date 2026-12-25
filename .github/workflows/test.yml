@@ -2,17 +2,23 @@ name: Tests
 
 on:
   push:
+    # Dependabot öffnet immer einen Pull Request, sonst liefe alles doppelt.
+    branches-ignore: ['dependabot/**']
   pull_request:
 
 permissions:
   contents: read
 
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           # 24+ für node:sqlite ohne --experimental-sqlite-Flag (In-Memory-Integrationstests,
           # siehe src/test/sqliteTestDb.ts) – Node 20/22 kennen das Built-in-Modul noch nicht
@@ -20,5 +26,79 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npm audit --audit-level=high
+      - run: npm run check-rust
+      - run: npm run check-i18n
       - run: npm test
       - run: npm run verify
+
+  native:
+    # Verschlüsselung, Schlüsselbund und Entfernen verhalten sich je System anders.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential libssl-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev
+      # Der Build bettet die Oberfläche ein. Für die Tests genügt ein leerer Ordner.
+      - run: mkdir -p dist
+      - run: cargo clippy --locked --all-targets
+        working-directory: src-tauri
+      - run: cargo test --locked --workspace
+        working-directory: src-tauri
+
+  windows-installer:
+    # Installieren, Daten anlegen, deinstallieren: Das lässt sich nur unter Windows prüfen.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+      - run: npm ci
+      - run: npx tauri build --bundles nsis
+      - shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $setup = Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          Start-Process $setup.FullName -ArgumentList "/S" -Wait
+          $app = Join-Path $env:LOCALAPPDATA "Klarwert/klarwert.exe"
+          if (-not (Test-Path $app)) { throw "Klarwert wurde nicht installiert" }
+          $data = Join-Path $env:APPDATA "com.aj.klarwert"
+          $documents = Join-Path ([Environment]::GetFolderPath("MyDocuments")) "Klarwert/Backups"
+          New-Item -ItemType Directory -Force $data, $documents | Out-Null
+          # Umstieg von 0.1.x: Der erste Start muss die unverschlüsselte Datenbank verschlüsseln.
+          $database = Join-Path $data "klarwert.db"
+          node -e "new (require('node:sqlite').DatabaseSync)(process.argv[1]).exec('create table alt (id integer)')" $database
+          $running = Start-Process $app -PassThru
+          $encrypted = $false
+          foreach ($second in 1..60) {
+            Start-Sleep 1
+            if ($running.HasExited) { throw "Klarwert hat sich beim Start beendet" }
+            try {
+              $stream = [IO.File]::Open($database, "Open", "Read", "ReadWrite,Delete")
+              $start = New-Object byte[] 15
+              $read = $stream.Read($start, 0, 15)
+              $stream.Dispose()
+              $encrypted = $read -eq 15 -and [Text.Encoding]::ASCII.GetString($start) -ne "SQLite format 3"
+            } catch { }
+            if ($encrypted) { break }
+          }
+          if (-not $encrypted) { throw "Der erste Start hat die Datenbank nicht verschlüsselt" }
+          Start-Sleep 5
+          if ($running.HasExited) { throw "Klarwert läuft nach dem ersten Start nicht weiter" }
+          taskkill /PID $running.Id /T /F | Out-Null
+          Start-Sleep 3
+          Set-Content (Join-Path $data "klarwert.db") "x"
+          Set-Content (Join-Path $documents "klarwert-2026-01-01T00-00-00-000Z.db") "x"
+          $keep = Start-Process $app -ArgumentList "--delete-all-data --yes --keep-documents" -Wait -PassThru
+          if ($keep.ExitCode -ne 0 -or (Test-Path $data) -or -not (Test-Path $documents)) { throw "Löschen ohne Dokumente ging schief" }
+          $all = Start-Process $app -ArgumentList "--delete-all-data --yes" -Wait -PassThru
+          if ($all.ExitCode -ne 0 -or (Test-Path (Split-Path $documents))) { throw "Restloses Löschen ging schief" }
+          Start-Process (Join-Path $env:LOCALAPPDATA "Klarwert/uninstall.exe") -ArgumentList "/S" -Wait

@@ -1,0 +1,171 @@
+{
+  "password": "App password",
+  "unlock": "Unlock",
+  "unlocking": "One moment …",
+  "cancel": "Cancel",
+  "back": "Back",
+  "retry": "Try again",
+  "forgot": "Forgot your password?",
+  "enterCode": "Enter recovery code",
+  "wrongPassword": "That password is not correct.",
+  "wrongCode": "That code does not fit. Check it for typos.",
+  "screen": {
+    "locked": {
+      "title": "Klarwert is locked",
+      "text": "Enter your app password."
+    },
+    "code": {
+      "title": "Unlock with your code",
+      "text": "Enter the recovery code you wrote down. Klarwert then opens without a password, and you can set a new one."
+    },
+    "needs_code": {
+      "title": "The key is missing",
+      "text": "Your data is here, but the key is missing on this device, for example after moving to a new one. Your recovery code gets you back in."
+    },
+    "no_keychain": {
+      "title": "No access to the keychain",
+      "text": "The key to your data is in your system's keychain, which is locked right now. Unlock it and try again, or use your recovery code."
+    },
+    "unreadable": {
+      "title": "Your data cannot be opened",
+      "text": "The database is damaged or comes from another device. You can restore a backup. Nothing will be deleted."
+    }
+  },
+  "startOver": {
+    "button": "Start over",
+    "title": "Start over without the old data?",
+    "text": "Klarwert starts empty. The old file stays on your device in case you find the code later."
+  },
+  "code": {
+    "label": "Recovery code",
+    "explain": "Your spare key in case your computer breaks or you move to a new one. Anyone who has it can read your data.",
+    "show": "Show code",
+    "copy": "Copy",
+    "copied": "Code copied",
+    "save": "Save",
+    "where": "Best kept in your password manager or printed with your documents. Not only on this computer. You never need it day to day, Klarwert opens without a password.",
+    "fileName": "Klarwert recovery code.txt",
+    "fileText": "Recovery code for Klarwert\n\n{{code}}\n\nThis code opens your data and backups. Keep it away from your computer and do not give it to anyone.\n",
+    "screenTitle": "Store your spare key",
+    "screenText": "Your data is encrypted and stays on this device. If it breaks or you move to a new one, only this code opens your backups.",
+    "print": "Print",
+    "saved": "Saved. Keep a copy somewhere other than this computer.",
+    "next": "I have stored it",
+    "close": "Done",
+    "finish": "Done",
+    "showAgain": "Show the code again",
+    "checkLabel": "Just to be sure: what are the last four characters?",
+    "checkWrong": "That does not match. Take another look at the code you stored.",
+    "fromFile": "Load from a saved file",
+    "notInFile": "There is no recovery code in this file."
+  },
+  "backups": {
+    "open": "Restore a backup",
+    "title": "Restore a backup",
+    "text": "The backup replaces your current data. Klarwert first backs up the current state.",
+    "none": "There are no backups here yet.",
+    "at": "{{date}}, {{time}}",
+    "restore": "Restore",
+    "otherKey": "This backup comes from another device. You need the recovery code from there.",
+    "pick": "Choose another file, for example from a USB stick"
+  },
+  "lock": {
+    "title": {
+      "set": "Set an app password",
+      "change": "Change app password",
+      "remove": "Turn off the app password?"
+    },
+    "text": {
+      "set": "Klarwert will ask for it every time it starts. Without the password or the recovery code, nobody can get to your data, not even through the files.",
+      "change": "Your recovery code stays the same.",
+      "remove": "Your data stays encrypted. The key goes back to your system's keychain and Klarwert opens without asking."
+    },
+    "current": "Current password",
+    "new": "New password",
+    "repeat": "Repeat password",
+    "short": "At least {{count}} characters",
+    "differs": "The two passwords are still different.",
+    "tip": "Several words in a row are secure and easy to remember.",
+    "confirm": {
+      "set": "Set password",
+      "change": "Change",
+      "remove": "Turn off"
+    },
+    "done": {
+      "set": "App password set",
+      "change": "App password changed",
+      "remove": "App password turned off"
+    }
+  },
+  "settings": {
+    "lockTitle": "App lock",
+    "password": "App password (optional)",
+    "passwordOff": "Off. Klarwert opens without asking.",
+    "passwordOn": "Klarwert asks for it every time it starts.",
+    "set": "Set up",
+    "change": "Change",
+    "remove": "Turn off",
+    "autoLock": "Lock automatically",
+    "minutes": {
+      "0": "Never",
+      "1": "After 1 minute",
+      "5": "After 5 minutes",
+      "15": "After 15 minutes",
+      "60": "After 1 hour"
+    },
+    "lockNow": "Lock now",
+    "lockNowHint": "Also works with {{shortcut}}.",
+    "keyTitle": "Encryption",
+    "encrypted": "Your data is encrypted",
+    "place": {
+      "keychain": "The key is stored in your system's keychain.",
+      "password": "The key is protected by your app password.",
+      "file": "This system has no keychain, so the key is stored in a file next to the database. It is best to set an app password."
+    },
+    "encryptedInfo": "The database, backups and bank credentials are encrypted with AES-256. If someone copies the files, they are worthless without the key.",
+    "codeNoted": "Stored. You can look at it again at any time.",
+    "codeOpen": "Not stored yet. Without it your data is lost if your computer breaks.",
+    "showCode": "Show",
+    "lockAction": "Lock Klarwert"
+  },
+  "news": {
+    "code": "Store your recovery code"
+  },
+  "remove": {
+    "title": "Reset or remove Klarwert",
+    "text": "You decide what happens to your data.",
+    "restart": {
+      "title": "Start from scratch",
+      "text": "Deletes all accounts, transactions and rules, disconnects your banks and removes the credentials. The app stays.",
+      "button": "Delete data"
+    },
+    "keep": {
+      "title": "Remove the app, keep the data",
+      "text": "Your data stays encrypted on this device. If you install Klarwert again, everything is there.",
+      "button": "Quit Klarwert"
+    },
+    "everything": {
+      "title": "Delete everything",
+      "text": "Database, backups, exports, credentials, settings and caches. Nothing stays on this device.",
+      "button": "Delete everything and quit"
+    },
+    "program": {
+      "mac": "Klarwert quits and shows you the app in the Finder. Drag it to the Trash there.",
+      "windows": "Klarwert quits and starts the uninstaller. If that does not work, remove it under Settings, Apps.",
+      "linux": "Klarwert quits. Then remove the package with your package manager or delete the AppImage file."
+    },
+    "keepBackups": "Keep backups",
+    "keepDocuments": "Keep backups and exports",
+    "needsCode": "After that, the backups only open with your recovery code. Write it down first under Security.",
+    "list_one": "One folder or file will be deleted",
+    "list_other": "These {{count}} folders and files will be deleted",
+    "keychain": "Key in the keychain",
+    "confirm": "This cannot be undone. Type \"{{word}}\" to confirm:",
+    "word": "delete"
+  },
+  "waiting": {
+    "title": "Klarwert is opening your data …",
+    "mac": "Is your Mac asking for a password? Then your keychain is locked. It means the password you use to log in to your Mac. Klarwert itself does not have one.",
+    "other": "Is your system asking about the keyring? Unlock it and allow Klarwert to access it. Klarwert only reads its own key there."
+  }
+}

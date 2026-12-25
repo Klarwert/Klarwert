@@ -5,9 +5,23 @@ function getLocale(): string {
   return i18n.language === "en" ? "en-US" : "de-DE";
 }
 
+const formatters = new Map<string, Intl.NumberFormat>();
+
+/** Einen Formatierer anzulegen ist teuer, ihn zu benutzen nicht. Lange Listen brauchen ihn tausendfach. */
+function numberFormat(options: Intl.NumberFormatOptions): Intl.NumberFormat {
+  const locale = getLocale();
+  const key = `${locale}|${JSON.stringify(options)}`;
+  let formatter = formatters.get(key);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale, options);
+    formatters.set(key, formatter);
+  }
+  return formatter;
+}
+
 function getCurrencyFormatter(): Intl.NumberFormat {
   const currency = useSettingsStore.getState().currency || "EUR";
-  return new Intl.NumberFormat(getLocale(), {
+  return numberFormat({
     style: "currency",
     currency,
     minimumFractionDigits: 2,
@@ -17,7 +31,7 @@ function getCurrencyFormatter(): Intl.NumberFormat {
 
 function getCompactCurrencyFormatter(): Intl.NumberFormat {
   const currency = useSettingsStore.getState().currency || "EUR";
-  return new Intl.NumberFormat(getLocale(), {
+  return numberFormat({
     style: "currency",
     currency,
     maximumFractionDigits: 0,
@@ -25,24 +39,80 @@ function getCompactCurrencyFormatter(): Intl.NumberFormat {
 }
 
 function getNumberFormatter(): Intl.NumberFormat {
-  return new Intl.NumberFormat(getLocale(), {
+  return numberFormat({
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
 }
 
 function getCompactNumberFormatter(): Intl.NumberFormat {
-  return new Intl.NumberFormat(getLocale(), {
+  return numberFormat({
     maximumFractionDigits: 0,
   });
 }
 
+const HIDDEN_AMOUNT = "••••";
+
+const isPrivacyMode = () => useSettingsStore.getState().privacyMode;
+const hidden = (currency?: string | null) => `${HIDDEN_AMOUNT} ${getCurrencySymbol(currency)}`;
+
 /**
  * Formatiert Integer-Cents als lokalen Euro-Betrag, z. B. DE: "1.240,00 €", EN: "€1,240.00".
- * Immer EUR – für andere Währungen `formatAmount(cents, currency)` verwenden.
+ * Immer EUR – für andere Währungen `formatAmount(cents, currency)` verwenden. Im Privatmodus "•••• €".
  */
 export function formatEur(cents: number): string {
-  return getCurrencyFormatter().format(cents / 100);
+  return isPrivacyMode() ? hidden() : formatEurAlways(cents);
+}
+
+/** Wie `formatEur`, aber auch im Privatmodus lesbar: für Texte, die gespeichert statt angezeigt werden. */
+export function formatEurAlways(cents: number): string {
+  return getCurrencyFormatter().format(cents === 0 ? 0 : cents / 100); // sonst „-0,00 €“
+}
+
+/** Verdeckt Beträge in bereits gespeicherten Texten, solange der Privatmodus an ist. */
+export function hideAmountsInText(text: string): string {
+  if (!isPrivacyMode()) return text;
+  return text.replace(/(?:[€$£]|CHF)\s?-?\d[\d.,]*|-?\d[\d.,]*\s?(?:[€$£]|CHF)/g, HIDDEN_AMOUNT);
+}
+
+/** Formatiert einen Anteil (0,125) als Prozentwert, z. B. DE: "12,5 %". `signed` setzt auch das Plus. */
+export function formatPercent(ratio: number, options: { signed?: boolean; digits?: number } = {}): string {
+  const digits = options.digits ?? 1;
+  return numberFormat({
+    style: "percent",
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+    signDisplay: options.signed ? "exceptZero" : "auto",
+  }).format(ratio);
+}
+
+/** Verhältniszahl mit zwei Nachkommastellen, z. B. DE: "0,82". */
+export const formatDecimal = (value: number): string => getNumberFormatter().format(value);
+
+/** Stückzahl mit so vielen Nachkommastellen wie nötig, z. B. DE: "12,3457". */
+export function formatShares(shares: number): string {
+  return numberFormat({ maximumFractionDigits: 6 }).format(shares);
+}
+
+/**
+ * Kurs je Stück. Zeigt bei Bedarf mehr als zwei Nachkommastellen, z. B. "0,0432 €" bei Kryptowerten.
+ * Kurse sind keine Beträge und dürfen als einzige Werte Bruchteile von Cents haben.
+ */
+export function formatUnitPrice(cents: number): string {
+  if (isPrivacyMode()) return hidden();
+  const currency = useSettingsStore.getState().currency || "EUR";
+  const digits = Math.abs(cents) >= 1000 ? 2 : Math.abs(cents) >= 100 ? 4 : 6;
+  return numberFormat({ style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: digits }).format(cents / 100);
+}
+
+/** Rundet einen Kurs in Euro auf Cent mit vier Nachkommastellen. */
+export function toUnitPriceCents(price: number): number {
+  return Math.round(price * 1_000_000) / 10_000;
+}
+
+/** Betrag mit Vorzeichen, z. B. "+120,00 €". */
+export function formatEurSigned(cents: number): string {
+  return `${cents > 0 ? "+" : ""}${formatEur(cents)}`;
 }
 
 /**
@@ -53,7 +123,7 @@ export function formatEur(cents: number): string {
 export function getCurrencySymbol(currency?: string | null): string {
   const resolvedCurrency = currency || useSettingsStore.getState().currency || "EUR";
   try {
-    const parts = new Intl.NumberFormat(getLocale(), { style: "currency", currency: resolvedCurrency }).formatToParts(0);
+    const parts = numberFormat({ style: "currency", currency: resolvedCurrency }).formatToParts(0);
     return parts.find((p) => p.type === "currency")?.value ?? resolvedCurrency;
   } catch {
     return resolvedCurrency;
@@ -76,8 +146,9 @@ export function useCurrencySymbol(): string {
  */
 export function formatAmount(cents: number, currency?: string | null): string {
   if (!currency || currency === "EUR") return formatEur(cents);
+  if (isPrivacyMode()) return hidden(currency);
   try {
-    return new Intl.NumberFormat(undefined, {
+    return numberFormat({
       style: "currency",
       currency,
       minimumFractionDigits: 2,
@@ -91,14 +162,14 @@ export function formatAmount(cents: number, currency?: string | null): string {
 
 /** Formatiert Integer-Cents als kompakten Euro-Betrag ohne Cent-Stellen, z. B. DE: "1.240 €", EN: "€1,240". */
 export function formatEurCompact(cents: number): string {
+  if (isPrivacyMode()) return hidden();
   return getCompactCurrencyFormatter().format(Math.round(cents / 100));
 }
 
 /** Formatiert eine Betrags-Texteingabe beim Verlassen des Feldes mit lokalem Tausenderpunkt (ohne Währungssymbol). */
 export function formatAmountInputOnBlur(input: string): string {
-  if (!input.trim()) return input;
-  const cents = parseAmountToCents(input);
-  return getNumberFormatter().format(cents / 100);
+  const cents = parseAmountOrNaN(input);
+  return Number.isNaN(cents) ? input : getNumberFormatter().format(cents / 100);
 }
 
 /** Formatiert eine Zahl mit lokalen Tausender-Punkten, z. B. DE: "100.000", EN: "100,000". */
@@ -111,6 +182,7 @@ export function formatNumberDe(num: number): string {
  * ab 1 Mio. € abgekürzt (z. B. DE: "1,2 Mio. €", EN: "€1.2M" o. ä.).
  */
 export function formatAxisAmount(cents: number): string {
+  if (isPrivacyMode()) return hidden();
   const amount = cents / 100;
   if (Math.abs(amount) >= 1_000_000) {
     const mio = amount / 1_000_000;
@@ -183,16 +255,26 @@ export function parseDecimalString(input: string): number {
   return value;
 }
 
-/** Parst eine deutsche oder englische Betragsangabe (Text) in Integer-Cents. */
-export function parseAmountToCents(input: string): number {
-  return Math.round(parseDecimalString(input) * 100);
+/** Nur Dreiergruppen: „1.234“ oder „1.234.567“. Eine führende Null spricht für Nachkommastellen. */
+const GROUPED = { de: /^[+-]?[1-9]\d{0,2}(\.\d{3})+$/, en: /^[+-]?[1-9]\d{0,2}(,\d{3})+$/ };
+
+/** Zahl in bekannter Schreibweise. „1.234“ sind im Deutschen gut tausend, im Englischen gut eins. */
+export function parseNumberIn(input: string, format: "de" | "en"): number {
+  const text = input.trim().replace(/[€$\s]/g, "");
+  return GROUPED[format].test(text) ? Number(text.replace(/[.,]/g, "")) : parseDecimalString(text);
 }
 
-/**
- * Wie `parseAmountToCents`, aber gibt 0 statt zu werfen zurück, wenn die Eingabe (noch) leer oder
- * ungültig ist - für Formularfelder während der Eingabe (z. B. Rechner-Eingaben), wo ein leeres
- * oder unvollständiges Feld einfach als "0" behandelt werden soll statt einen Fehler auszulösen.
- */
+/** Zahl aus einem Eingabefeld, in der Schreibweise der eingestellten Sprache. */
+export function parseTypedNumber(input: string): number {
+  return parseNumberIn(input, i18n.language === "en" ? "en" : "de");
+}
+
+/** Betrag aus einem Eingabefeld in Cent. Wirft, wenn keine Zahl erkennbar ist. */
+export function parseAmountToCents(input: string): number {
+  return Math.round(parseTypedNumber(input) * 100);
+}
+
+/** Wie `parseAmountToCents`, für Felder, die beim Tippen leer oder unvollständig sein dürfen. */
 export function parseAmountToCentsOrZero(input: string): number {
   try {
     return parseAmountToCents(input);
@@ -201,46 +283,20 @@ export function parseAmountToCentsOrZero(input: string): number {
   }
 }
 
+/** Wie `parseAmountToCents`, liefert aber `NaN`, wenn keine Zahl erkennbar ist. */
+export function parseAmountOrNaN(input: string): number {
+  try {
+    return parseAmountToCents(input);
+  } catch {
+    return Number.NaN;
+  }
+}
+
+/** Betrag aus einer Datei, deren Schreibweise bekannt ist. */
+export function parseAmountWithFormat(input: string, format: "de" | "en"): number {
+  return Math.round(parseNumberIn(input, format) * 100);
+}
+
 export function addCents(...values: number[]): number {
   return values.reduce((sum, v) => sum + v, 0);
-}
-
-/** 
- * Parst einen Betrag. Der format-Parameter wird ignoriert, da der 
- * "Letztes Zeichen gewinnt"-Algorithmus robuster ist (Punkt 6).
- */
-export function parseAmountWithFormat(input: string, _format: "de" | "en"): number {
-  return parseAmountToCents(input);
-}
-
-/**
- * Parst eine Betrags-Texteingabe locale-abhängig in Integer-Cents.
- *
- * Grenzfall „1.234" (nur Punkt, drei Nachkommastellen):
- * - DE-Locale: wird als Tausender interpretiert → 123.400 Cents (1234 €)
- * - EN-Locale: wird als Dezimal interpretiert → 123 Cents (1.234 $)
- *
- * Alle anderen Fälle (Punkt + Komma, oder eindeutiger Dezimaltrenner) werden durch den
- * „Letztes Zeichen gewinnt"-Algorithmus in parseDecimalString robust aufgelöst.
- */
-export function parseAmountInput(input: string, locale: "de" | "en" = "de"): number {
-  const trimmed = input.trim().replace(/[€$\s+]/g, "");
-  const lastComma = trimmed.lastIndexOf(",");
-  const lastPoint = trimmed.lastIndexOf(".");
-
-  // Grenzfall: nur ein einziger Punkt, exakt 3 Nachkommastellen → locale-abhängig
-  if (lastPoint !== -1 && lastComma === -1) {
-    const parts = trimmed.split(".");
-    if (parts.length === 2 && parts[1].length === 3) {
-      if (locale === "de") {
-        // DE: "1.234" → Tausender → 123400 Cents
-        const valueStr = trimmed.replace(".", "");
-        const value = Number.parseFloat(valueStr);
-        if (!Number.isNaN(value)) return Math.round(value * 100);
-      }
-      // EN: "1.234" → Dezimaltrenner → 123 Cents (fällt durch zu parseDecimalString)
-    }
-  }
-
-  return parseAmountToCents(input);
 }

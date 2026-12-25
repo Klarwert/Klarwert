@@ -49,17 +49,17 @@ export function CategoryDrawer({ category, onOpenChange }: CategoryDrawerProps) 
           </SheetHeader>
           <div className="mt-4 space-y-4 text-sm">
             <div className="flex justify-between">
-              <span className="text-slate">{t("categories.yearSum")}</span>
-              <span className="num text-charcoal">{formatEur(yearSums?.get(category.id) ?? 0)}</span>
+              <span className="text-subtle">{t("categories.yearSum")}</span>
+              <span className="num text-ink">{formatEur(yearSums?.get(category.id) ?? 0)}</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-slate">{t("categories.transactions")}</span>
-              <span className="num text-charcoal">{usage ?? 0}</span>
+              <span className="text-subtle">{t("categories.transactions")}</span>
+              <span className="num text-ink">{usage ?? 0}</span>
             </div>
 
             <div>
               <div className="mb-2 flex items-center justify-between">
-                <span className="font-medium text-charcoal">{t("rules.title")}</span>
+                <span className="font-medium text-ink">{t("rules.title")}</span>
                 <Button
                   size="sm"
                   variant="ghost"
@@ -68,7 +68,7 @@ export function CategoryDrawer({ category, onOpenChange }: CategoryDrawerProps) 
                     setRuleEditorOpen(true);
                   }}
                 >
-                  <Plus className="mr-1 size-4" />
+                  <Plus className="size-4" />
                   {t("rules.add")}
                 </Button>
               </div>
@@ -81,7 +81,7 @@ export function CategoryDrawer({ category, onOpenChange }: CategoryDrawerProps) 
                       setEditingRule(rule);
                       setRuleEditorOpen(true);
                     }}
-                    className="w-full rounded-klein border border-border p-2 text-left text-xs hover:bg-accent"
+                    className="w-full rounded-control border border-border p-2 text-left text-xs hover:bg-accent"
                   >
                     {rule.groups
                       .map((g) => g.conditions.map((c) => {
@@ -93,7 +93,7 @@ export function CategoryDrawer({ category, onOpenChange }: CategoryDrawerProps) 
                   </button>
                 ))}
                 {(!rules || rules.length === 0) && (
-                  <p className="text-xs text-slate">{t("rules.noRules")}</p>
+                  <p className="text-xs text-subtle">{t("rules.noRules")}</p>
                 )}
               </div>
             </div>

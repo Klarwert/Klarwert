@@ -1,31 +1,46 @@
 version: 2
+
+# Ein gemeinsamer Vorschlag pro Woche für npm und Rust. Die Pakete von Tauri gibt es in beiden, und sie
+# brauchen dieselbe Minor-Version, sonst bricht der Bau ab.
+multi-ecosystem-groups:
+  pakete:
+    schedule:
+      interval: "weekly"
+
 updates:
   - package-ecosystem: "npm"
     directory: "/"
-    schedule:
-      interval: "weekly"
-    groups:
-      # React und seine Typen müssen immer zusammen und auf derselben Major-Version bleiben –
-      # ein Bump nur eines Teils (z.B. react-dom auf 19, react auf 18) ist immer kaputt.
-      react-ecosystem:
-        patterns:
-          - "react"
-          - "react-dom"
-          - "@types/react"
-          - "@types/react-dom"
+    patterns: ["*"]
+    multi-ecosystem-group: "pakete"
+    # Übernommene Pakete fallen meist in den ersten Tagen auf. Sicherheitsupdates warten nicht.
+    cooldown:
+      default-days: 7
     ignore:
-      # React 19 ist ein bewusster, separater Umstieg (Breaking Changes), kein automatisierbarer
-      # Dependabot-Bump – siehe geschlossenen PR #6 (react-dom/@types/react-dom-Mismatch).
-      - dependency-name: "react"
+      # Neue Hauptversionen brauchen Handarbeit und oft mehrere Pakete zugleich, siehe docs/release.md.
+      - dependency-name: "*"
         update-types: ["version-update:semver-major"]
-      - dependency-name: "react-dom"
+
+  - package-ecosystem: "cargo"
+    directory: "/src-tauri"
+    patterns: ["*"]
+    multi-ecosystem-group: "pakete"
+    cooldown:
+      default-days: 7
+    ignore:
+      - dependency-name: "*"
         update-types: ["version-update:semver-major"]
-      - dependency-name: "@types/react"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "@types/react-dom"
-        update-types: ["version-update:semver-major"]
+      # Daran hängen SQLCipher und das eigene SQL-Plugin. Nur von Hand und mit alten Datenbanken testen.
+      - dependency-name: "sqlx"
+        update-types: ["version-update:semver-minor"]
+      - dependency-name: "libsqlite3-sys"
+        update-types: ["version-update:semver-minor"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]

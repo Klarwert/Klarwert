@@ -66,14 +66,7 @@ interface DetailFilterModalProps {
   onApply: (filter: DetailFilterState) => void;
 }
 
-const TRISTATE_FIELDS: { key: keyof DetailFilterState; label: string }[] = [
-  { key: "contract", label: "Vertrag" },
-  { key: "transfer", label: "Transfer" },
-  { key: "saving", label: "Sparen" },
-  { key: "reviewed", label: "Geprüft" },
-  { key: "excludedFromStats", label: "Statistik-entfernt" },
-  { key: "uncategorized", label: "Unkategorisiert" },
-];
+export const TRISTATE_KEYS = ["contract", "transfer", "saving", "reviewed", "excludedFromStats", "uncategorized"] as const;
 
 export function DetailFilterModal({ open, initial, onOpenChange, onApply }: DetailFilterModalProps) {
   const { t } = useTranslation(['transaktionen', 'app', 'uebersicht']);
@@ -153,7 +146,7 @@ export function DetailFilterModal({ open, initial, onOpenChange, onApply }: Deta
               value={state.categoryId}
               onChange={(v) => setState((p) => ({ ...p, categoryId: v }))}
               allowNone={false}
-              placeholder="Alle Kategorien"
+              placeholder={t("app:common.allCategories")}
             />
           </div>
 
@@ -221,25 +214,25 @@ export function DetailFilterModal({ open, initial, onOpenChange, onApply }: Deta
           </div>
 
           <Collapsible>
-            <CollapsibleTrigger className="flex items-center gap-1 text-sm text-petrol">
+            <CollapsibleTrigger className="flex items-center gap-1 text-sm text-brand">
               <ChevronDown className="size-4" />
               {t('app:common.more')}
             </CollapsibleTrigger>
             <CollapsibleContent className="mt-3 space-y-3">
-              {TRISTATE_FIELDS.map(({ key, label }) => (
+              {TRISTATE_KEYS.map((key) => (
                 <div key={key} className="flex items-center justify-between">
-                  <Label>{label}</Label>
+                  <Label>{t(`filter.flags.${key}`)}</Label>
                   <div className="flex gap-1">
                     {(["all", "only", "without"] as Tristate[]).map((v) => (
                       <button
                         key={v}
                         type="button"
                         onClick={() => setTristate(key, v)}
-                        className={`rounded-klein border px-2 py-1 text-xs ${
-                          state[key] === v ? "border-petrol bg-petrol/10" : "border-border"
+                        className={`rounded-control border px-2 py-1 text-xs ${
+                          state[key] === v ? "border-brand bg-brand/10" : "border-border"
                         }`}
                       >
-                        {v === "all" ? "Alle" : v === "only" ? "Nur" : "Ohne"}
+                        {t(`app:common.${v}`)}
                       </button>
                     ))}
                   </div>

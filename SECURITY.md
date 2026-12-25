@@ -7,12 +7,34 @@ Klarwert verarbeitet echte, teils sensible Finanzdaten (Kontostände, Transaktio
 
 Bitte gib nach Möglichkeit an: betroffene Version, Reproduktionsschritte, potenzielle Auswirkung (z. B. Datenverlust, Datenleck, Datenkorruption).
 
+## Wie deine Daten geschützt sind
+
+| Was | Wie |
+|---|---|
+| Datenbank und automatische Sicherungen | verschlüsselt mit SQLCipher (AES-256) |
+| Schlüssel dazu | Schlüsselbund des Systems. Mit App-Passwort stattdessen nur noch damit verpackt (AES-256-GCM, PBKDF2 mit 600.000 Runden) |
+| Zugangsdaten und Sitzungen der Banken | eigene verschlüsselte Datei (AES-256-GCM, Schlüssel aus demselben Geheimnis), nie in Datenbank, Sicherung, Export oder Protokoll |
+| Banking-PIN und TAN | werden nicht gespeichert |
+| Export als eine Datei | auf Wunsch mit eigenem Passwort (AES-256-GCM) |
+
+**Wogegen das hilft:** Kopierte, verlorene oder in einer Cloud gelandete Dateien sind ohne Schlüssel wertlos. Mit App-Passwort gilt das auch, wenn jemand an deinem angemeldeten Rechner sitzt.
+
+**Wogegen nicht:** Schadsoftware, die mit deinen Rechten läuft. Ohne App-Passwort kann sie sich den Schlüssel aus dem Schlüsselbund holen wie Klarwert selbst, mit App-Passwort nur, während Klarwert offen ist. Der Export als CSV ist lesbar, dafür ist er da. Auf Linux-Systemen ohne Schlüsselbund liegt der Schlüssel in einer Datei neben der Datenbank, die App weist darauf hin und empfiehlt ein App-Passwort.
+
+Details und verworfene Wege: [ADR-011](docs/adr/011-verschluesselung.md). Was beim Entfernen gelöscht wird, steht in der [Anleitung](ANLEITUNG.md#klarwert-wieder-entfernen).
+
 ## Umfang
 
 Relevant sind insbesondere:
 - Schwachstellen, die lokale Daten (die SQLite-Datenbank, Backups) für andere Prozesse/Nutzer auf demselben Gerät zugänglich machen könnten
-- Schwachstellen in der Auto-Update-Funktion (sobald implementiert), die manipulierte Updates ermöglichen könnten
-- Schwachstellen, durch die die Händler-Datenbank-Synchronisation (Community-Feature) mehr als reine Kategorie-Zuordnungen preisgibt
+- Wege, über den Hinweis auf neue Versionen fremde Adressen zu öffnen oder Programme zu starten
+- Import- oder Backup-Dateien, die mehr tun, als Daten zu liefern (Abstürze, veränderte fremde Daten, ausgeführter Code)
+- Schwachstellen, durch die beim Vorschlagen von Händlern mehr als Name, Schreibweisen und Kategorie nach außen gelangt
+- Wege, ohne Passwort, Schlüsselbund oder Wiederherstellungscode an Daten, Schlüssel oder Zugangsdaten zu kommen
+- Daten, die nach „Alles restlos löschen“ auf dem Gerät bleiben, oder Dateien, die dabei zu Unrecht verschwinden
+- Wege, den nativen Netzwerkzugang zu anderen Adressen als denen in `src-tauri/src/http_rules.json` zu bewegen oder dem Programm von Scalable andere als die fünf Lesebefehle zu übergeben
+
+Bitte häng nie echte Schlüssel, Sitzungen oder Kontodaten an eine Meldung an.
 
 Nicht im Fokus: Die App hat keinen Server und keine Cloud-Komponente – klassische Server-seitige Angriffsvektoren (SQL-Injection gegen einen Server, Auth-Bypass o. ä.) entfallen konzeptionell.
 
@@ -20,20 +42,16 @@ Nicht im Fokus: Die App hat keinen Server und keine Cloud-Komponente – klassis
 
 Dies ist ein Open-Source-Projekt eines Einzelentwicklers, keine kommerzielle Garantie auf Reaktionszeiten – ernsthafte Meldungen werden aber priorisiert behandelt.
 
-## Code-Signing & Update Verification
+## Updates
 
-Klarwert nutzt den Tauri Updater. Um sicherzustellen, dass heruntergeladene Updates nicht manipuliert wurden, nutzt der Updater asymmetrische Signaturen (Ed25519).
+Klarwert aktualisiert sich nicht selbst. Wer es einschaltet, bekommt einen Hinweis, wenn es auf GitHub eine neue Version gibt. Der Knopf öffnet die Download-Seite im Browser. Die App lädt und startet keine Programme, deshalb gibt es auch keinen Weg, ihr ein gefälschtes Update unterzuschieben.
 
-### Maintainer-Hinweis zur Einrichtung:
-Damit Updates signiert werden und der Updater funktioniert, müssen folgende Umgebungsvariablen in den GitHub Actions Secrets (`release.yml`) hinterlegt werden:
-- `TAURI_SIGNING_PRIVATE_KEY`
-- `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (falls der Key passwortgeschützt ist)
+Sollte später ein eingebauter Updater dazukommen, gilt: Er ist nur aktiv, wenn ein öffentlicher Schlüssel in `tauri.conf.json` steht, und lehnt alles ab, was nicht damit signiert ist.
 
-Der dazugehörige **Public Key** muss in `src-tauri/tauri.conf.json` unter `plugins.updater.pubkey` hinterlegt werden.
+## Signatur der Installationsdateien
 
-### macOS & Windows Code-Signing (Gatekeeper / SmartScreen)
-Die App-Binaries (DMG/AppImage/MSI) sind derzeit **nicht** über ein offizielles Entwicklerzertifikat (z. B. Apple Developer Program oder Windows Authenticode) signiert. Daher zeigen Betriebssysteme beim ersten Start Warnungen an ("Nicht verifizierter Entwickler"). Die Integrität der nachfolgenden In-App-Updates wird jedoch durch den oben erwähnten Tauri Updater Key (Ed25519) sichergestellt.
+Die Installationsdateien sind bisher **nicht** mit einem Zertifikat von Apple oder Microsoft signiert. Deshalb warnen macOS und Windows beim ersten Start. Lade Klarwert nur von der [Release-Seite](https://github.com/Klarwert/Klarwert/releases). Dort steht bei jeder Datei eine SHA-256-Prüfsumme, die GitHub berechnet.
 
-## Bekannte (akzeptierte) Audit-Warnungen
+## Lieferkette
 
-- **ECharts XSS-Advisory (GHSA-fgmj-fm8m-jvvx)**: `echarts < 6.1.0` weist eine XSS-Lücke auf, falls von Nutzern generierte, unsichere Labels als HTML gerendert werden. In Klarwert werden keine Nutzerdaten als HTML-Labels verarbeitet; alle Labels sind fix in der UI kodiert oder auf sichere Text-Darstellung (Zahlen, Währungen) limitiert. Das Risiko wird daher als "Niedrig" eingestuft. Ein Update erfolgt, sobald eine entsprechend stabile Version ohne Breaking Changes verfügbar ist.
+GitHub Actions sind auf feste Commits gesetzt, npm- und Rust-Pakete über Lockfiles. Dependabot meldet neue Versionen, jeder Push prüft beide auf bekannte Schwachstellen (`npm audit` und `npm run check-rust`), und jedem Release liegt eine Stückliste (SBOM) bei.

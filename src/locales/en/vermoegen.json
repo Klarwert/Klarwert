@@ -1,16 +1,16 @@
 {
   "title": "Net Worth",
   "accounts": "Accounts",
-  "valuables": "Assets",
   "addAccount": "Add account",
-  "addValuable": "Add asset",
-  "totalAssets": "Total assets",
   "lastImport": "Last import",
-  "noImport": "No import yet",
   "importReminder": "No import for {{days}} days",
-  "balance": "Balance",
+  "balance": {
+    "owned": "What you own",
+    "debt": "Debts",
+    "net": "Net worth",
+    "total": "Total"
+  },
   "confirmedBalance": "Confirmed balance",
-  "deleteAccount": "Delete account",
   "deleteConfirm": "Really delete account \"{{name}}\"? All associated transactions will be deleted too.",
   "deletedAccount": "Account \"{{name}}\" deleted ({{count}} transactions)",
   "deleted": "\"{{name}}\" deleted",
@@ -18,15 +18,10 @@
   "noAccounts": "No accounts created yet",
   "noAccountsDesc": "Create your first account or asset to get started.",
   "addAsset": "Account / Asset",
-  "assetCount": "{{count}} accounts/assets",
-  "balanceCheck": "Balance check on every import",
-  "importFile": "Import file",
-  "netWorthHistory": "Net worth history",
-  "balanceMismatch": "Balance mismatch: calculated {{calculated}} vs. last confirmed {{confirmed}} ({{diff}}).",
+  "balanceMismatch": "Klarwert calculates {{calculated}}, last confirmed were {{confirmed}}. Transactions of {{diff}} are probably missing.",
   "updateNow": "Update now",
   "noAccountsFilter": "No accounts match this filter.",
-  "editAccount": "Edit account",
-  "unconfirmedBalance": "Unconfirmed balance",
+  "unconfirmedBalance": "Enter balance",
   "noOwner": "No owner",
   "lastImported": "last import {{date}}",
   "notImported": "not imported yet",
@@ -47,34 +42,23 @@
     "bargeld": "Cash",
     "sonstiges": "Other"
   },
-  "accountDetails": {
-    "name": "Account name",
-    "iban": "IBAN",
-    "type": "Account type",
-    "owner": "Owner",
-    "defaultSavingsGoal": "Default savings goal",
-    "import": "Start import"
-  },
   "create": {
-    "title": "Add account / asset",
+    "title": "Create account",
     "name": "Name",
     "owner": "Owner",
     "defaultSavingsGoal": "Default savings goal (optional)",
     "noSavingsGoal": "No default savings goal",
-    "initialValue": "Initial value",
     "initialDate": "Date",
     "save": "Create",
-    "withImport": "With import",
-    "withImportDesc": "Checking account, savings, credit card, custody account, loan",
-    "valueOnly": "Value only",
-    "valueOnlyDesc": "Building society contract, cash, other",
     "ibanOptional": "IBAN (optional)",
     "ibanLocked": "Taken from your transactions, therefore not editable.",
     "ibanDesc": "Basis for secure transfer/savings detection, even without a counter-booking.",
     "savingsAccountDesc": "Savings/Custody accounts count as savings: transfers from one of your other accounts here automatically count as savings, a withdrawal back reduces the savings balance.",
     "continueToImport": "Continue to import",
     "type": "Type",
-    "value": "Value"
+    "value": "Value",
+    "titleValuable": "Add cash or valuables",
+    "created": "{{name}} created."
   },
   "edit": {
     "title": "Edit account",
@@ -101,14 +85,54 @@
     "edit": "Edit savings goal",
     "name": "Name",
     "targetAmount": "Target amount",
-    "currentAmount": "Currently saved",
-    "progress": "Progress",
     "noGoals": "No savings goals created yet.",
     "addBtn": "Savings goal",
     "noGoalsSection": "No savings goals yet.",
     "deleteLog": "Savings goal \"{{name}}\" deleted",
     "deleteConfirmTitle": "Delete \"{{name}}\"?",
-    "deleteConfirmDesc": "Transactions will lose this assignment but will be kept."
+    "deleteConfirmDesc": "Transactions will lose this assignment but will be kept.",
+    "info": "What you are saving for, such as an emergency fund or a holiday. Assign a transaction to a purpose and it counts as saved, not as spending. Klarwert remembers this for the next similar transaction.",
+    "reached": "Goal reached",
+    "reachedIn": "Reached in {{month}} if you keep saving {{amount}} a month",
+    "noPace": "Nothing was added in the last three months"
   },
-  "netWorthChartSummary": "Net worth development from {{from}} to {{to}}"
+  "netWorthChartSummary": "Net worth development from {{from}} to {{to}}",
+  "netWorth": {
+    "title": "Your wealth",
+    "allocation": "Where it is",
+    "debt": "Debt",
+    "groups": {
+      "cash": "Accounts",
+      "savings": "Savings"
+    },
+    "today": "Today",
+    "sinceStart": "Since the start",
+    "total": "Total",
+    "period": "Period",
+    "periods": {
+      "1m": "1M",
+      "6m": "6M",
+      "1y": "1Y",
+      "5y": "5Y",
+      "max": "All"
+    },
+    "span": {
+      "1m": "in one month",
+      "6m": "in six months",
+      "1y": "in one year",
+      "5y": "in five years",
+      "since": "since {{date}}"
+    }
+  },
+  "unconfirmedBalanceInfo": "Klarwert calculates the balance from your transactions and needs the real balance from your bank once. After that your net worth is right too.",
+  "setBalance": "Enter balance",
+  "assetCount_one": "One account",
+  "assetCount_other": "{{count}} accounts and assets",
+  "accountGroups": {
+    "cash": "Accounts",
+    "savings": "Savings",
+    "depots": "Portfolios",
+    "valuables": "Other assets",
+    "debt": "Debts"
+  }
 }

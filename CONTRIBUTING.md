@@ -1,136 +1,62 @@
-# Mitwirken bei Klarwert
+# Mitmachen bei Klarwert
 
-Danke für dein Interesse! Es gibt mehrere Wege, ohne dass alle davon Programmierkenntnisse brauchen.
+Schön, dass du helfen willst! Such dir aus, was zu dir passt.
 
-## In 5 Minuten lauffähig
+| Ich möchte … | So geht es | Dauer |
+|---|---|---|
+| einen **Fehler** melden | In der App: **Feedback** unten links, oder [im Browser](https://github.com/Klarwert/Klarwert/issues/new?template=bug_report.yml) | 2 Minuten |
+| eine **Idee** vorschlagen | In der App: **Feedback**, oder [im Browser](https://github.com/Klarwert/Klarwert/issues/new?template=feature_request.yml) | 2 Minuten |
+| **Händler** vorschlagen, die Klarwert nicht kennt | In der App: **Feedback → Händler**. Teilt nur Namen und Kategorie | 1 Minute |
+| eine neue **Bank** ergänzen | In der App: **Feedback → Bank**. Klarwert liest eine Datei von dir, teilt aber nur ihren Aufbau | 2 Minuten |
+| eine **Import-Anleitung** verbessern | In der App in der Anleitung: **Stimmt etwas nicht?** Oder direkt in [guides.ts](src/lib/providers/guides.ts), ein Eintrag pro Anbieter | 3 Minuten |
+| am **Code** arbeiten | [Weiter unten](#code-beitragen) | |
 
-### Voraussetzungen
+Die App füllt alles aus und öffnet die passende Seite auf GitHub. Abgeschickt wird erst, wenn du dort bestätigst.
+Für alles außer Code brauchst du nur ein kostenloses GitHub-Konto und keine Programmierkenntnisse.
 
-| Tool | Mindestversion | Installationshinweis |
-|------|---------------|----------------------|
-| Node.js | siehe `engines.node` in `package.json` | <https://nodejs.org> |
-| Rust | stabil (≥ 1.77) | `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh` |
-| Tauri CLI | (via npm) | wird automatisch installiert |
+**Die eine wichtige Regel: niemals echte Kontodaten.** Keine Beträge, IBANs, Namen von Privatpersonen oder Zeilen
+aus deinem Kontoauszug, auch nicht in Screenshots. Für Screenshots gibt es Beispieldaten beim ersten Start und das
+Auge oben rechts, das alle Beträge ausblendet.
 
-### Schritte
+Wie wir miteinander umgehen, steht in [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). Sicherheitslücken meldest du bitte
+[vertraulich](SECURITY.md).
+
+## Code beitragen
+
+Du brauchst nur [Node.js](https://nodejs.org) ab Version 24:
 
 ```bash
-# 1. Repo klonen
-git clone https://github.com/OWNER/Klarwert.git
+git clone https://github.com/Klarwert/Klarwert.git
 cd Klarwert
-
-# 2. Abhängigkeiten installieren
 npm install
-
-# 3. App im Entwicklungsmodus starten (Vite + Tauri)
-npm run tauri dev
+npm run dev:web
 ```
 
-Die App öffnet sich als natives Fenster. Beim ersten Start wird die Datenbank automatisch angelegt und mit Beispiel-Daten befüllt.
+Öffne <http://localhost:1420>. Klarwert läuft jetzt im Browser, mit einer eigenen Datenbank im Ordner `.dev`. Leg beim
+Start Beispieldaten an, dann siehst du gleich alle Seiten. Zum Zurücksetzen löschst du den Ordner `.dev`.
 
-### Lokale Datenbank zurücksetzen
+Nur für Änderungen am nativen Teil (`src-tauri`) oder den Schlüsselbund brauchst du zusätzlich
+[Rust](https://rustup.rs) und startest mit `npm run tauri dev`. Auch dieser Entwicklungsbau hat eigene Daten. Ein
+installiertes Klarwert bleibt unberührt.
 
-Die SQLite-Datenbank liegt unter:
-- **macOS**: `~/Library/Application Support/com.klarwert.app/klarwert.db`
-- **Linux**: `~/.local/share/com.klarwert.app/klarwert.db`
-- **Windows**: `%APPDATA%\com.klarwert.app\klarwert.db`
+### So kommt deine Änderung ins Projekt
 
-Zum Zurücksetzen einfach die `.db`-Datei löschen und die App neu starten. Alternativ: in der App unter Einstellungen → Daten → „Datenbank zurücksetzen".
+1. Bei größeren Vorhaben: Schreib vorher ein kurzes Issue. So arbeitest du nicht umsonst.
+2. Leg einen Fork und einen Branch an und bau deine Änderung.
+3. Führ `npm run verify` aus. Das prüft Typen, Stil, Tests und Build in einem Durchgang.
+4. Öffne einen Pull Request und beschreib in ein, zwei Sätzen, was sich ändert.
 
-### Tests ausführen
+Einen Einstieg bieten die Issues mit dem Label
+[`good first issue`](https://github.com/Klarwert/Klarwert/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
 
-```bash
-# 1. Unit-Tests (Vitest inkl. Integrationstests gegen node:sqlite)
-npm test
+### Was du wissen solltest
 
-# 2. Linter (ESLint)
-npm run lint
+- **Aufbau:** [ARCHITECTURE.md](ARCHITECTURE.md) erklärt, wo was liegt. Warum etwas so gebaut ist, steht in [docs/adr](docs/adr).
+- **Beträge** sind immer ganze Cent, Datumsangaben immer `JJJJ-MM-TT`. Dafür gibt es `src/lib/money.ts` und `src/lib/dates.ts`.
+- **Texte** stehen in `src/locales`, immer auf Deutsch und Englisch. Nur die Import-Anleitungen liegen zusammen in
+  `src/lib/providers/guides.ts`.
+- **Zusammengehörige Schreibvorgänge** laufen durch `runInTransaction`, damit nie halbe Daten übrig bleiben.
+- **Datenbank:** Neue Spalten und Tabellen ja, bestehende umbauen nein. Sonst verlieren Nutzer beim Update Daten.
+- **Neue Netzwerkzugriffe** nur nach Absprache, abgeschaltet als Voreinstellung und eingetragen in `src-tauri/src/http_rules.json`.
 
-# 3. TypeScript Type-Check
-npx tsc --noEmit
-
-# 4. Vollständiger Build (Tauri + React)
-npm run build
-```
-
----
-
-## Ohne Programmierkenntnisse
-
-- **Händler-Datenbank ergänzen** (welche Kategorie zu welchem Händler gehört, z. B. „REWE → Lebensmittel"): direkt in der App unter Kategorien → Händler-Datenbank → „Vorschläge teilen". Es werden dabei **niemals** Beträge, Daten oder Kontodaten geteilt – ausschließlich die Zuordnung Händler→Kategorie.
-- **Fehler melden / Feature vorschlagen**: über [GitHub Issues](../../issues).
-- **Übersetzungen/Formulierungen prüfen**: die App ist bewusst auf Deutsch; Hinweise zu unklaren Texten sind willkommen.
-
-## Mit Programmierkenntnissen
-
-1. Repo forken, Branch anlegen.
-2. [`context/CLAUDE.md`](context/CLAUDE.md) lesen – enthält Tech-Stack, Projektstruktur, Konventionen und die verbindlichen Invarianten (z. B. Transaktions-Disziplin bei der Datenbank).
-3. Für Produktentscheidungen ist [`context/klarwert-product-specification.md`](context/klarwert-product-specification.md) maßgeblich – bitte keine abweichenden UI-/Verhaltens-Entscheidungen ohne Rücksprache (Issue eröffnen).
-4. Pull Request mit klarer Beschreibung, was geändert wurde und warum.
-   Vor dem PR bitte sicherstellen, dass die gesamte Test-Pipeline durchläuft:
-   `npm test`, `npm run lint`, `npx tsc --noEmit` und `npm run build`.
-
-## Bekannte Einschränkungen (WIP Features)
-
-Damit neue Contributor nicht überrascht werden – folgende Funktionen sind bewusst noch unvollständig:
-- **Kirchensteuer:** Das Feld existiert im Profil, hat aber noch keine Wirkung auf die Berechnungen in den Rechnern.
-- **Depot:** Kurskorrekturen haben aktuell noch keinen Audit-Trail (`history_log`/`operations`).
-- **Bank-Profile:** Die Community-Datenbank (Klarwert-Community-Rules) stellt formatierte Bank-Profile zur Verfügung. Die App lädt diese aktuell noch nicht automatisch herunter (nur Händler-Updates sind live), dies ist für einen künftigen Meilenstein geplant.
-
-## Drei-Repo-Struktur
-
-Klarwert besteht aus drei GitHub-Repositories:
-1. **[Klarwert](https://github.com/Klarwert/Klarwert)**: Die Tauri-App selbst (dieses Repo).
-2. **[Klarwert-Community-Rules](https://github.com/Klarwert/Klarwert-Community-Rules)**: Die separat versionierte Community-Datenbank für Händler-Zuordnungen und Bankprofile.
-3. **[klarwert.github.io](https://github.com/Klarwert/klarwert.github.io)**: Die Website / Landingpage.
-
-Prioritäten für künftige KI-Coding-Sitzungen sind in [`NEXT_STEPS.md`](NEXT_STEPS.md) gepflegt.
-
-## Release-Prozess
-
-Ein Release entsteht **ausschließlich über einen Git-Tag** (`v*`), niemals über einen normalen Push
-nach `main` – ein gewöhnlicher Commit soll nie versehentlich einen Multi-Plattform-Build samt
-öffentlichem GitHub-Release auslösen.
-
-1. Version an einer Stelle bumpen, alle drei betroffenen Dateien werden automatisch synchron gehalten:
-   ```bash
-   npm run bump-version -- 0.2.0
-   ```
-2. Änderungen committen und nach `main` pushen:
-   ```bash
-   git add package.json package-lock.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock
-   git commit -m "chore: release v0.2.0"
-   git push
-   ```
-3. Tag setzen und pushen – **das** löst den Release-Workflow aus:
-   ```bash
-   git tag v0.2.0
-   git push origin v0.2.0
-   ```
-4. Der Workflow baut macOS/Linux/Windows parallel, lädt alle Installer in einen Draft-Release hoch
-   und veröffentlicht ihn erst automatisch, wenn alle drei Plattformen erfolgreich fertig sind – so
-   sieht niemand einen halbfertigen Release. Die Website (klarwert.github.io/download) erkennt den
-   neuen Release automatisch über die GitHub-API, ohne dass dort etwas manuell angepasst werden muss.
-
-Nur `vX.Y.Z`-Tags auf semantische Versionen verwenden (kein `v` vergessen, keine Suffixe) – der
-Tag-Name muss exakt `v` + `package.json`-Version sein, sonst findet `tauri-action` den zugehörigen
-Draft-Release nicht wieder.
-
-## Neue Bankformat-Parser beitragen
-
-Ein neues Bankformat wird als eigenes Parser-Modul beigetragen (kein Laufzeit-Plugin-System – siehe [`context/CLAUDE.md`](context/CLAUDE.md), Abschnitt „Bewusst nicht geplant"). Orientiere dich an den bestehenden Profilen in [`context/klarwert-seed-data.md`](context/klarwert-seed-data.md), Abschnitt 5.
-
-## Guter erster Beitrag (`good first issue`)
-
-Kein Einstieg zu klein! Folgende Aufgaben sind bewusst als Einstiegspunkte ausgewählt und erfordern keine tiefe Kenntnis der gesamten Codebasis:
-
-- **Händler-Alias ergänzen**: In [`src/db/repositories/merchants.ts`](src/db/repositories/merchants.ts) Funktion `seedDefaultMerchants()` – einen Händler hinzufügen oder einen bestehenden Alias verbessern. Kein Risiko, keine Datenbankänderung nötig.
-- **Bankformat-Profil beitragen**: Ein Import-Profil für eine bisher nicht unterstützte deutsche Bank beisteuern (siehe `context/klarwert-seed-data.md`, Abschnitt 5 für das Format). Nur JSON-ähnliche Konfigurationsdaten.
-- **Kategorien-Baum vervollständigen**: Fehlende Unterkategorien in `src/db/migrations/002_seed.sql` ergänzen (z. B. Sport → Fitness, Sport → Outdoor).
-- **Dokumentation verbessern**: Unklare oder veraltete Stellen in `context/` melden oder per PR beheben.
-
-Schau dir die offenen Issues mit dem Label `good first issue` an – dort sind konkrete Aufgaben beschrieben.
-
-## Verhaltenskodex
-
-Sei freundlich und konstruktiv. Klarwert ist ein Projekt, das mit echten, teils sensiblen Finanzdaten arbeitet – entsprechend sorgfältig sollten Beiträge sein, die diese Daten verarbeiten.
+Wie eine neue Version entsteht, steht in [docs/release.md](docs/release.md).

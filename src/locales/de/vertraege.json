@@ -1,25 +1,21 @@
 {
   "title": "Verträge",
   "add": "Vertrag anlegen",
-  "noContracts": "Keine Verträge gefunden.",
   "name": "Vertragsname",
   "amount": "Betrag",
   "interval": {
     "monthly": "Monatlich",
     "quarterly": "Vierteljährlich",
     "yearly": "Jährlich",
-    "weekly": "Wöchentlich",
     "irregular": "Unregelmäßig"
   },
   "nextDue": "Nächste Fälligkeit",
-  "lastSeen": "Zuletzt gesehen",
   "category": "Kategorie",
   "edit": "Vertrag bearbeiten",
   "delete": "Vertrag löschen",
-  "autoDetected": "Automatisch erkannt",
   "manual": "Manuell angelegt",
   "count": "{{count}} Verträge",
-  "fixedCosts": "{{amount}} feste Kosten/Monat",
+  "fixedCosts": "{{amount}} im Monat",
   "search": "Suchen…",
   "views": {
     "contracts": "Aktive Verträge",
@@ -54,8 +50,12 @@
     "invalidInput": "Bitte Name und gültigen Betrag eingeben",
     "created": "Vertrag angelegt",
     "updated": "Vertrag aktualisiert",
-    "deleteConfirm": "Vertrag wirklich löschen? Verknüpfte Buchungen werden wieder 'Unkategorisiert'.",
-    "deleted": "Vertrag gelöscht"
+    "deleteConfirm": "Deine Buchungen bleiben erhalten, gehören dann aber zu keinem Vertrag mehr.",
+    "deleted": "Vertrag gelöscht",
+    "cancelBy": "Kündigen bis (freiwillig)",
+    "cancelByInfo": "Trag den letzten Tag ein, an dem du kündigen kannst. Klarwert erinnert dich ab 30 Tage vorher auf der Übersicht.",
+    "cancelByRemove": "Entfernen",
+    "deleteTitle": "„{{name}}“ löschen?"
   },
   "fromTransactions": {
     "title": "Als Vertrag zusammenfassen",
@@ -69,5 +69,9 @@
     "createBtn": "Erstellen & Verknüpfen",
     "createdSuccess": "Vertrag erstellt und Transaktionen verknüpft.",
     "nameRequired": "Bitte einen Namen angeben."
-  }
+  },
+  "namePlaceholder": "z. B. Netflix",
+  "info": "Verträge laufen weiter, bis du sie kündigst, zum Beispiel Miete, Handy oder Netflix. Klarwert erkennt sie an regelmäßigen, gleichen Beträgen.\n\nWiederkehrende Zahlungen kommen immer wieder, sind aber kein Vertrag oder schwanken im Betrag, zum Beispiel Tanken.",
+  "nextPayment": "nächste Abbuchung {{date}}",
+  "cancelBy": "Kündigen bis {{date}}"
 }

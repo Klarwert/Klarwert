@@ -1,4 +1,5 @@
 import { toast } from "sonner";
+import i18n from "@/i18n";
 import { AppError } from "@/lib/errors";
 
 /**
@@ -13,7 +14,7 @@ export function showErrorToast(error: string | Error | AppError): void {
 
   toast.error(message, {
     action: {
-      label: "Kopieren",
+      label: i18n.t("sync:copy"),
       onClick: () => {
         void navigator.clipboard.writeText(detailToCopy);
       },

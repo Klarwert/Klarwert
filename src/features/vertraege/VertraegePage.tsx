@@ -2,17 +2,25 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Plus } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { BigNumber } from "@/components/BigNumber";
+import { InfoTooltip } from "@/components/InfoTooltip";
+import { PageHeader } from "@/components/PageHeader";
 import { Input } from "@/components/ui/input";
+import { Segmented } from "@/components/ui/segmented";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { useContracts, useRecurringPayments } from "@/hooks/useContracts";
 import { CategorySelect } from "@/components/CategorySelect";
 import { ContractDrawer } from "@/features/vertraege/components/ContractDrawer";
 import { dismissRecurringPayment, renameRecurringPayment, updateRecurringPaymentCategory, upgradeToContract } from "@/db/repositories/recurringPayments";
+import type { ContractWithPayment } from "@/db/repositories/contracts";
+import { formatDate, todayIso } from "@/lib/dates";
 import { formatEur } from "@/lib/money";
-import type { Contract, ContractStatus } from "@/db/types";
+import { nextDueDate } from "@/lib/monthOutlook";
+import { cn } from "@/lib/utils";
+import { useSettingsStore } from "@/stores/settingsStore";
+import type { Contract, ContractInterval, ContractStatus } from "@/db/types";
 import { toast } from "sonner";
-
 
 const STATUS_ORDER: Record<ContractStatus, number> = {
   price_changed: 0,
@@ -23,18 +31,21 @@ const STATUS_ORDER: Record<ContractStatus, number> = {
   ended: 5,
 };
 
+const MONTHS: Record<ContractInterval, number> = { monthly: 1, quarterly: 3, yearly: 12, irregular: 1 };
+
 const STATUS_COLOR: Record<ContractStatus, string> = {
-  detected: "bg-brick text-card hover:bg-brick",
-  confirmed: "bg-sage text-card hover:bg-sage",
-  price_changed: "bg-gold text-charcoal hover:bg-gold",
-  paused: "bg-slate text-card hover:bg-slate",
-  suggested_ended: "bg-amber-500 text-card hover:bg-amber-600",
-  ended: "bg-slate text-card hover:bg-slate",
+  detected: "bg-brand/15 text-brand hover:bg-brand/15",
+  confirmed: "bg-positive/15 text-positive hover:bg-positive/15",
+  price_changed: "bg-warning/15 text-warning hover:bg-warning/15",
+  paused: "bg-subtle/15 text-subtle hover:bg-subtle/15",
+  suggested_ended: "bg-warning/15 text-warning hover:bg-warning/15",
+  ended: "bg-subtle/15 text-subtle hover:bg-subtle/15",
 };
 
 export function VertraegePage() {
   const { t } = useTranslation(["vertraege", "app"]);
   const queryClient = useQueryClient();
+  const dateFormat = useSettingsStore((s) => s.dateDisplayFormat);
   const { data: contracts } = useContracts();
   const { data: recurringPayments } = useRecurringPayments();
   const [view, setView] = useState<"contracts" | "archive" | "recurring">("contracts");
@@ -76,13 +87,19 @@ export function VertraegePage() {
   );
 
   const activeContracts = useMemo(
-    () => (contracts ?? []).filter((c) => c.current_amount_cents !== 0),
+    () => (contracts ?? []).filter((c) => c.current_amount_cents !== 0 && c.status !== "ended"),
     [contracts],
   );
 
+  const today = todayIso();
+  const nextPayment = (c: ContractWithPayment) => {
+    const date = nextDueDate(c.last_payment_date, c.interval);
+    return date && date >= today ? t("nextPayment", { date: formatDate(date, dateFormat) }) : null;
+  };
+
   const monthlyFixedCosts = activeContracts
-    .filter((c) => c.status === "confirmed" || c.status === "price_changed")
-    .reduce((sum, c) => sum + (c.interval === "yearly" ? c.current_amount_cents / 12 : c.current_amount_cents), 0);
+    .filter((c) => c.status !== "paused" && c.status !== "suggested_ended")
+    .reduce((sum, c) => sum + c.current_amount_cents / MONTHS[c.interval], 0);
 
   async function handleUpgrade(id: number, categoryId: number | null) {
     await upgradeToContract(id, categoryId);
@@ -92,38 +109,25 @@ export function VertraegePage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="font-heading text-xl text-charcoal">{t("title")}</h1>
-          <div className="mt-1 flex items-center gap-2 text-sm text-slate">
-            <span>{t("count", { count: activeContracts.length })}</span>
-            <span aria-hidden="true">·</span>
-            <span className="num">{t("fixedCosts", { amount: formatEur(Math.round(monthlyFixedCosts)) })}</span>
-          </div>
-        </div>
-        <Button onClick={() => setDrawerContract("new")}>
-          <Plus className="mr-2 size-4" />
+      <PageHeader title={t("title")} details={[t("count", { count: activeContracts.length }), monthlyFixedCosts !== 0 && t("fixedCosts", { amount: formatEur(Math.round(monthlyFixedCosts)) })]}>
+        <Button variant="secondary" onClick={() => setDrawerContract("new")}>
+          <Plus className="size-4" />
           {t("add")}
         </Button>
-      </div>
+      </PageHeader>
 
       <div className="flex flex-wrap items-center gap-2">
-        <div role="radiogroup" className="inline-flex rounded-klein border border-border">
-          {(["contracts", "archive", "recurring"] as const).map((v, i) => (
-            <button
-              key={v}
-              type="button"
-              role="radio"
-              aria-checked={view === v}
-              onClick={() => setView(v)}
-              className={`px-3 py-1.5 text-sm transition-colors ${i > 0 ? "border-l border-border" : ""} ${
-                view === v ? "bg-petrol text-card" : "text-charcoal hover:bg-accent"
-              }`}
-            >
-              {v === "contracts" ? t("views.contracts") : v === "archive" ? t("views.archive") : t("views.recurring")}
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label={t("title")}
+          value={view}
+          options={[
+            { value: "contracts", label: t("views.contracts") },
+            { value: "recurring", label: t("views.recurring") },
+            { value: "archive", label: t("views.archive") },
+          ]}
+          onChange={setView}
+        />
+        <InfoTooltip text={t("info")} />
         <Input
           placeholder={t("search")}
           value={search}
@@ -139,20 +143,22 @@ export function VertraegePage() {
               key={c.id}
               type="button"
               onClick={() => setDrawerContract(c)}
-              className="rounded-standard border border-border bg-card p-4 text-left hover:bg-accent"
+              className="card p-4 text-left hover:bg-accent"
             >
-              <div className="flex items-center justify-between">
-                <span className="font-medium text-charcoal">{c.name}</span>
-                <Badge className={STATUS_COLOR[c.status]}>{t(`status.${c.status}`)}</Badge>
+              <div className="flex items-center justify-between gap-3">
+                <span className="truncate font-medium text-ink">{c.name}</span>
+                {c.status !== "confirmed" && <Badge className={cn("shrink-0", STATUS_COLOR[c.status])}>{t(`status.${c.status}`)}</Badge>}
               </div>
-              <div className="num mt-2 text-lg text-charcoal">{formatEur(c.current_amount_cents)}</div>
+              <BigNumber className="mt-2 block text-[20px] text-ink">{formatEur(c.current_amount_cents)}</BigNumber>
+              <p className="num mt-0.5 text-xs text-subtle">{[t(`interval.${c.interval}`), nextPayment(c)].filter(Boolean).join(" · ")}</p>
+              {c.cancel_by && c.cancel_by >= today && <p className="num mt-0.5 text-xs text-warning">{t("cancelBy", { date: formatDate(c.cancel_by, dateFormat) })}</p>}
               {c.previous_amount_cents !== null && (
-                <div className="num text-xs text-gold">{t("previousAmount", { amount: formatEur(c.previous_amount_cents) })}</div>
+                <div className="num text-xs text-warning">{t("previousAmount", { amount: formatEur(c.previous_amount_cents) })}</div>
               )}
             </button>
           ))}
           {filteredContracts.length === 0 && (
-            <p className="col-span-full text-sm text-slate">{t("noActive")}</p>
+            <p className="col-span-full text-sm text-subtle">{t("noActive")}</p>
           )}
         </div>
       )}
@@ -164,17 +170,17 @@ export function VertraegePage() {
               key={c.id}
               type="button"
               onClick={() => setDrawerContract(c)}
-              className="rounded-standard border border-border bg-card p-4 text-left hover:bg-accent opacity-75 grayscale transition-all hover:grayscale-0 hover:opacity-100"
+              className="card p-4 text-left hover:bg-accent opacity-75 grayscale transition-all hover:grayscale-0 hover:opacity-100"
             >
               <div className="flex items-center justify-between">
-                <span className="font-medium text-charcoal">{c.name}</span>
+                <span className="font-medium text-ink">{c.name}</span>
                 <Badge className={STATUS_COLOR[c.status]}>{t(`status.${c.status}`)}</Badge>
               </div>
-              <div className="num mt-2 text-lg text-charcoal">{formatEur(c.current_amount_cents)}</div>
+              <div className="num mt-2 text-lg text-ink">{formatEur(c.current_amount_cents)}</div>
             </button>
           ))}
           {filteredArchive.length === 0 && (
-            <p className="col-span-full text-sm text-slate">{t("noArchive")}</p>
+            <p className="col-span-full text-sm text-subtle">{t("noArchive")}</p>
           )}
         </div>
       )}
@@ -182,7 +188,7 @@ export function VertraegePage() {
       {view === "recurring" && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {filteredRecurring.map((r) => (
-            <div key={r.id} className="rounded-standard border border-border bg-card p-4">
+            <div key={r.id} className="card p-4">
               <Input
                 defaultValue={r.name}
                 className="mb-2 h-7 border-none px-0 text-sm font-medium"
@@ -192,7 +198,7 @@ export function VertraegePage() {
                   }
                 }}
               />
-              <div className="num text-lg text-charcoal">{formatEur(r.typical_amount_cents)}</div>
+              <div className="num text-lg text-ink">{formatEur(r.typical_amount_cents)}</div>
               <div className="my-2">
                 <CategorySelect
                   value={r.category_id}
@@ -214,7 +220,7 @@ export function VertraegePage() {
             </div>
           ))}
           {filteredRecurring.length === 0 && (
-            <p className="col-span-full text-sm text-slate">{t("noRecurring")}</p>
+            <p className="col-span-full text-sm text-subtle">{t("noRecurring")}</p>
           )}
         </div>
       )}

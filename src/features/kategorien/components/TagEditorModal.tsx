@@ -12,10 +12,9 @@ import { Label } from "@/components/ui/label";
 import { createTag, updateTag } from "@/db/repositories/tags";
 import type { Tag } from "@/db/types";
 import { toast } from "sonner";
+import { COLOR_SWATCHES } from "@/lib/categoryStyle";
 import { showErrorToast } from "@/lib/errorToast";
 import { useTranslation } from "react-i18next";
-
-const COLOR_SWATCHES = ["#4a6fa5", "#b79a5b", "#c07a4a", "#6b7a80", "#6f9a6d", "#8a5fa0", "#b6503a"];
 
 interface TagEditorModalProps {
   open: boolean;

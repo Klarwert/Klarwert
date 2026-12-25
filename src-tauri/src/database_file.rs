@@ -1,0 +1,380 @@
+//! Arbeiten an der Datenbankdatei selbst: verschlüsseln, prüfen, Sicherungen zurückholen.
+//!
+//! Regel für alles hier: Erst entsteht eine neue Datei daneben, dann wird sie geprüft, dann ersetzt
+//! sie in einem Schritt die alte. Bricht etwas ab, ist die alte Datei unverändert da.
+
+use std::fs;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+
+use sqlx::sqlite::{SqliteConnectOptions, SqliteConnection};
+use sqlx::{Connection, Executor};
+
+use crate::secret::Secret;
+
+pub const DATABASE: &str = "klarwert.db";
+/// So beginnt jede unverschlüsselte SQLite-Datei. Bei SQLCipher sieht der Anfang zufällig aus.
+const PLAIN_HEADER: &[u8] = b"SQLite format 3\0";
+
+#[derive(Debug, PartialEq, Clone, Copy)]
+pub enum Kind {
+    Missing,
+    Plain,
+    Encrypted,
+}
+
+pub fn kind(path: &Path) -> Result<Kind, String> {
+    let mut start = Vec::new();
+    match fs::File::open(path) {
+        Ok(file) => file.take(PLAIN_HEADER.len() as u64).read_to_end(&mut start).map_err(|e| e.to_string())?,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Kind::Missing),
+        Err(e) => return Err(e.to_string()),
+    };
+    // Eine leere Datei ist eine neue Datenbank, in die noch nichts geschrieben wurde.
+    Ok(match start.as_slice() {
+        [] => Kind::Missing,
+        PLAIN_HEADER => Kind::Plain,
+        _ => Kind::Encrypted,
+    })
+}
+
+async fn connect(path: &Path, secret: Option<&Secret>) -> Result<SqliteConnection, sqlx::Error> {
+    let mut options = SqliteConnectOptions::new().filename(path);
+    if let Some(secret) = secret {
+        options = options.pragma("key", format!("\"{}\"", secret.database_key()));
+    }
+    SqliteConnection::connect_with(&options).await
+}
+
+/// Passt der Schlüssel zu dieser Datei?
+pub async fn opens(path: &Path, secret: &Secret) -> bool {
+    let Ok(mut db) = connect(path, Some(secret)).await else {
+        return false;
+    };
+    let readable = db.execute("select count(*) from sqlite_master").await.is_ok();
+    let _ = db.close().await;
+    readable
+}
+
+/// Alle Tabellen mit ihrer Zeilenzahl. So fällt auf, wenn beim Kopieren etwas verloren geht. Tabellen, die
+/// SQLite für sich selbst anlegt (`sqlite_…`), zählen nicht: Eine frische Kopie braucht sie oft nicht mehr.
+async fn row_counts(db: &mut SqliteConnection) -> Result<Vec<(String, i64)>, sqlx::Error> {
+    let tables: Vec<(String,)> =
+        sqlx::query_as("select name from sqlite_master where type = 'table' and name not like 'sqlite!_%' escape '!' order by name").fetch_all(&mut *db).await?;
+    let mut counts = Vec::new();
+    for (table,) in tables {
+        let quoted = table.replace('"', "\"\"");
+        let (rows,): (i64,) = sqlx::query_as(&format!("select count(*) from \"{quoted}\"")).fetch_one(&mut *db).await?;
+        counts.push((table, rows));
+    }
+    Ok(counts)
+}
+
+async fn is_healthy(db: &mut SqliteConnection) -> Result<bool, sqlx::Error> {
+    let (result,): (String,) = sqlx::query_as("pragma quick_check(1)").fetch_one(&mut *db).await?;
+    Ok(result == "ok")
+}
+
+/// Schreibt eine mit `new` verschlüsselte Kopie und prüft sie gegen das Original.
+async fn copy_encrypted(source: &Path, old: Option<&Secret>, target: &Path, new: &Secret) -> Result<(), sqlx::Error> {
+    let mut db = connect(source, old).await?;
+    // Im WAL-Modus stehen die letzten Änderungen in einer eigenen Datei. Danach steht alles in einer.
+    db.execute("pragma wal_checkpoint(truncate)").await?;
+    db.execute("pragma journal_mode = delete").await?;
+    let expected = row_counts(&mut db).await?;
+
+    // SQLite legt beim Anhängen keine Datei an, wenn die Hauptdatenbank schon da sein musste.
+    fs::write(target, "")?;
+    sqlx::query("attach database ?1 as ziel key ?2")
+        .bind(target.to_string_lossy().into_owned())
+        .bind(new.database_key())
+        .execute(&mut db)
+        .await?;
+    db.execute("select sqlcipher_export('ziel')").await?;
+    let (version,): (i64,) = sqlx::query_as("pragma main.user_version").fetch_one(&mut db).await?;
+    db.execute(format!("pragma ziel.user_version = {version}").as_str()).await?;
+    db.execute("detach database ziel").await?;
+    db.close().await?;
+
+    let mut copy = connect(target, Some(new)).await?;
+    let complete = is_healthy(&mut copy).await? && row_counts(&mut copy).await? == expected;
+    copy.close().await?;
+    if complete {
+        Ok(())
+    } else {
+        Err(sqlx::Error::Protocol("Die verschlüsselte Kopie ist nicht vollständig".to_string()))
+    }
+}
+
+fn with_suffix(path: &Path, suffix: &str) -> PathBuf {
+    let mut name = path.as_os_str().to_owned();
+    name.push(suffix);
+    PathBuf::from(name)
+}
+
+pub fn remove_if_present(path: &Path) -> Result<(), String> {
+    match fs::remove_file(path) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
+        _ => Ok(()),
+    }
+}
+
+/// Hilfsdateien einer Datenbank, die es so nicht mehr gibt, würden die neue beschädigen.
+pub fn remove_side_files(path: &Path) -> Result<(), String> {
+    ["-wal", "-shm", "-journal"].iter().try_for_each(|suffix| remove_if_present(&with_suffix(path, suffix)))
+}
+
+/// Nur der eigene Benutzer darf die Datei lesen. Unter Windows gilt das im Benutzerordner ohnehin.
+pub fn restrict_access(path: &Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = if path.is_dir() { 0o700 } else { 0o600 };
+        let _ = fs::set_permissions(path, fs::Permissions::from_mode(mode));
+    }
+    #[cfg(not(unix))]
+    let _ = path;
+}
+
+/// Wartet, bis der Inhalt wirklich auf der Platte steht. Windows erlaubt das nur, wenn die Datei zum
+/// Schreiben geöffnet ist.
+pub fn flush(path: &Path) -> std::io::Result<()> {
+    fs::OpenOptions::new().write(true).open(path)?.sync_all()
+}
+
+/// Verschlüsselt eine Datei an Ort und Stelle: aus Klartext (`old` ist `None`) oder mit anderem Schlüssel.
+pub async fn encrypt_in_place(path: &Path, old: Option<&Secret>, new: &Secret) -> Result<(), String> {
+    let temporary = with_suffix(path, ".neu");
+    remove_if_present(&temporary)?;
+    remove_side_files(&temporary)?;
+    if let Err(e) = copy_encrypted(path, old, &temporary, new).await {
+        let _ = remove_if_present(&temporary);
+        return Err(e.to_string());
+    }
+    flush(&temporary).map_err(|e| e.to_string())?;
+    restrict_access(&temporary);
+    fs::rename(&temporary, path).map_err(|e| e.to_string())?;
+    remove_side_files(path)
+}
+
+/// Kopiert die laufende Datenbank. Solange kopiert wird, kann niemand schreiben, sonst mischte die Kopie
+/// zwei Zustände. Eine beschädigte Datenbank wird Byte für Byte kopiert, das ist besser als nichts.
+pub async fn copy_consistent(database: &Path, secret: &Secret, target: &Path) -> Result<(), String> {
+    let temporary = with_suffix(target, ".neu");
+    let copied = if opens(database, secret).await {
+        let mut db = connect(database, Some(secret)).await.map_err(|e| e.to_string())?;
+        // Was danach noch dazukommt, steht in der WAL-Datei und fehlt nur in dieser Kopie.
+        let _ = db.execute("pragma wal_checkpoint(truncate)").await;
+        db.execute("begin immediate").await.map_err(|e| e.to_string())?;
+        let copied = fs::copy(database, &temporary);
+        let _ = db.execute("rollback").await;
+        let _ = db.close().await;
+        copied
+    } else {
+        fs::copy(database, &temporary)
+    };
+    let finished = copied
+        .and_then(|_| flush(&temporary))
+        .and_then(|()| fs::rename(&temporary, target));
+    if finished.is_err() {
+        let _ = remove_if_present(&temporary);
+    }
+    finished.map_err(|e| e.to_string())
+}
+
+/// Legt eine Sicherung geprüft und mit dem eigenen Schlüssel neben der Datenbank bereit. `other` ist der
+/// Schlüssel, falls sie von einer anderen Installation stammt. `None`: Es passt keiner der beiden.
+pub async fn stage(backup: &Path, database: &Path, secret: &Secret, other: Option<&Secret>) -> Result<Option<PathBuf>, String> {
+    let staged = with_suffix(database, ".sicherung");
+    remove_if_present(&staged)?;
+    remove_side_files(&staged)?;
+    fs::copy(backup, &staged).map_err(|e| e.to_string())?;
+
+    let prepared = match kind(&staged)? {
+        Kind::Missing => Err("Die Sicherung ist leer".to_string()),
+        Kind::Plain => encrypt_in_place(&staged, None, secret).await.map(|()| true),
+        Kind::Encrypted if opens(&staged, secret).await => Ok(true),
+        Kind::Encrypted => match other {
+            Some(other) if opens(&staged, other).await => encrypt_in_place(&staged, Some(other), secret).await.map(|()| true),
+            _ => Ok(false),
+        },
+    };
+    let fits = match prepared {
+        Ok(true) => check(&staged, secret).await.map(|()| true),
+        other => other,
+    };
+    if fits != Ok(true) {
+        let _ = remove_if_present(&staged);
+    }
+    Ok(fits?.then_some(staged))
+}
+
+/// Erst hier verschwindet die alte Datenbank. Sie darf nicht mehr geöffnet sein.
+pub fn replace(staged: &Path, database: &Path) -> Result<(), String> {
+    remove_side_files(database)?;
+    restrict_access(staged);
+    fs::rename(staged, database).map_err(|e| e.to_string())
+}
+
+async fn check(path: &Path, secret: &Secret) -> Result<(), String> {
+    let mut db = connect(path, Some(secret)).await.map_err(|e| e.to_string())?;
+    // Eine Kopie im WAL-Modus würde sonst Hilfsdateien hinterlassen.
+    let _ = db.execute("pragma journal_mode = delete").await;
+    let healthy = is_healthy(&mut db).await.map_err(|e| e.to_string());
+    let _ = db.close().await;
+    match healthy? {
+        true => Ok(()),
+        false => Err("Die Sicherung ist beschädigt".to_string()),
+    }
+}
+
+#[derive(Debug, PartialEq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RestoreResult {
+    Restored,
+    /// Die Sicherung braucht einen anderen Wiederherstellungscode.
+    OtherKey,
+}
+
+#[cfg(test)]
+pub mod tests {
+    use super::*;
+    use crate::secret::Secret;
+    use crate::test_folder::TestFolder;
+
+    /// Wie nach einem Absturz: Die letzten Änderungen stehen noch in der WAL-Datei.
+    async fn plain_database(path: &Path) {
+        let folder = TestFolder::new();
+        let original = folder.path().join(DATABASE);
+        let mut db = SqliteConnection::connect_with(&SqliteConnectOptions::new().filename(&original).create_if_missing(true)).await.unwrap();
+        db.execute("pragma journal_mode = wal").await.unwrap();
+        db.execute("create table buchungen (id integer primary key, text text not null)").await.unwrap();
+        db.execute("insert into buchungen (text) values ('Gehalt'), ('Miete')").await.unwrap();
+        db.execute("pragma user_version = 7").await.unwrap();
+        for suffix in ["", "-wal"] {
+            fs::copy(with_suffix(&original, suffix), with_suffix(path, suffix)).unwrap();
+        }
+        db.close().await.unwrap();
+    }
+
+    async fn texts(path: &Path, secret: &Secret) -> Vec<(String,)> {
+        let mut db = connect(path, Some(secret)).await.unwrap();
+        sqlx::query_as("select text from buchungen order by id").fetch_all(&mut db).await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn verschluesselt_ohne_datenverlust() {
+        let folder = TestFolder::new();
+        let path = folder.path().join(DATABASE);
+        let secret = Secret::random().unwrap();
+        assert_eq!(kind(&path).unwrap(), Kind::Missing);
+        plain_database(&path).await;
+        assert_eq!(kind(&path).unwrap(), Kind::Plain);
+
+        encrypt_in_place(&path, None, &secret).await.unwrap();
+
+        assert_eq!(kind(&path).unwrap(), Kind::Encrypted);
+        assert_eq!(texts(&path, &secret).await, vec![("Gehalt".to_string(),), ("Miete".to_string(),)]);
+        assert!(!fs::read(&path).unwrap().windows(6).any(|w| w == b"Gehalt"));
+        assert!(!opens(&path, &Secret::random().unwrap()).await);
+        let left: Vec<_> = fs::read_dir(folder.path()).unwrap().map(|e| e.unwrap().file_name()).collect();
+        assert_eq!(left, vec![DATABASE]);
+    }
+
+    /// Ältere Versionen hinterließen Verwaltungstabellen von SQLite, die in einer frischen Kopie fehlen.
+    #[tokio::test]
+    async fn verschluesselt_auch_mit_resten_alter_versionen() {
+        let folder = TestFolder::new();
+        let path = folder.path().join(DATABASE);
+        let secret = Secret::random().unwrap();
+        plain_database(&path).await;
+        let mut db = connect(&path, None).await.unwrap();
+        for sql in ["create table alt (id integer primary key autoincrement)", "insert into alt default values", "drop table alt", "analyze"] {
+            db.execute(sql).await.unwrap();
+        }
+        let (left,): (i64,) = sqlx::query_as("select count(*) from sqlite_master where name in ('sqlite_sequence', 'sqlite_stat1')").fetch_one(&mut db).await.unwrap();
+        assert_eq!(left, 2);
+        db.close().await.unwrap();
+
+        encrypt_in_place(&path, None, &secret).await.unwrap();
+
+        assert_eq!(texts(&path, &secret).await, vec![("Gehalt".to_string(),), ("Miete".to_string(),)]);
+    }
+
+    #[tokio::test]
+    async fn eine_kaputte_datei_bleibt_unveraendert() {
+        let folder = TestFolder::new();
+        let path = folder.path().join(DATABASE);
+        let broken = [PLAIN_HEADER, &[7u8; 5000]].concat();
+        fs::write(&path, &broken).unwrap();
+        assert!(encrypt_in_place(&path, None, &Secret::random().unwrap()).await.is_err());
+        assert_eq!(fs::read(&path).unwrap(), broken);
+    }
+
+    #[tokio::test]
+    async fn holt_sicherungen_zurueck() {
+        let folder = TestFolder::new();
+        let database = folder.path().join(DATABASE);
+        let (current, foreign) = (Secret::random().unwrap(), Secret::random().unwrap());
+        plain_database(&database).await;
+        encrypt_in_place(&database, None, &current).await.unwrap();
+
+        let backup = folder.path().join("klarwert-2026-12-24T10-00-00-000Z.db");
+        fs::copy(&database, &backup).unwrap();
+        encrypt_in_place(&backup, Some(&current), &foreign).await.unwrap();
+
+        // Ohne passenden Code ändert sich nichts.
+        let before = fs::read(&database).unwrap();
+        assert_eq!(stage(&backup, &database, &current, None).await.unwrap(), None);
+        assert_eq!(fs::read(&database).unwrap(), before);
+
+        let staged = stage(&backup, &database, &current, Some(&foreign)).await.unwrap().unwrap();
+        assert_eq!(fs::read(&database).unwrap(), before);
+        replace(&staged, &database).unwrap();
+        assert_eq!(texts(&database, &current).await.len(), 2);
+        assert!(opens(&backup, &foreign).await);
+
+        fs::write(&backup, b"").unwrap();
+        assert!(stage(&backup, &database, &current, None).await.is_err());
+        assert!(opens(&database, &current).await);
+        assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 2);
+    }
+
+    /// Eine kleine Datenbank mit einem Wert, wie sie im Betrieb aussieht (WAL).
+    pub async fn encrypted_database(path: &Path, secret: &Secret, value: &str) {
+        let options = SqliteConnectOptions::new().filename(path).create_if_missing(true).pragma("key", format!("\"{}\"", secret.database_key()));
+        let mut db = SqliteConnection::connect_with(&options).await.unwrap();
+        db.execute("pragma journal_mode = wal").await.unwrap();
+        db.execute("create table werte (wert text)").await.unwrap();
+        sqlx::query("insert into werte values (?1)").bind(value).execute(&mut db).await.unwrap();
+        db.close().await.unwrap();
+    }
+
+    pub async fn value_of(path: &Path, secret: &Secret) -> String {
+        let mut db = connect(path, Some(secret)).await.unwrap();
+        let (value,): (String,) = sqlx::query_as("select wert from werte").fetch_one(&mut db).await.unwrap();
+        db.close().await.unwrap();
+        value
+    }
+
+    #[tokio::test]
+    async fn kopiert_auch_waehrend_die_app_laeuft() {
+        let folder = TestFolder::new();
+        let (database, copy) = (folder.path().join(DATABASE), folder.path().join("kopie.db"));
+        let secret = Secret::random().unwrap();
+        encrypted_database(&database, &secret, "alt").await;
+
+        // Wie die laufende App: eine offene Verbindung, die letzte Änderung steht erst in der WAL-Datei.
+        let mut app = connect(&database, Some(&secret)).await.unwrap();
+        app.execute("pragma wal_autocheckpoint = 0").await.unwrap();
+        app.execute("update werte set wert = 'neu'").await.unwrap();
+        copy_consistent(&database, &secret, &copy).await.unwrap();
+        assert_eq!(value_of(&copy, &secret).await, "neu");
+        app.execute("update werte set wert = 'geht weiter'").await.unwrap();
+        app.close().await.unwrap();
+
+        fs::write(&database, b"kaputt").unwrap();
+        copy_consistent(&database, &secret, &copy).await.unwrap();
+        assert_eq!(fs::read(&copy).unwrap(), b"kaputt");
+    }
+}

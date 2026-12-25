@@ -4,17 +4,20 @@
   "none": "Keine Benachrichtigungen.",
   "archive": "Archivieren",
   "messages": {
-    "importReminder": "Konto {{name}}: Letzter Import liegt {{days}} Tage zurück.",
-    "budgetExceeded": "Budget überschritten: {{category}} ({{percent}}%)",
-    "budget80": "Budget zu 80% erreicht: {{category}} ({{percent}}%)",
-    "balanceMismatch": "Saldo-Abweichung bei {{name}}: berechnet {{calculated}} vs. zuletzt bestätigt {{confirmed}}.",
+    "importReminder": "{{name}}: Letzter Import liegt {{days}} Tage zurück.",
+    "budgetExceeded": "Budget überschritten: {{category}} ({{percent}} %)",
+    "budget80": "Budget fast aufgebraucht: {{category}} ({{percent}} %)",
+    "balanceMismatch": "{{name}}: Klarwert kommt auf {{calculated}}, die Bank meldete {{confirmed}}.",
     "importFailed": "Import fehlgeschlagen ({{asset}}, {{filename}}): {{error}}",
     "importFailedUnknownError": "unbekannter Fehler",
-    "contractDetected": "Neuer Vertrag erkannt: {{name}}",
     "priceChange": "Preisänderung bei {{name}}: {{from}} → {{to}}",
     "contractEnded": "Vertrag beendet: {{name}}",
-    "transferDetected": "Transfer erkannt, unbestätigt: {{counterparty}} ({{amount}})",
-    "sparzweckReached": "Sparzweck erreicht: {{name}} ({{amount}} von {{target}})"
+    "sparzweckReached": "Sparzweck erreicht: {{name}} ({{amount}} von {{target}})",
+    "contractsDetected_one": "Ein neuer Vertrag erkannt",
+    "contractsDetected_other": "{{count}} neue Verträge erkannt",
+    "transfersDetected_one": "Eine mögliche Umbuchung",
+    "transfersDetected_other": "{{count}} mögliche Umbuchungen",
+    "nameHint": "Buchung an {{name}}: Ist das ein eigenes Konto? Dann trage dort die IBAN ein."
   },
   "osNotificationTitle": "Klarwert Hinweis"
 }

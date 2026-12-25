@@ -6,15 +6,18 @@
   "messages": {
     "importReminder": "Account {{name}}: last import was {{days}} days ago.",
     "budgetExceeded": "Budget exceeded: {{category}} ({{percent}}%)",
-    "budget80": "Budget reached 80%: {{category}} ({{percent}}%)",
-    "balanceMismatch": "Balance mismatch for {{name}}: calculated {{calculated}} vs. last confirmed {{confirmed}}.",
+    "budget80": "Budget almost used up: {{category}} ({{percent}}%)",
+    "balanceMismatch": "{{name}}: Klarwert calculates {{calculated}}, the bank reported {{confirmed}}.",
     "importFailed": "Import failed ({{asset}}, {{filename}}): {{error}}",
     "importFailedUnknownError": "unknown error",
-    "contractDetected": "New contract detected: {{name}}",
     "priceChange": "Price change for {{name}}: {{from}} → {{to}}",
     "contractEnded": "Contract ended: {{name}}",
-    "transferDetected": "Transfer detected, unconfirmed: {{counterparty}} ({{amount}})",
-    "sparzweckReached": "Savings goal reached: {{name}} ({{amount}} of {{target}})"
+    "sparzweckReached": "Savings goal reached: {{name}} ({{amount}} of {{target}})",
+    "contractsDetected_one": "One new contract found",
+    "contractsDetected_other": "{{count}} new contracts found",
+    "transfersDetected_one": "One possible transfer",
+    "transfersDetected_other": "{{count}} possible transfers",
+    "nameHint": "Payment to {{name}}: is this one of your own accounts? Then add its IBAN."
   },
   "osNotificationTitle": "Klarwert Notice"
 }

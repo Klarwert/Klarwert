@@ -1,5 +1,8 @@
 import { getDb, runInTransaction } from "@/db/client";
 import type { Transaction, TransactionSource } from "@/db/types";
+import { normalizeCounterparty } from "@/lib/stringNormalization";
+import type Database from "@tauri-apps/plugin-sql";
+import { FLOW_SQL, type Flow } from "./flows";
 import { logOperation } from "./operations";
 
 export interface TransactionWithTags extends Transaction {
@@ -8,7 +11,30 @@ export interface TransactionWithTags extends Transaction {
 
 export type Tristate = "all" | "only" | "without";
 
+/** Fester Ausschnitt, den ein Diagramm vorgibt. Suche, Filter und Sortierung wirken zusätzlich. */
+export interface TransactionScope {
+  flow?: Flow;
+  /** Kategorien samt ihren Unterkategorien, null steht für Buchungen ohne Kategorie. */
+  categoryIds?: (number | null)[];
+  /** Nur genau diese Kategorien, Unterkategorien zählen nicht mit */
+  exactCategory?: boolean;
+  /** null: gespart ohne Sparzweck */
+  savingPurposeId?: number | null;
+  /** Nur Umbuchungen, die noch bestätigt werden wollen */
+  suggestedTransfers?: boolean;
+  /** Seit diesem Zeitpunkt (UTC) in Klarwert */
+  addedSince?: string;
+  contractId?: number;
+  accountId?: number;
+  ownerId?: number;
+  /** Freitext aus der Schnellsuche, sucht wie das Suchfeld */
+  text?: string;
+  /** Genau dieser Empfänger, Groß- und Kleinschreibung egal */
+  counterparty?: string;
+}
+
 export interface TransactionFilter {
+  scope?: TransactionScope;
   assetId?: number | null;
   personId?: number | null;
   dateFrom?: string;
@@ -41,6 +67,14 @@ function tristateClause(column: string, value: Tristate | undefined): string | n
   return `(${column} = 0 or ${column} is null)`;
 }
 
+/** „12,50“ und „24.12.2026“ sollen treffen, obwohl die Datenbank Cent und ISO-Datum speichert. */
+export function searchTerms(search: string): { text: string; amount: string; date: string } {
+  const amount = /^[-+]?[\d.]+,\d{1,2}(\s*€)?$/.test(search) ? search.replace(/[^\d]/g, "") : search;
+  const day = /^(\d{1,2})\.(\d{1,2})\.(\d{4})?$/.exec(search);
+  const date = day ? `${day[3] ?? ""}-${day[2].padStart(2, "0")}-${day[1].padStart(2, "0")}` : search;
+  return { text: `%${search}%`, amount: `%${amount}%`, date: `%${date}%` };
+}
+
 function buildWhere(filter: TransactionFilter): { where: string; params: unknown[] } {
   const clauses: string[] = ["t.is_deleted = 0"];
   const params: unknown[] = [];
@@ -64,16 +98,52 @@ function buildWhere(filter: TransactionFilter): { where: string; params: unknown
     clauses.push(`t.booking_date <= $${i++}`);
     params.push(filter.dateTo);
   }
-  if (filter.search) {
+  for (const search of [filter.search, filter.scope?.text]) {
+    if (!search) continue;
+    const terms = searchTerms(search);
     clauses.push(
-      `(t.counterparty like $${i} or t.purpose like $${i} or cast(t.amount_cents as text) like $${i} or t.booking_date like $${i})`,
+      `(t.counterparty like $${i} or t.purpose like $${i} or t.category_id in (select id from categories where name like $${i})
+        or cast(t.amount_cents as text) like $${i + 1} or t.booking_date like $${i + 2})`,
     );
-    params.push(`%${filter.search}%`);
-    i += 1;
+    params.push(terms.text, terms.amount, terms.date);
+    i += 3;
   }
   if (filter.categoryId) {
-    clauses.push(`t.category_id = $${i++}`);
+    clauses.push(`t.category_id in (select id from categories where id = $${i} or parent_id = $${i})`);
     params.push(filter.categoryId);
+    i += 1;
+  }
+  const scope = filter.scope ?? {};
+  if (scope.flow) clauses.push(FLOW_SQL[scope.flow]);
+  if (scope.categoryIds) {
+    const ids = scope.categoryIds.filter((id) => id !== null);
+    const parts = scope.categoryIds.includes(null) ? ["t.category_id is null"] : [];
+    if (ids.length > 0) {
+      const list = ids.map(() => `$${i++}`).join(", ");
+      parts.push(scope.exactCategory ? `t.category_id in (${list})` : `t.category_id in (select id from categories where id in (${list}) or parent_id in (${list}))`);
+      params.push(...ids);
+    }
+    clauses.push(`(${parts.join(" or ") || "0"})`);
+  }
+  if (scope.savingPurposeId === null) clauses.push("t.sparzweck_id is null");
+  if (scope.suggestedTransfers) clauses.push("t.is_transfer = 1 and t.transfer_status = 'suggested'");
+  for (const [clause, value] of [
+    ["t.sparzweck_id = ", scope.savingPurposeId],
+    ["t.contract_id = ", scope.contractId],
+    ["t.asset_id = ", scope.accountId],
+    ["t.created_at >= ", scope.addedSince],
+  ] as const) {
+    if (value === undefined || value === null) continue;
+    clauses.push(`${clause}$${i++}`);
+    params.push(value);
+  }
+  if (scope.ownerId !== undefined) {
+    clauses.push(`t.asset_id in (select asset_id from asset_owners where person_id = $${i++})`);
+    params.push(scope.ownerId);
+  }
+  if (scope.counterparty !== undefined) {
+    clauses.push(`lower(t.counterparty) = lower($${i++})`);
+    params.push(scope.counterparty);
   }
   if (filter.tagId) {
     clauses.push(
@@ -130,7 +200,7 @@ export async function listTransactions(
   const { where, params } = buildWhere(filter);
   const sortBy = filter.sortBy ?? "booking_date";
   const sortDir = filter.sortDir ?? "desc";
-  const limit = filter.limit ?? 200;
+  const limit = filter.limit ?? -1;
   const offset = filter.offset ?? 0;
 
   const rows = await db.select<Transaction[]>(
@@ -141,11 +211,10 @@ export async function listTransactions(
   );
   if (rows.length === 0) return [];
 
-  const ids = rows.map((r) => r.id);
-  const placeholders = ids.map((_, idx) => `$${idx + 1}`).join(", ");
+  // Als Unterabfrage statt mit einzelnen IDs: Der Export liest alle Treffer, das wären zu viele Parameter.
   const tagRows = await db.select<{ transaction_id: number; tag_id: number }[]>(
-    `select transaction_id, tag_id from transaction_tags where transaction_id in (${placeholders})`,
-    ids,
+    `select tt.transaction_id, tt.tag_id from transaction_tags tt join transactions t on t.id = tt.transaction_id where ${where}`,
+    params,
   );
   const tagsByTx = new Map<number, number[]>();
   for (const r of tagRows) {
@@ -157,13 +226,17 @@ export async function listTransactions(
 }
 
 export async function countTransactions(filter: TransactionFilter = {}): Promise<number> {
+  return (await getTransactionTotals(filter)).count;
+}
+
+export async function getTransactionTotals(filter: TransactionFilter = {}): Promise<{ count: number; sumCents: number }> {
   const db = await getDb();
   const { where, params } = buildWhere(filter);
-  const rows = await db.select<{ count: number }[]>(
-    `select count(*) as count from transactions t where ${where}`,
+  const rows = await db.select<{ count: number; sumCents: number }[]>(
+    `select count(*) as count, coalesce(sum(t.amount_cents), 0) as sumCents from transactions t where ${where}`,
     params,
   );
-  return rows[0]?.count ?? 0;
+  return rows[0] ?? { count: 0, sumCents: 0 };
 }
 
 export async function getTransaction(id: number): Promise<TransactionWithTags | null> {
@@ -230,10 +303,37 @@ export interface UpdateTransactionInput {
   is_saving?: 0 | 1;
   sparzweck_id?: number | null;
   exclude_from_stats?: 0 | 1;
+  transfer_status?: Transaction["transfer_status"];
+  transfer_pair_id?: number | null;
   booking_date?: string;
   counterparty?: string;
   purpose?: string | null;
   amount_cents?: number;
+}
+
+const UPDATABLE_FIELDS = [
+  "category_id",
+  "categorization_source",
+  "is_reviewed",
+  "is_transfer",
+  "is_saving",
+  "sparzweck_id",
+  "exclude_from_stats",
+  "transfer_status",
+  "transfer_pair_id",
+  "booking_date",
+  "counterparty",
+  "purpose",
+  "amount_cents",
+] as const satisfies readonly (keyof UpdateTransactionInput)[];
+
+/**
+ * Nur diese Felder kommen als Spaltennamen in die Abfrage. Der Verlauf fürs Rückgängigmachen liegt in
+ * der Datenbank und kann aus einem fremden Backup stammen.
+ */
+function toAssignments(input: UpdateTransactionInput): { fields: string[]; values: unknown[] } {
+  const used = UPDATABLE_FIELDS.filter((field) => input[field] !== undefined);
+  return { fields: used.map((field, i) => `${field} = $${i + 1}`), values: used.map((field) => input[field]) };
 }
 
 /** Für manuelle Transaktionen alle Felder editierbar; importierte: nur Kategorisierung/Flags (UI erzwingt dies). */
@@ -247,17 +347,9 @@ export async function updateTransaction(
   const oldRow = oldRows[0];
   if (!oldRow) return;
 
-  const fields: string[] = [];
-  const values: unknown[] = [];
-  let i = 1;
-  for (const [key, value] of Object.entries(input)) {
-    fields.push(`${key} = $${i}`);
-    values.push(value);
-    i += 1;
-  }
+  const { fields, values } = toAssignments(input);
   if (fields.length === 0) return;
-  values.push(id);
-  await db.execute(`update transactions set ${fields.join(", ")} where id = $${i}`, values);
+  await db.execute(`update transactions set ${fields.join(", ")} where id = $${values.length + 1}`, [...values, id]);
   await logOperation(db, "update", "transactions", id, input, oldRow);
 }
 
@@ -309,21 +401,10 @@ export async function bulkUpdate(
       ids
     );
 
-    const fields: string[] = [];
-    const values: unknown[] = [];
-    let i = 1;
-    for (const [key, value] of Object.entries(input)) {
-      fields.push(`${key} = $${i}`);
-      values.push(value);
-      i += 1;
-    }
+    const { fields, values } = toAssignments(input);
     if (fields.length === 0) return;
-    const placeholders = ids.map((_, idx) => `$${i + idx}`).join(", ");
-    values.push(...ids);
-    await db.execute(
-      `update transactions set ${fields.join(", ")} where id in (${placeholders})`,
-      values,
-    );
+    const placeholders = ids.map((_, idx) => `$${values.length + 1 + idx}`).join(", ");
+    await db.execute(`update transactions set ${fields.join(", ")} where id in (${placeholders})`, [...values, ...ids]);
 
     for (const row of oldRows) {
       await logOperation(db, "update", "transactions", row.id, input, row);
@@ -343,7 +424,24 @@ export async function countUncategorized(assetId?: number | null): Promise<numbe
   return rows[0]?.count ?? 0;
 }
 
-/** Bestätigt ein Transfer-Paar (beide Seiten). */
+/** Merkt sich, dass hier keine Umbuchung vorliegt: beim Paar das Betragsmuster, sonst den Empfänger. */
+export async function rememberDismissedTransfer(db: Database, id: number): Promise<void> {
+  const rows = await db.select<{ asset_id: number; amount_cents: number; counterparty: string; other: number | null }[]>(
+    `select t.asset_id, t.amount_cents, t.counterparty, p.asset_id as other
+     from transactions t left join transactions p on p.id = t.transfer_pair_id
+     where t.id = $1 and t.is_transfer = 1`,
+    [id],
+  );
+  const tx = rows[0];
+  if (!tx) return;
+  if (tx.other !== null) {
+    await db.execute("insert into dismissed_transfer_patterns (asset_id_a, asset_id_b, amount_cents) values ($1, $2, $3)", [tx.asset_id, tx.other, tx.amount_cents]);
+  } else {
+    await db.execute("insert or ignore into dismissed_transfer_names (name) values ($1)", [normalizeCounterparty(tx.counterparty)]);
+  }
+}
+
+/** Bestätigt eine Umbuchung. Fehlt die Gegenbuchung, gilt das auch für die übrigen Vorschläge mit diesem Empfänger. */
 export async function confirmTransferPair(id: number): Promise<void> {
   await runInTransaction(async (db) => {
     const rows = await db.select<{ transfer_pair_id: number | null }[]>(
@@ -351,7 +449,16 @@ export async function confirmTransferPair(id: number): Promise<void> {
       [id],
     );
     const pairId = rows[0]?.transfer_pair_id;
-    const ids = pairId ? [id, pairId] : [id];
+    const ids = pairId
+      ? [id, pairId]
+      : (
+          await db.select<{ id: number }[]>(
+            `select id from transactions
+             where id = $1 or (is_deleted = 0 and transfer_status = 'suggested' and transfer_pair_id is null
+               and lower(counterparty) = (select lower(counterparty) from transactions where id = $1))`,
+            [id],
+          )
+        ).map((r) => r.id);
 
     const placeholdersQuery = ids.map((_, i) => `$${i + 1}`).join(", ");
     const oldRows = await db.select<Transaction[]>(
@@ -388,28 +495,18 @@ export async function dismissTransferPair(id: number): Promise<void> {
       ids
     );
 
+    await rememberDismissedTransfer(db, id);
     const placeholders = ids.map((_, i) => `$${i + 1}`).join(", ");
+    // Die Kategorie „Kontentransfer“ und das Sparen kamen mit dem Vorschlag und gehen mit ihm.
     await db.execute(
-      `update transactions set is_transfer = 0, transfer_pair_id = null, transfer_status = null where id in (${placeholders})`,
+      `update transactions set is_transfer = 0, transfer_pair_id = null, transfer_status = null, is_saving = 0, sparzweck_id = null,
+         category_id = case when category_id = (select id from categories where template_key = 'bank_kredit.kontentransfer') then null else category_id end
+       where id in (${placeholders})`,
       ids,
     );
 
     for (const row of oldRows) {
       await logOperation(db, "update", "transactions", row.id, { is_transfer: 0, transfer_pair_id: null, transfer_status: null }, row);
-    }
-
-    if (tx.transfer_pair_id) {
-      const pairRows = await db.select<{ asset_id: number }[]>(
-        "select asset_id from transactions where id = $1",
-        [tx.transfer_pair_id],
-      );
-      const otherAssetId = pairRows[0]?.asset_id;
-      if (otherAssetId !== undefined) {
-        await db.execute(
-          "insert into dismissed_transfer_patterns (asset_id_a, asset_id_b, amount_cents) values ($1, $2, $3)",
-          [tx.asset_id, otherAssetId, tx.amount_cents],
-        );
-      }
     }
   });
 }

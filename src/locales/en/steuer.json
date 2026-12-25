@@ -4,10 +4,8 @@
   "topics": "Topics",
   "noTopics": "No tax topics found.",
   "noTopicsDesc": "Create topics to collect relevant transactions for your tax return.",
-  "addTopic": "Create topic",
   "export": "Export {{name}} as CSV",
   "total": "Total",
-  "deductible": "Deductible",
   "income": "Income",
   "expenses": "Expenses",
   "topicAdd": "New topic",
@@ -26,8 +24,8 @@
   },
   "contractYearSum": "Year: {{sum}}",
   "search": {
-    "title": "Search",
-    "placeholder": "Search in purpose, counterparty...",
+    "title": "Found",
+    "placeholder": "Search all transactions of the year",
     "allResults": "Show all {{count}} results",
     "noResults": "No results"
   },
@@ -56,5 +54,8 @@
     "gesundheitskosten": "Health Costs",
     "kinderbetreuung": "Childcare",
     "kapitalertraege": "Capital Gains"
-  }
+  },
+  "bookings_one": "{{count}} transaction",
+  "bookings_other": "{{count}} transactions",
+  "bookings_zero": "No transactions"
 }

@@ -1,7 +1,6 @@
 {
   "title": "Budgets",
   "add": "Add budget",
-  "nobudgets": "No budgets yet.",
   "limit": "Limit",
   "spent": "Spent",
   "remaining": "Remaining",
@@ -12,23 +11,21 @@
     "year": "Year"
   },
   "usage": "Usage",
-  "overBudget": "Over budget",
   "edit": "Edit budget",
   "delete": "Delete budget",
   "category": "Category",
   "history": "History (last 6 periods)",
   "addBtn": "Budget",
-  "count": "{{count}} budgets",
+  "count_one": "One budget",
+  "count_other": "{{count}} budgets",
   "nearLimit": "{{count}} near limit",
   "overLimit": "{{count}} over limit",
-  "overLimitAlert": "{{count}} budget(s) over the limit.",
+  "overLimitAlert_one": "One budget is over its limit.",
+  "overLimitAlert_other": "{{count}} budgets are over their limit.",
   "loading": "Loading budgets…",
   "noBudgets": "No budgets yet",
   "noBudgetsDesc": "Set a limit per category to track spending, remaining balance, and history.",
   "addBudget": "Add budget",
-  "unbudgetedTitle": "Categories without budget",
-  "addToUnbudgeted": "Add budget",
-  "allCovered": "All visible expense categories are covered.",
   "remaining_budget": "{{amount}} remaining",
   "over_budget": "{{amount}} over budget",
   "editor": {
@@ -51,5 +48,12 @@
     "limitTooLow": "Budget limit must be greater than 0.",
     "deleteConfirmTitle": "Delete budget?",
     "deleteConfirmDesc": "The budget will be removed. Existing transactions and categories remain unchanged."
+  },
+  "ofLimit": "of {{limit}}",
+  "suggestions": {
+    "title": "Suggestions for you",
+    "description": "Based on your spending in the last three full months, slightly rounded up.",
+    "average": "recently {{amount}} a month",
+    "use": "Budget {{amount}}"
   }
 }

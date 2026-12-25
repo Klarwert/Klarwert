@@ -3,6 +3,7 @@ import { getDb, runInTransaction } from "@/db/client";
 import type { Merchant, MerchantAlias, MerchantSuppression, CategorizationLog, CategorizationAlternative } from "@/db/types";
 import { logOperation } from "./operations";
 import { parseSqliteError } from "@/lib/errors";
+import { calculateSimilarity, normalizeCounterparty, patternScore, preparePattern, prepareTarget } from "@/lib/merchant-match";
 
 export async function listMerchants(): Promise<Merchant[]> {
   const db = await getDb();
@@ -35,6 +36,10 @@ function slugifyCanonicalName(value: string): string {
   const slug = value
     .trim()
     .toLowerCase()
+    .replace(/ä/g, "ae")
+    .replace(/ö/g, "oe")
+    .replace(/ü/g, "ue")
+    .replace(/ß/g, "ss")
     .replace(/[^a-z0-9_]+/g, "_")
     .replace(/^_+|_+$/g, "");
   return slug.slice(0, 64) || "haendler";
@@ -112,7 +117,6 @@ export async function suggestCounterpartiesFor(displayName: string, limit = 8): 
   const rows = await db.select<{ counterparty: string }[]>(
     "select distinct counterparty from transactions where is_deleted = 0",
   );
-  const { normalizeCounterparty, calculateSimilarity } = await import("@/lib/merchant-match");
   const target = normalizeCounterparty(displayName);
   if (!target) return [];
   return rows
@@ -151,6 +155,11 @@ export async function listMerchantAliases(merchantId?: number): Promise<Merchant
   );
 }
 
+export type AliasDraft = Pick<MerchantAlias, "match_type" | "match_field" | "match_value">;
+
+/** Bei Suchmustern ist Groß- und Kleinschreibung Teil der Bedeutung (\\S ist nicht \\s). */
+const storedValue = (type: MerchantAlias["match_type"], value: string) => (type === "regex" ? value.trim() : value.trim().toLowerCase());
+
 export async function addMerchantAlias(input: {
   merchant_id: number;
   match_type: MerchantAlias["match_type"];
@@ -166,7 +175,7 @@ export async function addMerchantAlias(input: {
       input.merchant_id,
       input.match_type,
       input.match_field ?? "counterparty",
-      input.match_value.trim().toLowerCase(),
+      storedValue(input.match_type, input.match_value),
       input.priority ?? 100,
     ],
   );
@@ -174,7 +183,7 @@ export async function addMerchantAlias(input: {
   await logOperation(db, "insert", "merchant_aliases", id, { 
     ...input,
     match_field: input.match_field ?? "counterparty",
-    match_value: input.match_value.trim().toLowerCase(),
+    match_value: storedValue(input.match_type, input.match_value),
     priority: input.priority ?? 100,
   }, null);
   return id;
@@ -256,35 +265,25 @@ export async function getCategorizationLogForTransaction(
 export const MERCHANT_RELEASE_SCHEMA_VERSION = 1;
 
 /**
- * Konservative, rein statische ReDoS-Heuristik (bewusst dieselbe Logik wie
- * checkRegexSafety() im Klarwert-Community-Rules-Repo, scripts/validate.mjs - dort verhindert sie,
- * dass ein gefährliches Pattern überhaupt erst gemerged wird; hier ist sie die zweite
- * Verteidigungslinie, falls eine Datei den Validator-Schritt umgeht (manuell editierter Branch,
- * kompromittiertes Repo, o. Ä.). "Die App darf Community-Daten niemals blind vertrauen" gilt
- * unabhängig davon, ob die Datenquelle ihrerseits bereits geprüft haben sollte.
- *
- * Kein Laufzeit-Timeout: JavaScript kann eine einmal gestartete `RegExp.test()`-Ausführung nicht von
- * außen unterbrechen (kein Preemption) - ein Timeout um den Aufruf herum wäre nur scheinbar sicher.
- * Diese Heuristik ist deshalb bewusst konservativ (lehnt im Zweifel ab), kein formaler Beweis.
+ * Lässt nur reguläre Ausdrücke zu, die sicher schnell sind. JavaScript kann einen laufenden Ausdruck
+ * nicht abbrechen, ein bösartiger würde die App also einfrieren. Darum gilt für Community-Daten:
+ * keine Wiederholung ganzer Gruppen (`(a|a)*`, `((a)+)+`), keine Rückverweise und höchstens zwei
+ * offene Wiederholungen (`+`, `*`, `{n,}`).
  */
-function isRegexPatternSafe(pattern: string): boolean {
+export function isRegexPatternSafe(pattern: string): boolean {
   if (pattern.length > 200) return false;
-  if (/\([^()]*[+*][^()]*\)[+*]/.test(pattern)) return false; // verschachtelte Quantifizierer, z. B. (a+)+
-  const largeRepeat = /\{(\d+)(,(\d+)?)?\}/g;
-  let m: RegExpExecArray | null;
-  while ((m = largeRepeat.exec(pattern))) {
-    const min = Number(m[1]);
-    const max = m[3] !== undefined ? Number(m[3]) : min;
-    if (min > 50 || max > 200) return false;
-  }
-  const quantifierCount = (pattern.match(/[+*]|\{\d+(,\d*)?\}/g) ?? []).length;
-  if (quantifierCount > 10) return false;
   try {
     new RegExp(pattern, "i");
   } catch {
     return false;
   }
-  return true;
+  // Maskierte Zeichen und Zeichenklassen durch ein Zeichen ersetzen, übrig bleibt der Aufbau.
+  if (/\\[1-9k]/.test(pattern)) return false;
+  const structure = pattern.replace(/\\./g, "x").replace(/\[[^\]]*\]/g, "x");
+  if (/\)(?:[*+]|\{)/.test(structure)) return false;
+  if ((structure.match(/[*+]|\{\d+,\}/g) ?? []).length > 2) return false;
+  const limits = [...structure.matchAll(/\{(\d+)(?:,(\d+))?\}/g)].map((m) => Number(m[2] ?? m[1]));
+  return limits.length <= 4 && limits.every((n) => n <= 50);
 }
 
 // Nur die drei rein namensbasierten Alias-Typen sind aus einer Community-Quelle zulässig.
@@ -413,216 +412,19 @@ async function writeMerchantAliases(
   merchantId: number,
   aliases: MerchantDataReleaseMerchant["aliases"],
 ): Promise<void> {
-  for (const [i, alias] of aliases.entries()) {
+  for (const alias of aliases) {
     await db.execute(
       "insert into merchant_aliases (merchant_id, match_type, match_field, match_value, priority) values ($1, $2, $3, $4, $5)",
-      [merchantId, alias.type, alias.field ?? "counterparty", alias.value.trim().toLowerCase(), (i + 1) * 10],
+      [
+        merchantId,
+        alias.type,
+        alias.field ?? "counterparty",
+        // Bei regulären Ausdrücken ist Groß- und Kleinschreibung Teil der Bedeutung (\\S ist nicht \\s).
+        alias.type === "regex" ? alias.value.trim() : alias.value.trim().toLowerCase(),
+        // Derselbe Rang wie bei mitgelieferten Händlern. Bei Gleichstand gewinnt der längere Name.
+        10,
+      ],
     );
-  }
-}
-
-/** Seed default curated merchants */
-export async function seedDefaultMerchants(): Promise<void> {
-  const db = await getDb();
-
-  const defaultMerchants: {
-    canonical: string;
-    display: string;
-    categoryName: string | null;
-    aliases: { type: string; field?: "counterparty" | "purpose" | "any"; value: string; priority: number }[];
-  }[] = [
-    {
-      canonical: "rewe",
-      display: "REWE",
-      categoryName: "Lebensmittel und Getränke",
-      aliases: [
-        { type: "name_exact", value: "rewe", priority: 10 },
-        { type: "name_fuzzy", value: "rewe markt", priority: 20 },
-        { type: "name_fuzzy", value: "rewe online", priority: 20 },
-      ],
-    },
-    {
-      canonical: "edeka",
-      display: "EDEKA",
-      categoryName: "Lebensmittel und Getränke",
-      aliases: [
-        { type: "name_exact", value: "edeka", priority: 10 },
-        { type: "name_fuzzy", value: "edeka markt", priority: 20 },
-      ],
-    },
-    {
-      canonical: "aldi",
-      display: "ALDI",
-      categoryName: "Lebensmittel und Getränke",
-      aliases: [
-        { type: "name_exact", value: "aldi", priority: 10 },
-        { type: "name_fuzzy", value: "aldi sued", priority: 20 },
-        { type: "name_fuzzy", value: "aldi nord", priority: 20 },
-      ],
-    },
-    {
-      canonical: "lidl",
-      display: "Lidl",
-      categoryName: "Lebensmittel und Getränke",
-      aliases: [
-        { type: "name_exact", value: "lidl", priority: 10 },
-        { type: "name_fuzzy", value: "lidl vertriebs", priority: 20 },
-      ],
-    },
-    {
-      canonical: "dm",
-      display: "dm-drogerie markt",
-      categoryName: "Drogerie",
-      aliases: [
-        { type: "name_exact", value: "dm drogerie", priority: 10 },
-        { type: "name_exact", value: "dm-drogerie markt", priority: 10 },
-        { type: "name_fuzzy", value: "dm drogeriemarkt", priority: 20 },
-      ],
-    },
-    {
-      canonical: "rossmann",
-      display: "Rossmann",
-      categoryName: "Drogerie",
-      aliases: [
-        { type: "name_exact", value: "rossmann", priority: 10 },
-        { type: "name_fuzzy", value: "dirk rossmann", priority: 20 },
-      ],
-    },
-    {
-      canonical: "amazon",
-      display: "Amazon",
-      categoryName: "Shopping und Unterhaltung",
-      aliases: [
-        { type: "name_exact", value: "amazon", priority: 10 },
-        { type: "name_fuzzy", value: "amazon.de", priority: 20 },
-        { type: "name_fuzzy", value: "amazon eu", priority: 20 },
-      ],
-    },
-    {
-      canonical: "netflix",
-      display: "Netflix",
-      categoryName: "TV / Video / Musik",
-      aliases: [
-        { type: "name_exact", value: "netflix", priority: 10 },
-        { type: "name_fuzzy", value: "netflix international", priority: 20 },
-        { type: "regex", field: "purpose", value: "(?:einkauf bei|bestellung bei|shop:|verkaeufer:|händler:)\\s*netflix", priority: 30 },
-      ],
-    },
-    {
-      canonical: "spotify",
-      display: "Spotify",
-      categoryName: "TV / Video / Musik",
-      aliases: [
-        { type: "name_exact", value: "spotify", priority: 10 },
-        { type: "name_fuzzy", value: "spotify ab", priority: 20 },
-        { type: "regex", field: "purpose", value: "(?:einkauf bei|bestellung bei|shop:|verkaeufer:|händler:)\\s*spotify", priority: 30 },
-      ],
-    },
-    {
-      canonical: "deutsche_bahn",
-      display: "Deutsche Bahn",
-      categoryName: "Taxi / ÖPNV / Car- und Bikesharing",
-      aliases: [
-        { type: "name_exact", value: "db vertrieb", priority: 10 },
-        { type: "name_exact", value: "deutsche bahn", priority: 10 },
-        { type: "name_fuzzy", value: "db bahn", priority: 20 },
-      ],
-    },
-    {
-      canonical: "shell",
-      display: "Shell",
-      categoryName: "Tanken",
-      aliases: [
-        { type: "name_exact", value: "shell", priority: 10 },
-        { type: "name_fuzzy", value: "shell tankstelle", priority: 20 },
-      ],
-    },
-    {
-      canonical: "aral",
-      display: "Aral",
-      categoryName: "Tanken",
-      aliases: [
-        { type: "name_exact", value: "aral", priority: 10 },
-        { type: "name_fuzzy", value: "aral tankstelle", priority: 20 },
-      ],
-    },
-    {
-      canonical: "telekom",
-      display: "Telekom",
-      categoryName: "Handy",
-      aliases: [
-        { type: "name_exact", value: "telekom", priority: 10 },
-        { type: "name_fuzzy", value: "telekom deutschland", priority: 20 },
-        { type: "name_fuzzy", value: "deutsche telekom", priority: 20 },
-      ],
-    },
-    {
-      canonical: "vodafone",
-      display: "Vodafone",
-      categoryName: "Handy",
-      aliases: [
-        { type: "name_exact", value: "vodafone", priority: 10 },
-        { type: "name_fuzzy", value: "vodafone gmbh", priority: 20 },
-      ],
-    },
-    // Zahlungsdienstleister bewusst OHNE Standardkategorie: der eigentliche Händler steckt im
-    // Verwendungszweck, eine blinde Kategorie wäre oft falsch. Erzeugt "unsicher" + Vorschlag statt
-    // stiller Falschzuordnung (seed-data.md Abschnitt 5b).
-    {
-      canonical: "paypal",
-      display: "PayPal",
-      categoryName: null,
-      aliases: [
-        { type: "name_exact", value: "paypal", priority: 10 },
-        { type: "name_fuzzy", value: "paypal europe", priority: 20 },
-      ],
-    },
-    {
-      canonical: "klarna",
-      display: "Klarna",
-      categoryName: null,
-      aliases: [
-        { type: "name_exact", value: "klarna", priority: 10 },
-        { type: "name_fuzzy", value: "klarna bank", priority: 20 },
-      ],
-    },
-  ];
-
-  for (const item of defaultMerchants) {
-    const existing = await db.select<{ id: number }[]>(
-      "select id from merchants where canonical_name = $1",
-      [item.canonical],
-    );
-
-    let catId: number | null = null;
-    const catRows = await db.select<{ id: number }[]>(
-      "select id from categories where name = $1 and is_deleted = 0 limit 1",
-      [item.categoryName],
-    );
-    if (catRows.length > 0) catId = catRows[0].id;
-
-    let merchantId: number;
-    if (existing.length === 0) {
-      const res = await db.execute(
-        `insert into merchants (canonical_name, display_name, default_category_id, source_version, is_builtin, is_active)
-         values ($1, $2, $3, '2026-07', 1, 1)`,
-        [item.canonical, item.display, catId],
-      );
-      merchantId = res.lastInsertId as number;
-    } else {
-      merchantId = existing[0].id;
-    }
-
-    for (const alias of item.aliases) {
-      await db.execute(
-        `insert or ignore into merchant_aliases (merchant_id, match_type, match_field, match_value, priority)
-         select $1, $2, $3, $4, $5
-         where not exists (
-           select 1 from merchant_aliases where merchant_id = $1 and match_value = $4 and match_field = $3
-         )`,
-        [merchantId, alias.type, alias.field ?? "counterparty", alias.value, alias.priority],
-      );
-    }
   }
 }
 
@@ -656,42 +458,50 @@ export async function checkAliasCollisions(
   }));
 }
 
-/** Vorschau: welche eigenen Buchungen wuerde ein neuer Alias treffen (live, vor dem Speichern). */
-export async function previewAliasMatches(
-  matchValue: string,
-  matchField: "counterparty" | "purpose" | "any",
-  matchType: "name_exact" | "name_fuzzy" | "regex",
-): Promise<{ count: number; sample: { booking_date: string; counterparty: string; purpose: string | null; amount_cents: number }[] }> {
+export interface AliasPreview {
+  count: number;
+  /** Die häufigsten Texte, auf die das Muster passt */
+  examples: { text: string; count: number }[];
+}
+
+/** Welche eigenen Buchungen würde eine Schreibweise treffen? Rechnet genauso wie die Zuordnung beim Import. */
+export async function previewAliasMatches(alias: AliasDraft): Promise<AliasPreview> {
   const db = await getDb();
-  const val = matchValue.trim().toLowerCase();
-  if (!val) return { count: 0, sample: [] };
-
-  let whereClause = "";
-  if (matchType === "name_exact") {
-    const fieldClauses: string[] = [];
-    if (matchField === "counterparty" || matchField === "any") fieldClauses.push(`lower(counterparty) = '${val.replace(/'/g, "''")}'`);
-    if (matchField === "purpose" || matchField === "any") fieldClauses.push(`lower(coalesce(purpose,'')) = '${val.replace(/'/g, "''")}'`);
-    whereClause = fieldClauses.join(" or ");
-  } else if (matchType === "name_fuzzy") {
-    const fieldClauses: string[] = [];
-    if (matchField === "counterparty" || matchField === "any") fieldClauses.push(`lower(counterparty) like '%${val.replace(/'/g, "''")}%'`);
-    if (matchField === "purpose" || matchField === "any") fieldClauses.push(`lower(coalesce(purpose,'')) like '%${val.replace(/'/g, "''")}%'`);
-    whereClause = fieldClauses.join(" or ");
-  } else {
-    // regex: we fall back to a LIKE for the preview (SQLite has no REGEXP by default in Tauri)
-    const fieldClauses: string[] = [];
-    if (matchField === "counterparty" || matchField === "any") fieldClauses.push(`lower(counterparty) like '%${val.replace(/'/g, "''")}%'`);
-    if (matchField === "purpose" || matchField === "any") fieldClauses.push(`lower(coalesce(purpose,'')) like '%${val.replace(/'/g, "''")}%'`);
-    whereClause = fieldClauses.join(" or ");
+  const rows = await db.select<{ counterparty: string; purpose: string | null; n: number }[]>(
+    alias.match_field === "counterparty"
+      ? `select counterparty, case when lower(counterparty) like '%paypal%' or lower(counterparty) like '%klarna%' then purpose end as purpose, count(*) as n
+         from transactions where is_deleted = 0 group by 1, 2`
+      : "select counterparty, purpose, count(*) as n from transactions where is_deleted = 0 group by 1, 2",
+  );
+  const pattern = preparePattern(alias);
+  const byText = new Map<string, number>();
+  for (const row of rows) {
+    if (patternScore(pattern, prepareTarget(row), true) === 0) continue;
+    const text = alias.match_field === "counterparty" ? row.counterparty : `${row.counterparty} · ${row.purpose ?? ""}`;
+    byText.set(text, (byText.get(text) ?? 0) + row.n);
   }
+  const examples = [...byText].map(([text, count]) => ({ text, count })).sort((a, b) => b.count - a.count);
+  return { count: examples.reduce((sum, e) => sum + e.count, 0), examples: examples.slice(0, 5) };
+}
 
-  if (!whereClause) return { count: 0, sample: [] };
+/** Speichert Name, Kategorie und Schreibweisen in einem Schritt. Ein mitgelieferter Händler gilt danach als angepasst. */
+export async function saveMerchant(id: number | null, input: { display_name: string; default_category_id: number | null; aliases: AliasDraft[]; active?: boolean }): Promise<number> {
+  const { aliases, active = true, ...content } = input;
+  const db = await getDb();
+  // Wer „Rewe“ neu anlegt, meint den Händler, den es schon gibt.
+  const sameName = id === null ? await db.select<{ id: number }[]>("select id from merchants where canonical_name = $1", [slugifyCanonicalName(content.display_name)]) : [];
+  const existingId = id ?? sameName[0]?.id ?? null;
+  const current = existingId === null ? [] : await listMerchantAliases(existingId);
+  // Ohne Schreibweise würde der Händler nie erkannt, also gilt sein Name.
+  const wanted = aliases.length > 0 || current.length > 0 ? aliases : [{ match_type: "name_fuzzy" as const, match_field: "counterparty" as const, match_value: input.display_name }];
+  const key = (a: AliasDraft) => `${a.match_type}|${a.match_field}|${storedValue(a.match_type, a.match_value)}`;
 
-  const countRows = await db.select<{ n: number }[]>(
-    `select count(*) as n from transactions where is_deleted = 0 and (${whereClause})`,
-  );
-  const sampleRows = await db.select<{ booking_date: string; counterparty: string; purpose: string | null; amount_cents: number }[]>(
-    `select booking_date, counterparty, purpose, amount_cents from transactions where is_deleted = 0 and (${whereClause}) order by booking_date desc limit 25`,
-  );
-  return { count: countRows[0]?.n ?? 0, sample: sampleRows };
+  const merchantId = existingId ?? (await createMerchant({ canonical_name: content.display_name, ...content, is_builtin: 0 }));
+  if (existingId !== null) {
+    await updateMerchantContent(existingId, content);
+    await updateMerchant(existingId, { is_active: active ? 1 : 0 });
+  }
+  if (id !== null) for (const alias of current) if (!wanted.some((a) => key(a) === key(alias))) await removeMerchantAlias(alias.id);
+  for (const alias of wanted) if (!current.some((a) => key(a) === key(alias))) await addMerchantAlias({ merchant_id: merchantId, ...alias });
+  return merchantId;
 }

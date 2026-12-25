@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>NSDocumentsFolderUsageDescription</key>
+  <string>Hier legt Klarwert deine Sicherungen und den Importordner ab.</string>
+  <key>NSDownloadsFolderUsageDescription</key>
+  <string>Damit Klarwert neue Kontoauszüge von selbst findet. Es liest nur CSV- und Excel-Dateien.</string>
+</dict>
+</plist>

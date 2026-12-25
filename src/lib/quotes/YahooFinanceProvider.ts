@@ -1,124 +1,191 @@
-/**
- * Yahoo Finance price provider.
- *
- * Uses the same unofficial v8 JSON API endpoints that the yfinance Python library wraps.
- * Per yfinance's source: https://github.com/ranaroussi/yfinance
- *
- * Rate-limit: Yahoo silently throttles after ~2000 req/day from the same IP.
- * We batch all tickers into one request (chart endpoint supports a single ticker
- * but the v7/finance/quote supports a comma-separated list). We cache aggressively.
- *
- * Privacy: ONLY ticker symbols are sent. No account data, no amounts.
- *
- * Note: Yahoo has no official public API. These endpoints are stable but informal.
- * The app makes this clear in the privacy disclosure dialog before enabling.
- */
+import { toUnitPriceCents } from "@/lib/money";
+import { z } from "zod";
+import type { AssetClass } from "@/db/types";
+import { httpRequest } from "@/lib/sync/native";
+import { QuoteError, type PriceProvider, type QuoteRequest, type QuoteSeries, type SecurityMatch } from "./types";
 
-import type { PriceProvider, Quote } from "./types";
+/**
+ * Yahoo Finance über den nativen HTTP-Zugang (Yahoo erlaubt keine Aufrufe aus einer Webseite).
+ *
+ * Die Suche nach einer ISIN liefert oft nur die Heimatbörse, für den MSCI World ETF z. B. London in
+ * Dollar. Gesucht wird deshalb ein Listing in der gewünschten Währung: erst unter den ISIN-Treffern,
+ * dann über den offiziellen Namen, wobei Name und Art exakt übereinstimmen müssen. Welche Währung
+ * ein Listing wirklich hat, sagt erst der Kursabruf selbst.
+ */
 
 const BASE = "https://query2.finance.yahoo.com";
 
-interface YahooQuoteResponse {
-  quoteResponse: {
-    result: Array<{
-      symbol: string;
-      regularMarketPrice: number;
-      currency: string;
-      regularMarketTime: number;
-    }>;
-    error: unknown;
-  };
+/** Börsen mit Euro-Notierung, in der bevorzugten Reihenfolge. */
+const EUR_SUFFIXES = [".DE", ".F", ".SG", ".MU", ".DU", ".HM", ".HA", ".BE", ".AS", ".PA", ".MI", ".MC", ".VI", ".BR", ".LS", ".HE"];
+
+const SearchSchema = z.object({
+  quotes: z.array(z.object({ symbol: z.string(), quoteType: z.string().nullish(), longname: z.string().nullish(), shortname: z.string().nullish() })).default([]),
+});
+type Listing = z.infer<typeof SearchSchema>["quotes"][number];
+
+const ChartSchema = z.object({
+  chart: z.object({
+    result: z
+      .array(
+        z.object({
+          meta: z.object({
+            currency: z.string().nullish(),
+            instrumentType: z.string().nullish(),
+            longName: z.string().nullish(),
+            regularMarketPrice: z.number().nullish(),
+            regularMarketTime: z.number().nullish(),
+            gmtoffset: z.number().nullish(),
+          }),
+          timestamp: z.array(z.number()).nullish(),
+          events: z.object({ dividends: z.record(z.string(), z.object({ amount: z.number(), date: z.number() })).nullish() }).nullish(),
+          indicators: z.object({ quote: z.array(z.object({ close: z.array(z.number().nullable()).nullish() })) }),
+        }),
+      )
+      .nullish(),
+  }),
+});
+
+async function get<T extends z.ZodType>(path: string, schema: T): Promise<z.infer<T>> {
+  const response = await httpRequest({ method: "GET", url: `${BASE}${path}`, headers: { Accept: "application/json" } }).catch((e: unknown) => {
+    throw new QuoteError("unavailable", String(e));
+  });
+  if (response.status === 404) throw new QuoteError("not_found", "HTTP 404");
+  if (response.status !== 200) throw new QuoteError("unavailable", `HTTP ${response.status}`);
+  let json: unknown;
+  try {
+    json = JSON.parse(response.body);
+  } catch {
+    throw new QuoteError("unavailable", "Antwort ist kein JSON");
+  }
+  const parsed = schema.safeParse(json);
+  if (!parsed.success) throw new QuoteError("unavailable", parsed.error.issues[0].message);
+  return parsed.data;
 }
 
-interface YahooChartResponse {
-  chart: {
-    result: Array<{
-      meta: { currency: string; symbol: string };
-      timestamp: number[];
-      indicators: {
-        adjclose: Array<{ adjclose: number[] }>;
-      };
-    }>;
-    error: unknown;
-  };
+const search = async (query: string) =>
+  (await get(`/v1/finance/search?q=${encodeURIComponent(query)}&quotesCount=20&newsCount=0`, SearchSchema)).quotes;
+
+export function isIsin(value: string): boolean {
+  return /^[A-Z]{2}[A-Z0-9]{9}\d$/.test(value);
 }
 
-function todayIso(): string {
-  return new Date().toISOString().split("T")[0];
+/** Listings, die vermutlich in der gewünschten Währung notieren, beste zuerst. */
+export function rankListings(listings: Listing[], currency: string): string[] {
+  if (currency !== "EUR") return listings.map((l) => l.symbol);
+  const rank = (symbol: string) => EUR_SUFFIXES.findIndex((suffix) => symbol.endsWith(suffix));
+  return listings
+    .map((l) => l.symbol)
+    .filter((symbol) => rank(symbol) !== -1)
+    .sort((a, b) => rank(a) - rank(b));
 }
 
-function unixToIso(ts: number): string {
-  return new Date(ts * 1000).toISOString().split("T")[0];
+const ASSET_CLASSES: Record<string, AssetClass> = {
+  ETF: "etf",
+  EQUITY: "stock",
+  MUTUALFUND: "fund",
+  CRYPTOCURRENCY: "crypto",
+};
+
+const coinOf = (symbol: string) => symbol.replace(/-[A-Z]{3}$/, "");
+
+/** Dasselbe Wertpapier steht an vielen Börsen. Übrig bleibt je Wertpapier das beste Listing. */
+export function groupListings(listings: Listing[], currency: string): SecurityMatch[] {
+  const groups = new Map<string, Listing[]>();
+  for (const listing of listings) {
+    const name = listing.longname ?? listing.shortname;
+    if (!name || !listing.quoteType || !(listing.quoteType in ASSET_CLASSES || listing.quoteType === "INDEX")) continue;
+    // Kryptowährungen heißen je Währungspaar anders („Bitcoin USD“), gleich bleibt nur das Kürzel.
+    const key = `${listing.quoteType}|${listing.quoteType === "CRYPTOCURRENCY" ? coinOf(listing.symbol) : name.toLowerCase()}`;
+    groups.set(key, [...(groups.get(key) ?? []), listing]);
+  }
+  return [...groups.values()].flatMap((group) => {
+    const { quoteType, longname, shortname } = group[0];
+    const base = { name: longname ?? shortname ?? "", assetClass: ASSET_CLASSES[quoteType ?? ""] ?? ("other" as const) };
+    if (quoteType === "CRYPTOCURRENCY") {
+      const coin = coinOf(group[0].symbol);
+      return [{ ...base, name: base.name.replace(/ [A-Z]{3}$/, ""), symbol: `${coin}-${currency}`, isin: coin }];
+    }
+    // Indizes stehen ohne Börsenkürzel da. Ihre Währung zeigt sich erst beim Laden.
+    const symbol = quoteType === "INDEX" ? group[0].symbol : rankListings(group, currency)[0];
+    return symbol ? [{ ...base, symbol, isin: symbol }] : [];
+  });
+}
+
+async function findCandidates({ isin, currency }: QuoteRequest): Promise<string[]> {
+  if (!isIsin(isin)) return [`${isin}-${currency}`, isin];
+  const direct = await search(isin);
+  const home = direct[0];
+  if (!home) throw new QuoteError("not_found", "Yahoo kennt diese ISIN nicht");
+  const candidates = rankListings(direct, currency);
+  if (candidates.length === 0 && home.longname) {
+    const sameSecurity = (await search(home.longname)).filter((l) => l.longname === home.longname && l.quoteType === home.quoteType);
+    candidates.push(...rankListings(sameSecurity, currency));
+    if (candidates.length === 0) {
+      // Lange Fondsnamen findet die Suche nur über die ersten Wörter.
+      const short = await search(home.longname.split(/\s+/).slice(0, 4).join(" "));
+      candidates.push(...rankListings(short.filter((l) => l.longname === home.longname && l.quoteType === home.quoteType), currency));
+    }
+  }
+  return candidates.length > 0 ? candidates : [home.symbol];
 }
 
 export class YahooFinanceProvider implements PriceProvider {
   readonly id = "yahoo" as const;
 
-  async fetchLatest(identifiers: string[]): Promise<Quote[]> {
-    if (identifiers.length === 0) return [];
-    try {
-      // Use the v7/finance/quote endpoint that accepts multiple symbols at once
-      const symbols = identifiers.join(",");
-      const url = `${BASE}/v7/finance/quote?symbols=${encodeURIComponent(symbols)}&fields=regularMarketPrice,currency,regularMarketTime`;
-      const res = await fetch(url, {
-        headers: { "Accept": "application/json" },
-        cache: "no-cache",
+  async load(request: QuoteRequest, from: string): Promise<QuoteSeries> {
+    const candidates = request.symbol ? [request.symbol] : await findCandidates(request);
+    let other: string | null = null;
+    for (const symbol of candidates.slice(0, 4)) {
+      const series = await this.loadChart(symbol, from).catch((e: unknown) => {
+        if (e instanceof QuoteError && e.reason === "not_found") return null;
+        throw e;
       });
-      if (!res.ok) {
-        console.warn(`[YahooFinance] HTTP ${res.status} for latest quotes`);
-        return [];
-      }
-      const data = (await res.json()) as YahooQuoteResponse;
-      const today = todayIso();
-      return (data.quoteResponse.result ?? []).map((r) => ({
-        identifier: r.symbol,
-        date: today,
-        priceCents: Math.round(r.regularMarketPrice * 100),
-        currency: r.currency ?? "USD",
-        source: this.id,
-      }));
-    } catch (e) {
-      console.warn("[YahooFinance] fetchLatest failed:", e);
-      return [];
+      if (!series || series.quotes.length === 0) continue;
+      if (series.currency === request.currency) return series;
+      other = series.currency;
     }
+    throw new QuoteError("not_found", other ? `Nur Kurse in ${other} gefunden` : "Kein Kurs gefunden");
   }
 
-  async fetchHistory(identifier: string, from: string, to: string): Promise<Quote[]> {
-    try {
-      const period1 = Math.floor(new Date(from).getTime() / 1000);
-      const period2 = Math.floor(new Date(to).getTime() / 1000) + 86400;
-      const url = `${BASE}/v8/finance/chart/${encodeURIComponent(identifier)}?period1=${period1}&period2=${period2}&interval=1d&events=adjdivision`;
-      const res = await fetch(url, {
-        headers: { "Accept": "application/json" },
-        cache: "no-cache",
-      });
-      if (!res.ok) {
-        console.warn(`[YahooFinance] HTTP ${res.status} for ${identifier} history`);
-        return [];
-      }
-      const data = (await res.json()) as YahooChartResponse;
-      const chartResult = data.chart?.result?.[0];
-      if (!chartResult) return [];
+  async search(query: string, currency: string): Promise<SecurityMatch[]> {
+    const listings = await search(query);
+    const matches = groupListings(listings, currency);
+    // Manchmal kennt die Suche nur die Heimatbörse in fremder Währung. Der offizielle Name führt weiter.
+    const home = listings[0]?.longname;
+    if (matches.length === 0 && home) matches.push(...groupListings(await search(home), currency));
+    return isIsin(query) ? matches.slice(0, 1).map((m) => ({ ...m, isin: query })) : matches;
+  }
 
-      const { timestamp, indicators, meta } = chartResult;
-      const adjCloses = indicators.adjclose?.[0]?.adjclose ?? [];
-      const currency = meta.currency ?? "USD";
-      const quotes: Quote[] = [];
-      for (let i = 0; i < timestamp.length; i++) {
-        const price = adjCloses[i];
-        if (price == null || isNaN(price)) continue;
-        quotes.push({
-          identifier,
-          date: unixToIso(timestamp[i]),
-          priceCents: Math.round(price * 100),
-          currency,
-          source: this.id,
-        });
-      }
-      return quotes;
-    } catch (e) {
-      console.warn(`[YahooFinance] fetchHistory ${identifier} failed:`, e);
-      return [];
-    }
+  private async loadChart(symbol: string, from: string): Promise<QuoteSeries> {
+    const start = Math.floor(Date.parse(`${from}T00:00:00Z`) / 1000);
+    const end = Math.floor(Date.now() / 1000) + 86_400;
+    const { chart } = await get(`/v8/finance/chart/${encodeURIComponent(symbol)}?period1=${start}&period2=${end}&interval=1d&events=div`, ChartSchema);
+    const result = chart.result?.[0];
+    if (!result) throw new QuoteError("not_found", "Kein Kursverlauf");
+
+    // `close` ist um Aktiensplits bereinigt, aber nicht um Dividenden. Die stehen als eigene
+    // Buchungen im Depot, der dividendenbereinigte Kurs würde sie doppelt zählen.
+    const offset = result.meta.gmtoffset ?? 0;
+    const day = (seconds: number) => new Date((seconds + offset) * 1000).toISOString().slice(0, 10);
+    const byDate = new Map<string, number>();
+    const closes = result.indicators.quote[0]?.close ?? [];
+    (result.timestamp ?? []).forEach((time, i) => {
+      const close = closes[i];
+      if (close != null && close > 0) byDate.set(day(time), toUnitPriceCents(close));
+    });
+    const { regularMarketPrice: price, regularMarketTime: time } = result.meta;
+    if (price && time) byDate.set(day(time), toUnitPriceCents(price));
+
+    return {
+      symbol,
+      currency: result.meta.currency ?? "",
+      name: result.meta.longName ?? null,
+      assetClass: ASSET_CLASSES[result.meta.instrumentType ?? ""] ?? "other",
+      quotes: [...byDate].map(([date, priceCents]) => ({ date, priceCents })).sort((a, b) => (a.date < b.date ? -1 : 1)),
+      dividends: Object.values(result.events?.dividends ?? {})
+        .filter((d) => d.amount > 0)
+        .map((d) => ({ date: day(d.date), priceCents: toUnitPriceCents(d.amount) })),
+      quotedAt: time ? new Date(time * 1000).toISOString() : null,
+    };
   }
 }

@@ -13,10 +13,9 @@ import { createSparzweck, updateSparzweck } from "@/db/repositories/sparzwecke";
 import { parseAmountToCents } from "@/lib/money";
 import type { Sparzweck } from "@/db/types";
 import { toast } from "sonner";
+import { COLOR_SWATCHES } from "@/lib/categoryStyle";
 import { showErrorToast } from "@/lib/errorToast";
 import { useTranslation } from "react-i18next";
-
-const COLOR_SWATCHES = ["#2e6e5e", "#1d4750", "#b79a5b", "#3e8fa3", "#6b7a80", "#c07a4a", "#4a6fa5"];
 
 interface SparzweckEditorModalProps {
   open: boolean;

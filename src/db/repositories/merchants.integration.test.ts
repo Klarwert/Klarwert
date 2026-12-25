@@ -278,7 +278,7 @@ describe("Community-Rules-Integration (Phase 2: App-seitige Härtung)", () => {
       ],
     };
 
-    await expect(applyMerchantDataRelease(releaseWithBrokenSecondEntry as MerchantDataRelease)).rejects.toThrow();
+    await expect(applyMerchantDataRelease(releaseWithBrokenSecondEntry)).rejects.toThrow();
 
     const after = await db.select<{ count: number }[]>("select count(*) as count from merchants");
     expect(after[0].count).toBe(before[0].count); // Rollback: auch der erste, für sich valide Eintrag wurde zurückgenommen

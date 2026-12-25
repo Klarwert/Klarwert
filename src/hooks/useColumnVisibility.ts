@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { TFunction } from "i18next";
 import { COLUMN_ROLE_LABELS, type ColumnRole } from "@/lib/import/bankProfiles";
 
 export interface OptionalColumn {
@@ -35,6 +36,12 @@ export function buildDynamicOptionalColumns(
   return [...keys]
     .sort()
     .map((key) => ({ key, label: COLUMN_ROLE_LABELS[key as ColumnRole] ?? key }));
+}
+
+/** Bekannte Bankfelder heißen wie im Import, unbekannte aus Community-Vorlagen behalten ihren Namen. */
+export function columnLabel(t: TFunction<["transaktionen", "app"]>, column: OptionalColumn): string {
+  if (column.key === "asset_name") return t("transaktionen:columnVisibility.sourceAccount");
+  return t(`app:import.roles.${column.key as ColumnRole}`, { defaultValue: column.label });
 }
 
 const STORAGE_KEY = "klarwert.transactions.visibleColumns";

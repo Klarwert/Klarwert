@@ -1,0 +1,18 @@
+name: Idee vorschlagen
+description: Was würde Klarwert für dich besser machen?
+title: "Idee: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Was möchtest du tun können?
+      description: Beschreib am besten die Situation, in der dir etwas fehlt.
+      placeholder: Ich möchte sehen, wie viel ich im Urlaub ausgegeben habe, obwohl die Buchungen auf zwei Konten liegen.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Hast du schon eine Vorstellung, wie es aussehen könnte?
+      description: Gern auch ein Beispiel aus einer anderen App.

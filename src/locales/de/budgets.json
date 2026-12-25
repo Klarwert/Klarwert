@@ -1,7 +1,6 @@
 {
   "title": "Budgets",
   "add": "Budget anlegen",
-  "nobudgets": "Noch keine Budgets angelegt.",
   "limit": "Limit",
   "spent": "Ausgegeben",
   "remaining": "Verbleibend",
@@ -12,23 +11,21 @@
     "year": "Jahr"
   },
   "usage": "Verbrauch",
-  "overBudget": "Limit überschritten",
   "edit": "Budget bearbeiten",
   "delete": "Budget löschen",
   "category": "Kategorie",
   "history": "Verlauf (letzte 6 Perioden)",
   "addBtn": "Budget",
-  "count": "{{count}} Budgets",
+  "count_one": "Ein Budget",
+  "count_other": "{{count}} Budgets",
   "nearLimit": "{{count}} nahe am Limit",
   "overLimit": "{{count}} überschritten",
-  "overLimitAlert": "{{count}} Budgetüberschreitung(en) über dem Limit.",
+  "overLimitAlert_one": "Ein Budget ist überschritten.",
+  "overLimitAlert_other": "{{count}} Budgets sind überschritten.",
   "loading": "Budgets werden geladen…",
   "noBudgets": "Noch keine Budgets",
   "noBudgetsDesc": "Lege ein Limit je Kategorie fest, um Verbrauch, Restbetrag und Verlauf im Blick zu behalten.",
   "addBudget": "Budget anlegen",
-  "unbudgetedTitle": "Kategorien ohne Budget",
-  "addToUnbudgeted": "Budget ergänzen",
-  "allCovered": "Alle sichtbaren Ausgabenkategorien sind abgedeckt.",
   "remaining_budget": "{{amount}} verbleibend",
   "over_budget": "{{amount}} überschritten",
   "editor": {
@@ -51,5 +48,12 @@
     "limitTooLow": "Budget-Limit muss größer als 0 sein.",
     "deleteConfirmTitle": "Budget löschen?",
     "deleteConfirmDesc": "Das Budget wird entfernt. Bestehende Transaktionen und Kategorien bleiben unverändert."
+  },
+  "ofLimit": "von {{limit}}",
+  "suggestions": {
+    "title": "Vorschläge für dich",
+    "description": "Aus deinen Ausgaben der letzten drei vollen Monate, leicht aufgerundet.",
+    "average": "zuletzt {{amount}} im Monat",
+    "use": "Budget {{amount}}"
   }
 }

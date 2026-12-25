@@ -21,6 +21,7 @@ import {
   type BulkFieldUpdatePayload,
   type BulkJoinAddPayload,
 } from "@/lib/transactionBulkActions";
+import { kindFields } from "@/lib/transactionKind";
 import { getHistoryEntry } from "@/db/repositories/historyLog";
 import { toast } from "sonner";
 import { CreateContractFromTransactionsModal } from "./CreateContractFromTransactionsModal";
@@ -100,7 +101,7 @@ export function BulkActionBar({ selectedIds, onClearSelection, onChanged }: Bulk
     <div
       role="toolbar"
       aria-label={t("bulkActions.ariaLabel", { count: selectedIds.length })}
-      className="fixed inset-x-0 bottom-0 z-40 flex flex-wrap items-center gap-2 border-t border-border bg-charcoal px-6 py-3 text-card"
+      className="fixed inset-x-0 bottom-0 z-40 flex flex-wrap items-center gap-2 border-t border-border bg-ink px-6 py-3 text-on-brand"
     >
       <span className="text-sm">{t("bulkActions.selected", { count: selectedIds.length })}</span>
 
@@ -148,9 +149,7 @@ export function BulkActionBar({ selectedIds, onClearSelection, onChanged }: Bulk
 
       <div className="w-40">
         <Select
-          onValueChange={(v) =>
-            void runAction({ is_saving: 1, sparzweck_id: Number(v) }, t("bulkActions.toastMarkedAsSaving"))
-          }
+          onValueChange={(v) => void runAction(kindFields("saving", Number(v)), t("kind.markedSaving"))}
         >
           <SelectTrigger>
             <SelectValue placeholder={t("bulkActions.savingPlaceholder")} />
@@ -168,15 +167,15 @@ export function BulkActionBar({ selectedIds, onClearSelection, onChanged }: Bulk
       <Button
         size="sm"
         variant="ghost"
-        className="text-card hover:text-charcoal"
-        onClick={() => void runAction({ is_transfer: 1 }, t("bulkActions.toastMarkedAsTransfer"))}
+        className="text-on-brand hover:text-ink"
+        onClick={() => void runAction({ is_transfer: 1, transfer_status: "confirmed" }, t("kind.markedTransfer"))}
       >
         {t("bulkActions.transferButton")}
       </Button>
       <Button
         size="sm"
         variant="ghost"
-        className="text-card hover:text-charcoal"
+        className="text-on-brand hover:text-ink"
         onClick={() => void runAction({ is_reviewed: 0 }, t("bulkActions.toastMarkedAsUnreviewed"))}
       >
         {t("bulkActions.unreviewedButton")}
@@ -184,7 +183,7 @@ export function BulkActionBar({ selectedIds, onClearSelection, onChanged }: Bulk
       <Button
         size="sm"
         variant="ghost"
-        className="text-card hover:text-charcoal"
+        className="text-on-brand hover:text-ink"
         onClick={() => void runAction({ exclude_from_stats: 1 }, t("bulkActions.toastRemovedFromStats"))}
       >
         {t("bulkActions.removeFromStatsButton")}
@@ -193,14 +192,14 @@ export function BulkActionBar({ selectedIds, onClearSelection, onChanged }: Bulk
       <Button
         size="sm"
         variant="ghost"
-        className="text-card hover:text-charcoal"
+        className="text-on-brand hover:text-ink"
         onClick={() => setContractModalOpen(true)}
       >
         {t("bulkActions.summarizeAsContractButton")}
       </Button>
 
-      <Button size="sm" variant="ghost" className="ml-auto text-card hover:text-charcoal" onClick={onClearSelection}>
-        <X className="mr-1 size-4" />
+      <Button size="sm" variant="ghost" className="ml-auto text-on-brand hover:text-ink" onClick={onClearSelection}>
+        <X className="size-4" />
         {t("bulkActions.clearSelection")}
       </Button>
 

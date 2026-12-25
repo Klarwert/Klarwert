@@ -1,0 +1,54 @@
+{
+  "title": "Feedback & contributing",
+  "description": "Klarwert gets better through the people who use it. No programming needed.",
+  "back": "Back",
+  "continue": "Continue on GitHub",
+  "asChange": "Submit directly as a change",
+  "public": "You will see everything once more in your browser before you send it. The post is public, and you need a free GitHub account.",
+  "menu": {
+    "bug": {
+      "title": "Something doesn't work",
+      "hint": "A bug, a confusing message or an outdated guide"
+    },
+    "idea": {
+      "title": "Idea or wish",
+      "hint": "What you are missing or what could be simpler"
+    },
+    "bank": {
+      "title": "Suggest a bank file",
+      "hint": "So Klarwert recognises your bank's files for everyone"
+    },
+    "merchants": {
+      "title": "Suggest merchants",
+      "hint": "Your assignments for everyone, without amounts or account data"
+    }
+  },
+  "report": {
+    "bug": {
+      "question": "What did you do, what happened, and what did you expect?",
+      "placeholder": "I wanted to import my statement. After clicking “Next” I got …"
+    },
+    "idea": {
+      "question": "In which situation are you missing something?",
+      "placeholder": "I would like to see how much my holiday cost, even though …"
+    },
+    "details": "Only the version ({{version}}) and your system ({{system}}) are added.",
+    "personal": "This looks like account data or an e-mail address. Please remove it, because the post is public.",
+    "copy": "Copy text",
+    "copied": "Text copied"
+  },
+  "bank": {
+    "description": "Choose a file you downloaded from your bank. If Klarwert does not know its structure yet, the import opens. Assign the columns there, then you can suggest the structure for everyone.",
+    "file": "Drop a file here or choose one",
+    "fileHint": "CSV or Excel. Your transactions stay on your computer.",
+    "known": "Klarwert already recognises this file by itself. You can simply import it.",
+    "notShareable": "The column names of this file contain data instead of headings, so its structure cannot be shared.",
+    "name": "Which bank is this file from?",
+    "namePlaceholder": "For example Sparda-Bank",
+    "shared": "Only the column names and their meaning are shared:",
+    "noBookings": "The sample row is made up, none of your transactions are included.",
+    "offer": "Help others with the same bank",
+    "offerHint": "Klarwert didn't know this file yet. Suggest its structure and it will work for everyone automatically.",
+    "offerButton": "Take a look"
+  }
+}

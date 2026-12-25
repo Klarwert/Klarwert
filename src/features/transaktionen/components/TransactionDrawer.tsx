@@ -9,9 +9,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Lock, Trash2, Plus, ChevronDown } from "lucide-react";
+import { InfoTooltip } from "@/components/InfoTooltip";
+import { Segmented } from "@/components/ui/segmented";
 import { CategorySelect } from "@/components/CategorySelect";
 import { Input } from "@/components/ui/input";
 import { AmountInput } from "@/components/AmountInput";
@@ -44,12 +45,17 @@ import { useSettingsStore } from "@/stores/settingsStore";
 import { useCustomFields } from "@/hooks/useCustomFields";
 import { useTransactionCustomValues } from "@/hooks/useTransactionCustomValues";
 import { setCustomValue } from "@/db/repositories/customFields";
+import { cn } from "@/lib/utils";
+import { canLearnFrom } from "@/lib/learnCategory";
 import { LearnDialog } from "@/features/transaktionen/components/LearnDialog";
 import { useCategories } from "@/hooks/useCategories";
 import { getCategorizationLogForTransaction, listMerchants } from "@/db/repositories/merchants";
 import { listRules } from "@/db/repositories/rules";
-import type { CategorizationAlternative, CategorizationMatchedBy } from "@/db/types";
+import type { CategorizationAlternative, CategorizationLog } from "@/db/types";
+import { nextSwatch } from "@/lib/categoryStyle";
 import { showErrorToast } from "@/lib/errorToast";
+import { kindOf, setTransactionKind, type TransactionKind } from "@/lib/transactionKind";
+import { KIND_TOAST, offerToRemember } from "@/features/transaktionen/rememberKind";
 
 const RULE_FIELD_LABELS: Record<string, string> = {
   purpose: "purpose",
@@ -65,20 +71,14 @@ const RULE_OPERATOR_LABELS: Record<string, string> = {
   approx: "approx",
 };
 
-const EXTRA_FIELD_LABELS: Record<string, string> = {
-  transaction_type: "transaction_type",
-  card_payment_at: "card_payment_at",
-  cash_withdrawal_at: "cash_withdrawal_at",
-  recipient_iban: "recipient_iban",
-  recipient_bic: "recipient_bic",
-  recipient_account_number: "recipient_account_number",
-  description: "description",
-  bank_category: "bank_category",
-  bank_subcategory: "bank_subcategory",
-  bank_account_label: "bank_account_label",
-};
-
-const NEW_TAG_COLORS = ["#4a6fa5", "#b79a5b", "#c07a4a", "#6b7a80", "#6f9a6d"];
+function parseAlternatives(json: string | null | undefined): CategorizationAlternative[] {
+  if (!json) return [];
+  try {
+    return JSON.parse(json) as CategorizationAlternative[];
+  } catch {
+    return [];
+  }
+}
 
 interface TransactionDrawerProps {
   transaction: TransactionWithTags | null;
@@ -120,10 +120,9 @@ export function TransactionDrawer({ transaction, onOpenChange, onSaved }: Transa
   const [amount, setAmount] = useState("");
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [tagIds, setTagIds] = useState<number[]>([]);
-  const [isSaving, setIsSaving] = useState(false);
+  const [kind, setKind] = useState<TransactionKind>("normal");
   const [sparzweckId, setSparzweckId] = useState<number | null>(null);
   const [isReviewed, setIsReviewed] = useState(true);
-  const [isTransfer, setIsTransfer] = useState(false);
   const [excludeFromStats, setExcludeFromStats] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [collectionIds, setCollectionIds] = useState<number[]>([]);
@@ -150,10 +149,9 @@ export function TransactionDrawer({ transaction, onOpenChange, onSaved }: Transa
       setAmount((transaction.amount_cents / 100).toFixed(2).replace(".", ","));
       setCategoryId(transaction.category_id);
       setTagIds(transaction.tag_ids);
-      setIsSaving(!!transaction.is_saving);
+      setKind(kindOf(transaction));
       setSparzweckId(transaction.sparzweck_id);
       setIsReviewed(!!transaction.is_reviewed);
-      setIsTransfer(!!transaction.is_transfer);
       setExcludeFromStats(!!transaction.exclude_from_stats);
       // Load collection memberships
       void getTransactionCollectionIds(transaction.id).then(setCollectionIds);
@@ -194,38 +192,22 @@ export function TransactionDrawer({ transaction, onOpenChange, onSaved }: Transa
     return `${t("drawer.categorization.rule")}: ${fieldLabel} ${operatorLabel} „${condition.value}"`;
   }
 
-  function stageLabel(matchedBy: CategorizationMatchedBy, ruleId: number | null, merchantId: number | null): string {
-    if (matchedBy === "user_rule") return ruleLabel(ruleId);
-    if (matchedBy === "merchant_iban") return `${t("drawer.stage.merchant_db")} · ${t("drawer.stage.iban_match")}: ${merchantLabel(merchantId)}`;
-    if (matchedBy === "merchant_alias") return `${t("drawer.stage.merchant_db")} · ${t("drawer.stage.alias_match")}: ${merchantLabel(merchantId)}`;
-    return t(`drawer.stage.${matchedBy}`, { defaultValue: t("drawer.stage.none") });
+  function stageLabel({ matched_by, rule_id, merchant_id }: CategorizationLog): string {
+    if (matched_by === "user_rule") return ruleLabel(rule_id);
+    if (matched_by === "merchant_iban" || matched_by === "merchant_alias") return t("drawer.stage.merchant", { name: merchantLabel(merchant_id) });
+    return t(`drawer.stage.${matched_by}`, { defaultValue: t("drawer.stage.none") });
   }
 
-  function alternativeLabel(alt: CategorizationAlternative): string {
-    const confidencePercent = Math.round(alt.confidence * 100);
-    if (alt.matched_by === "similarity") {
-      return `${t("drawer.stage.similarity")} → ${categoryLabel(alt.category_id)} (${confidencePercent} % ${t("drawer.categorization.confidence")})`;
-    }
-    return `${merchantLabel(alt.merchant_id)} → ${categoryLabel(alt.category_id)} (${confidencePercent} % ${t("drawer.categorization.confidence")})`;
-  }
+  /** Kategorien, die auch gepasst hätten, zum schnellen Umstellen */
+  const alternatives = [...new Set(parseAlternatives(categorizationLog?.alternatives_json).map((a) => a.category_id))].filter((id): id is number => id !== null && id !== undefined && id !== categoryId);
 
-  let logAlternatives: CategorizationAlternative[] = [];
-  if (categorizationLog?.alternatives_json) {
-    try {
-      logAlternatives = JSON.parse(categorizationLog.alternatives_json);
-    } catch {
-      logAlternatives = [];
-    }
-  }
-
-  // Transfer=ja/Sparen=ja: Kategorie wird durch die Markierung abgeleitet und ist gesperrt
-  // (Product Spec Kap. 3, "Kategorie-Kopplung"). Zum Ändern muss die Markierung zuerst aufgehoben werden.
-  const categoryLocked = isTransfer || isSaving;
+  // Die Art der Buchung bestimmt die Kategorie. Zum Ändern muss sie zuerst wieder „Normal“ sein.
+  const categoryLocked = kind !== "normal";
   const kontentransferCategoryId = allCategoriesFlat?.find((c) => c.template_key === "bank_kredit.kontentransfer")?.id ?? null;
 
   async function handleCreateTag() {
     if (!newTagName.trim()) return;
-    const color = NEW_TAG_COLORS[Math.floor(Math.random() * NEW_TAG_COLORS.length)];
+    const color = nextSwatch(tags?.length ?? 0);
     const id = await createTag(newTagName.trim(), color);
     setTagIds((prev) => [...prev, id]);
     setNewTagName("");
@@ -237,13 +219,15 @@ export function TransactionDrawer({ transaction, onOpenChange, onSaved }: Transa
     setSubmitting(true);
     try {
       const isManual = transaction.source === "manual";
+      if (kind !== kindOf(transaction)) {
+        await setTransactionKind([transaction.id], kind, sparzweckId, t(KIND_TOAST[kind]));
+        if (kind !== "normal") offerToRemember(transaction, kind);
+      }
       await updateTransaction(transaction.id, {
         category_id: categoryId,
         categorization_source: categoryId ? "manual" : "none",
-        is_saving: isSaving ? 1 : 0,
-        sparzweck_id: isSaving ? sparzweckId : null,
+        sparzweck_id: kind === "saving" ? sparzweckId : null,
         is_reviewed: isReviewed ? 1 : 0,
-        is_transfer: isTransfer ? 1 : 0,
         exclude_from_stats: excludeFromStats ? 1 : 0,
         ...(isManual
           ? {
@@ -271,7 +255,7 @@ export function TransactionDrawer({ transaction, onOpenChange, onSaved }: Transa
         ["rule", "contract", "transfer", "merchant", "similarity"] as string[]
       ).includes(transaction.categorization_source);
       const categoryChanged = categoryId !== null && categoryId !== transaction.category_id;
-      if (wasAutomatic && categoryChanged) {
+      if (wasAutomatic && categoryChanged && canLearnFrom(transaction)) {
         setLearnDialogState({
           original: transaction,
           newCategoryId: categoryId,
@@ -304,7 +288,7 @@ export function TransactionDrawer({ transaction, onOpenChange, onSaved }: Transa
 
         <div className="mt-4 space-y-5">
           {isImported && (
-            <div className="flex items-center gap-1.5 rounded-klein bg-accent px-3 py-2 text-xs text-slate">
+            <div className="flex items-center gap-1.5 rounded-control bg-accent px-3 py-2 text-xs text-subtle">
               <Lock className="size-3.5" />
               {t("drawer.importedDataLock")}
             </div>
@@ -312,11 +296,11 @@ export function TransactionDrawer({ transaction, onOpenChange, onSaved }: Transa
 
           {isImported ? (
             <div className="space-y-1 text-sm">
-              <div className="font-medium text-charcoal">{transaction.counterparty}</div>
-              {transaction.purpose && <div className="text-slate">{transaction.purpose}</div>}
-              <div className="flex items-center gap-2 text-xs text-slate">
+              <div className="font-medium text-ink">{transaction.counterparty}</div>
+              {transaction.purpose && <div className="text-subtle">{transaction.purpose}</div>}
+              <div className="flex items-center gap-2 text-xs text-subtle">
                 <span>{formatDate(transaction.booking_date, dateDisplayFormat)}</span>
-                <span className="num text-sm text-charcoal">{formatEur(transaction.amount_cents)}</span>
+                <span className="num text-sm text-ink">{formatEur(transaction.amount_cents)}</span>
               </div>
             </div>
           ) : (
@@ -335,7 +319,7 @@ export function TransactionDrawer({ transaction, onOpenChange, onSaved }: Transa
                       onChange={setAmount}
                       className="pr-6 text-right"
                     />
-                    <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-sm text-slate">
+                    <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-sm text-subtle">
                       {currency}
                     </span>
                   </div>
@@ -353,118 +337,22 @@ export function TransactionDrawer({ transaction, onOpenChange, onSaved }: Transa
           )}
 
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <Label>{t("drawer.category")}</Label>
-              {categoryLocked && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <span className="inline-flex cursor-help text-slate" aria-label="Kategorie durch Markierung gesperrt">
-                      <Lock className="size-3.5" />
-                    </span>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    {t("drawer.categoryLockedHint")}
-                  </TooltipContent>
-                </Tooltip>
-              )}
-            </div>
-            <div>
-              <CategorySelect
-                value={categoryId}
-                onChange={setCategoryId}
-                amountCents={transaction.amount_cents}
-                disabled={categoryLocked}
-              />
-            </div>
-            <div className="rounded-md border border-cream-dark/60 bg-cream/40 p-2">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs text-slate">
-                  {categorizationLog
-                    ? stageLabel(categorizationLog.matched_by, categorizationLog.rule_id, categorizationLog.merchant_id)
-                    : transaction.categorization_source === "manual"
-                      ? t("drawer.stage.manual")
-                      : t("drawer.stage.none")}
-                </p>
-                {categorizationLog && (
-                  <Badge variant="outline" className="shrink-0 text-[10px]">
-                    {Math.round(categorizationLog.confidence * 100)} % {t("drawer.categorization.confidence")}
-                  </Badge>
-                )}
-              </div>
-              {logAlternatives.length > 0 && (
-                <Collapsible className="mt-1.5">
-                  <CollapsibleTrigger className="flex items-center gap-1 text-xs text-slate underline underline-offset-2">
-                    <ChevronDown className="size-3" />
-                    {t("drawer.categorization.alternatives")} ({logAlternatives.length})
-                  </CollapsibleTrigger>
-                  <CollapsibleContent className="mt-1 space-y-0.5 pl-4">
-                    {logAlternatives.map((alt, i) => (
-                      <p key={i} className="text-xs text-slate/80">
-                        {alternativeLabel(alt)}
-                      </p>
-                    ))}
-                  </CollapsibleContent>
-                </Collapsible>
-              )}
-            </div>
+            <Label className="flex items-center gap-1.5">
+              {t("kind.label")}
+              <InfoTooltip text={t("kind.help")} />
+            </Label>
+            <Segmented
+              label={t("kind.label")}
+              value={kind}
+              options={(["normal", "transfer", "saving"] as const).map((value) => ({ value, label: t(`kind.${value}`) }))}
+              onChange={(next) => {
+                setKind(next);
+                if (next === "transfer" && kontentransferCategoryId) setCategoryId(kontentransferCategoryId);
+                if (next === "normal" && categoryId === kontentransferCategoryId) setCategoryId(null);
+              }}
+            />
           </div>
-
-          <div className="space-y-1.5">
-            <Label>{t("drawer.tags")}</Label>
-            {tags && tags.length > 0 ? (
-              <div className="flex flex-wrap gap-2">
-                {tags.map((t) => {
-                  const active = tagIds.includes(t.id);
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() =>
-                        setTagIds((prev) =>
-                          active ? prev.filter((id) => id !== t.id) : [...prev, t.id],
-                        )
-                      }
-                      className="rounded-pill border px-2.5 py-1 text-xs"
-                      style={{
-                        borderColor: t.color,
-                        backgroundColor: active ? t.color : "transparent",
-                        color: active ? "#fffdf8" : t.color,
-                      }}
-                    >
-                      {t.name}
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <p className="text-xs text-slate">{t("app:common.none")}</p>
-            )}
-            <div className="flex items-center gap-2 pt-1">
-              <Input
-                value={newTagName}
-                onChange={(e) => setNewTagName(e.target.value)}
-                placeholder={t("drawer.addTag")}
-                maxLength={30}
-                className="h-8 text-xs"
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    void handleCreateTag();
-                  }
-                }}
-              />
-              <Button size="sm" variant="ghost" onClick={() => void handleCreateTag()} disabled={!newTagName.trim()}>
-                <Plus className="mr-1 size-3.5" />
-                {t("app:common.add")}
-              </Button>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between">
-            <Label htmlFor="tx-saving">{t("drawer.saving")}</Label>
-            <Switch id="tx-saving" checked={isSaving} onCheckedChange={setIsSaving} />
-          </div>
-          {isSaving && (
+          {kind === "saving" && (
             <Select
               value={sparzweckId ? String(sparzweckId) : "none"}
               onValueChange={(v) => setSparzweckId(v === "none" ? null : Number(v))}
@@ -483,29 +371,103 @@ export function TransactionDrawer({ transaction, onOpenChange, onSaved }: Transa
             </Select>
           )}
 
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <Label>{t("drawer.category")}</Label>
+              {categoryLocked && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <span className="inline-flex cursor-help text-subtle" aria-label={t("categoryLocked")}>
+                      <Lock className="size-3.5" />
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent>
+                    {t("drawer.categoryLockedHint")}
+                  </TooltipContent>
+                </Tooltip>
+              )}
+            </div>
+            <div>
+              <CategorySelect
+                value={categoryId}
+                onChange={setCategoryId}
+                amountCents={transaction.amount_cents}
+                disabled={categoryLocked}
+              />
+            </div>
+            {!categoryLocked && (
+              <p className="text-xs text-subtle">
+                {categorizationLog ? stageLabel(categorizationLog) : t(transaction.categorization_source === "manual" ? "drawer.stage.manual" : "drawer.stage.none")}
+              </p>
+            )}
+            {!categoryLocked && alternatives.length > 0 && (
+              <p className="flex flex-wrap items-center gap-1.5 text-xs text-subtle">
+                {t("drawer.categorization.alternatives")}
+                {alternatives.map((id) => (
+                  <button key={id} type="button" onClick={() => setCategoryId(id)} className="rounded-pill border border-border px-2.5 py-1 text-ink hover:bg-fill">
+                    {categoryLabel(id)}
+                  </button>
+                ))}
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <Label>{t("drawer.tags")}</Label>
+            {tags && tags.length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {tags.map((t) => {
+                  const active = tagIds.includes(t.id);
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() =>
+                        setTagIds((prev) =>
+                          active ? prev.filter((id) => id !== t.id) : [...prev, t.id],
+                        )
+                      }
+                      aria-pressed={active}
+                      className={cn("inline-flex items-center gap-1.5 rounded-pill border px-2.5 py-1 text-xs", active ? "border-brand bg-brand/10 text-ink" : "border-border text-subtle hover:text-ink")}
+                    >
+                      <span className="size-2 rounded-full" style={{ backgroundColor: t.color }} aria-hidden="true" />
+                      {t.name}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="text-xs text-subtle">{t("app:common.none")}</p>
+            )}
+            <div className="flex items-center gap-2 pt-1">
+              <Input
+                value={newTagName}
+                onChange={(e) => setNewTagName(e.target.value)}
+                placeholder={t("drawer.addTag")}
+                maxLength={30}
+                className="h-8 text-xs"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void handleCreateTag();
+                  }
+                }}
+              />
+              <Button size="sm" variant="ghost" onClick={() => void handleCreateTag()} disabled={!newTagName.trim()}>
+                <Plus className="size-3.5" />
+                {t("app:common.add")}
+              </Button>
+            </div>
+          </div>
+
           <div className="flex items-center justify-between">
             <Label htmlFor="tx-reviewed">{t("drawer.reviewed")}</Label>
             <Switch id="tx-reviewed" checked={isReviewed} onCheckedChange={setIsReviewed} />
           </div>
           <div className="flex items-center justify-between">
-            <Label htmlFor="tx-transfer">{t("drawer.transfer")}</Label>
-            <Switch
-              id="tx-transfer"
-              checked={isTransfer}
-              onCheckedChange={(checked) => {
-                setIsTransfer(checked);
-                if (checked && kontentransferCategoryId) setCategoryId(kontentransferCategoryId);
-              }}
-            />
-          </div>
-          <div className="flex items-center justify-between">
             <Label htmlFor="tx-exclude">{t("drawer.excludeFromStats")}</Label>
             <Switch id="tx-exclude" checked={excludeFromStats} onCheckedChange={setExcludeFromStats} />
           </div>
-
-          {transaction.is_transfer === 1 && (
-            <Badge className="bg-sage text-card hover:bg-sage">{t("status.transfer")}</Badge>
-          )}
 
           {customFields && customFields.length > 0 && (
             <div className="pt-2">
@@ -513,7 +475,7 @@ export function TransactionDrawer({ transaction, onOpenChange, onSaved }: Transa
               <div className="space-y-3">
                 {customFields.map((field) => (
                   <div key={field.id} className="space-y-1.5">
-                    <Label htmlFor={`cf-${field.id}`} className="text-xs font-normal text-slate">{field.name}</Label>
+                    <Label htmlFor={`cf-${field.id}`} className="text-xs font-normal text-subtle">{field.name}</Label>
                     <Input
                       id={`cf-${field.id}`}
                       type={field.data_type === "integer" || field.data_type === "decimal" ? "number" : field.data_type === "date" || field.data_type === "datetime" ? "date" : "text"}
@@ -529,15 +491,15 @@ export function TransactionDrawer({ transaction, onOpenChange, onSaved }: Transa
 
           {extraFieldEntries.length > 0 && (
             <Collapsible>
-              <CollapsibleTrigger className="flex items-center gap-1 text-sm text-petrol">
+              <CollapsibleTrigger className="flex items-center gap-1 text-sm text-brand">
                 <ChevronDown className="size-4" />
-                {t("app:common.more")} {t("drawer.moreBankData")}
+                {t("drawer.moreBankData")}
               </CollapsibleTrigger>
               <CollapsibleContent className="mt-2 space-y-1.5">
                 {extraFieldEntries.map(([key, value]) => (
                   <div key={key} className="flex justify-between gap-2 text-xs">
-                    <span className="text-slate">{EXTRA_FIELD_LABELS[key] ?? key}</span>
-                    <span className="text-right text-charcoal">{value}</span>
+                    <span className="text-subtle">{t(`app:import.roles.${key as "purpose"}`, { defaultValue: key })}</span>
+                    <span className="text-right text-ink">{value}</span>
                   </div>
                 ))}
               </CollapsibleContent>
@@ -566,8 +528,8 @@ export function TransactionDrawer({ transaction, onOpenChange, onSaved }: Transa
                     }}
                     className={`rounded-pill border px-2.5 py-1 text-xs transition-colors ${
                       isIn
-                        ? "border-petrol bg-petrol text-card"
-                        : "border-border bg-accent text-charcoal hover:bg-accent/70"
+                        ? "border-brand bg-brand text-on-brand"
+                        : "border-border bg-accent text-ink hover:bg-accent/70"
                     }`}
                   >
                     {col.name}
@@ -575,7 +537,7 @@ export function TransactionDrawer({ transaction, onOpenChange, onSaved }: Transa
                 );
               })}
               {activeCollections.length === 0 && (
-                <p className="text-xs text-slate">{t("app:common.none")}</p>
+                <p className="text-xs text-subtle">{t("app:common.none")}</p>
               )}
             </div>
           </div>
@@ -606,8 +568,8 @@ export function TransactionDrawer({ transaction, onOpenChange, onSaved }: Transa
 
         <SheetFooter className="mt-6 flex-row justify-between sm:justify-between">
           {transaction.source === "manual" ? (
-            <Button variant="ghost" className="text-brick" onClick={() => void handleDelete()}>
-              <Trash2 className="mr-1.5 size-4" />
+            <Button variant="ghost" className="text-negative" onClick={() => void handleDelete()}>
+              <Trash2 />
               {t("app:common.delete")}
             </Button>
           ) : (

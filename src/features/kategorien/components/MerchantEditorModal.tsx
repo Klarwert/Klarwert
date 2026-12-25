@@ -1,62 +1,45 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Plus, Trash2, X } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
+import { CategorySelect } from "@/components/CategorySelect";
+import { InfoTooltip } from "@/components/InfoTooltip";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { Plus, Trash2, AlertTriangle } from "lucide-react";
-import { CategorySelect } from "@/components/CategorySelect";
-import {
-  createMerchant,
-  updateMerchantContent,
-  suggestCounterpartiesFor,
-  addMerchantAlias,
-  listMerchantAliases,
-  removeMerchantAlias,
   checkAliasCollisions,
+  isRegexPatternSafe,
+  listMerchantAliases,
   previewAliasMatches,
+  saveMerchant,
+  suggestCounterpartiesFor,
+  type AliasDraft,
 } from "@/db/repositories/merchants";
-import {
-  listRulesForMerchant,
-  createMerchantRule,
-  updateMerchantRule,
-  deleteMerchantRule,
-  type RuleWithConditions,
-} from "@/db/repositories/rules";
+import { Switch } from "@/components/ui/switch";
+import { createMerchantRule, deleteMerchantRule, listRulesForMerchant, updateMerchantRule, type RuleWithConditions } from "@/db/repositories/rules";
 import type { Merchant } from "@/db/types";
-import { toast } from "sonner";
+import { RuleConditionGroupsEditor, cleanRuleGroups, newRuleCondition, ruleGroupsToDraft } from "@/features/kategorien/components/RuleConditionGroupsEditor";
+import { useDebounced } from "@/hooks/useDebounced";
 import { showErrorToast } from "@/lib/errorToast";
-import { formatEur } from "@/lib/money";
-import { formatDate } from "@/lib/dates";
-import { useTranslation } from "react-i18next";
-import { useSettingsStore } from "@/stores/settingsStore";
-import {
-  RuleConditionGroupsEditor,
-  cleanRuleGroups,
-  newRuleCondition,
-  ruleGroupsToDraft,
-} from "@/features/kategorien/components/RuleConditionGroupsEditor";
+import { reapplyMerchant } from "@/lib/pipeline";
 
 interface MerchantEditorModalProps {
-  open: boolean;
   merchant: Merchant | null;
-  onOpenChange: (open: boolean) => void;
-  onSaved: () => void;
+  onClose: () => void;
+}
+
+/** Lädt, was es zu dem Händler schon gibt, und zeigt dann das Formular. */
+export function MerchantEditorModal({ merchant, onClose }: MerchantEditorModalProps) {
+  const { data } = useQuery({
+    queryKey: ["merchant-editor", merchant?.id ?? null],
+    queryFn: async () => (merchant ? { aliases: await listMerchantAliases(merchant.id), rules: await listRulesForMerchant(merchant.id) } : { aliases: [], rules: [] }),
+    gcTime: 0,
+  });
+  return data ? <Editor merchant={merchant} initialAliases={data.aliases} initialRules={data.rules} onClose={onClose} /> : null;
 }
 
 interface DraftRule {
@@ -65,374 +48,238 @@ interface DraftRule {
   category_id: number | null;
 }
 
-function ruleToDraft(rule: RuleWithConditions): DraftRule {
-  return {
-    id: rule.id,
-    groups: ruleGroupsToDraft(rule),
-    category_id: rule.category_id,
-  };
-}
+const TYPES = ["name_fuzzy", "name_exact", "regex"] as const;
+const FIELDS = ["counterparty", "purpose", "any"] as const;
+const EMPTY: AliasDraft = { match_type: "name_fuzzy", match_field: "counterparty", match_value: "" };
 
-/**
- * Anlegen/Bearbeiten eines Händlers – seit der Zusammenführung von Händlern und Regel-Vorlagen
- * (klarwert-haendler-regel-konzept-v2.md) auch für kuratierte Einträge nutzbar: Speichern erzeugt
- * dort eine lokale Überschreibung (is_modified=1), das kuratierte Original bleibt für künftige
- * "Regel-Update prüfen"-Diffs erhalten.
- */
-export function MerchantEditorModal({ open, merchant, onOpenChange, onSaved }: MerchantEditorModalProps) {
-  const { t } = useTranslation(["kategorien", "app", "transaktionen"]);
+function Editor({ merchant, initialAliases, initialRules, onClose }: MerchantEditorModalProps & { initialAliases: AliasDraft[]; initialRules: RuleWithConditions[] }) {
+  const { t } = useTranslation(["kategorien", "app"]);
   const queryClient = useQueryClient();
-  const [displayName, setDisplayName] = useState("");
-  const [categoryId, setCategoryId] = useState<number | null>(null);
-  const [aliases, setAliases] = useState<string[]>([]);
-  const [newAlias, setNewAlias] = useState("");
-  const [newAliasField, setNewAliasField] = useState<"counterparty" | "purpose" | "any">("counterparty");
-  const [newAliasMatchType, setNewAliasMatchType] = useState<"name_exact" | "name_fuzzy" | "regex">("name_fuzzy");
-  const [aliasCollisions, setAliasCollisions] = useState<{ merchantId: number; merchantName: string }[]>([]);
-  const [aliasPreview, setAliasPreview] = useState<{ count: number; sample: { booking_date: string; counterparty: string; purpose: string | null; amount_cents: number }[] } | null>(null);
-  const [aliasPreviewSearch, setAliasPreviewSearch] = useState("");
-  const dateDisplayFormat = useSettingsStore((s) => s.dateDisplayFormat);
+  const [name, setName] = useState(merchant?.display_name ?? "");
+  const [categoryId, setCategoryId] = useState<number | null>(merchant?.default_category_id ?? null);
+  const [aliases, setAliases] = useState<AliasDraft[]>(() => initialAliases.map(({ match_type, match_field, match_value }) => ({ match_type, match_field, match_value })));
+  const [draft, setDraft] = useState<AliasDraft>(EMPTY);
   const [suggestions, setSuggestions] = useState<string[]>([]);
-  const [rules, setRules] = useState<DraftRule[]>([]);
+  const [rules, setRules] = useState<DraftRule[]>(() => initialRules.map((rule) => ({ id: rule.id, groups: ruleGroupsToDraft(rule), category_id: rule.category_id })));
+  const [active, setActive] = useState(merchant?.is_active !== 0);
   const [submitting, setSubmitting] = useState(false);
 
-  const isCurated = merchant?.is_builtin === 1;
+  const isUnsafe = draft.match_type === "regex" && draft.match_value.trim() !== "" && !isRegexPatternSafe(draft.match_value.trim());
 
-  const { data: existingAliases } = useQuery({
-    queryKey: ["merchant-aliases", merchant?.id],
-    queryFn: () => listMerchantAliases(merchant!.id),
-    enabled: !!merchant,
-  });
-  const { data: existingRules } = useQuery({
-    queryKey: ["merchant-rules", merchant?.id],
-    queryFn: () => listRulesForMerchant(merchant!.id),
-    enabled: !!merchant,
-  });
-
-  useEffect(() => {
-    if (!open) return;
-    setDisplayName(merchant?.display_name ?? "");
-    setCategoryId(merchant?.default_category_id ?? null);
-    setAliases([]);
-    setNewAlias("");
-    setNewAliasField("counterparty");
-    setNewAliasMatchType("name_fuzzy");
-    setAliasCollisions([]);
-    setAliasPreview(null);
-    setAliasPreviewSearch("");
-    setSuggestions([]);
-    setRules(merchant && existingRules ? existingRules.map(ruleToDraft) : []);
-  }, [open, merchant, existingRules]);
-
-  // Live-Kollisions-Pruefung beim Tippen
-  useEffect(() => {
-    if (!newAlias.trim()) { setAliasCollisions([]); return; }
-    const timer = setTimeout(() => {
-      void (async () => {
-        const hits = await checkAliasCollisions(newAlias.trim(), newAliasField, merchant?.id);
-        setAliasCollisions(hits);
-        if (newAlias.trim()) {
-          const preview = await previewAliasMatches(newAlias.trim(), newAliasField, newAliasMatchType);
-          setAliasPreview(preview);
-        } else {
-          setAliasPreview(null);
-        }
-      })();
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [newAlias, newAliasField, newAliasMatchType, merchant?.id]);
-
-  async function handleNameBlur() {
-    if (merchant || !displayName.trim()) return;
-    setSuggestions(await suggestCounterpartiesFor(displayName.trim()));
-  }
-
-  function addRuleRow() {
-    setRules((prev) => [...prev, { id: null, groups: [[newRuleCondition()]], category_id: categoryId }]);
-  }
-
-  function updateRuleRow(index: number, patch: Partial<DraftRule>) {
-    setRules((prev) => prev.map((r, i) => (i === index ? { ...r, ...patch } : r)));
-  }
-
-  async function removeRuleRow(index: number) {
-    const rule = rules[index];
-    if (rule.id !== null) await deleteMerchantRule(rule.id);
-    setRules((prev) => prev.filter((_, i) => i !== index));
+  function addAlias(alias: AliasDraft): AliasDraft[] {
+    const value = alias.match_value.trim();
+    if (!value || isUnsafe || aliases.some((a) => a.match_type === alias.match_type && a.match_field === alias.match_field && a.match_value === value)) return aliases;
+    const next = [...aliases, { ...alias, match_value: value }];
+    setAliases(next);
+    setDraft({ ...alias, match_value: "" });
+    return next;
   }
 
   async function handleSave() {
-    if (!displayName.trim()) return;
     setSubmitting(true);
     try {
-      let merchantId: number;
-      if (merchant) {
-        await updateMerchantContent(merchant.id, { display_name: displayName.trim(), default_category_id: categoryId });
-        merchantId = merchant.id;
-        toast.success(t("app:common.success"));
-      } else {
-        merchantId = await createMerchant({
-          canonical_name: displayName.trim(),
-          display_name: displayName.trim(),
-          default_category_id: categoryId,
-          is_builtin: 0,
-        });
-        for (const a of aliases) {
-          await addMerchantAlias({ merchant_id: merchantId, match_type: "name_fuzzy", match_value: a });
-        }
-        toast.success(t("app:common.success"));
-      }
-
+      // Auch was noch im Feld steht, soll nicht verloren gehen.
+      const id = await saveMerchant(merchant?.id ?? null, { display_name: name.trim(), default_category_id: categoryId, aliases: addAlias(draft), active });
+      for (const rule of initialRules) if (!rules.some((r) => r.id === rule.id)) await deleteMerchantRule(rule.id);
       for (const rule of rules) {
         const groups = cleanRuleGroups(rule.groups);
         if (groups.length === 0) continue;
-        const input = {
-          groups,
-          category_id: rule.category_id,
-        };
-        if (rule.id !== null) {
-          await updateMerchantRule(rule.id, input);
-        } else {
-          await createMerchantRule(merchantId, input);
-        }
+        if (rule.id !== null) await updateMerchantRule(rule.id, { groups, category_id: rule.category_id });
+        else await createMerchantRule(id, { groups, category_id: rule.category_id });
       }
-
-      void queryClient.invalidateQueries({ queryKey: ["merchants"] });
-      void queryClient.invalidateQueries({ queryKey: ["merchant-aliases"] });
-      void queryClient.invalidateQueries({ queryKey: ["merchant-rules", merchantId] });
-      onSaved();
-      onOpenChange(false);
+      const { categorized } = await reapplyMerchant(id);
+      await queryClient.invalidateQueries();
+      toast.success(categorized > 0 ? t("merchants.savedWithBookings", { count: categorized }) : t("merchants.saved"));
+      onClose();
     } catch (e) {
-      showErrorToast(`${t("app:errors.unknownError")}: ${String(e)}`);
+      showErrorToast(e instanceof Error ? e : String(e));
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[560px]">
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="flex max-h-[85vh] max-w-[540px] flex-col">
         <DialogHeader>
           <DialogTitle>{merchant ? t("merchants.editTitle") : t("merchants.newTitle")}</DialogTitle>
-          {isCurated && (
-            <DialogDescription>
-              {t("merchants.curatedDesc")}
-            </DialogDescription>
-          )}
+          {merchant?.is_builtin === 1 && <DialogDescription>{t("merchants.curatedDesc")}</DialogDescription>}
         </DialogHeader>
-        <div className="max-h-[65vh] space-y-4 overflow-y-auto pr-1">
+
+        <div className="-mx-1 space-y-5 overflow-y-auto px-1 pb-1">
           <div className="space-y-1.5">
             <Label htmlFor="merchant-name">{t("merchants.displayName")}</Label>
             <Input
               id="merchant-name"
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-              onBlur={() => void handleNameBlur()}
-              autoFocus
+              autoFocus={!merchant}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              onBlur={() => void (merchant || !name.trim() ? undefined : suggestCounterpartiesFor(name.trim()).then(setSuggestions))}
             />
           </div>
+
           <div className="space-y-1.5">
             <Label>{t("merchants.defaultCategory")}</Label>
             <CategorySelect value={categoryId} onChange={setCategoryId} allowNone />
-            <p className="text-xs text-slate">{t("merchants.defaultCategoryDesc")}</p>
           </div>
 
-          {!merchant && suggestions.length > 0 && (
-            <div className="space-y-1.5">
-              <Label>{t("merchants.suggestedAliases")}</Label>
-              <div className="flex flex-wrap gap-1.5">
-                {suggestions.map((s) => (
+          <div className="space-y-2">
+            <div className="flex items-center gap-1.5">
+              <Label htmlFor="merchant-alias">{t("merchants.aliases")}</Label>
+              <InfoTooltip text={t("merchants.aliasesInfo")} />
+            </div>
+            {aliases.length > 0 && (
+              <ul className="flex flex-wrap gap-1.5">
+                {aliases.map((alias, i) => (
+                  <li key={i} className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-fill py-1 pl-2.5 pr-1.5 text-xs text-ink">
+                    <span className="truncate">{alias.match_value}</span>
+                    {(alias.match_type !== "name_fuzzy" || alias.match_field !== "counterparty") && (
+                      <span className="shrink-0 text-subtle">
+                        {alias.match_type === "iban" || alias.match_type === "account_identifier" ? "IBAN" : t(`merchants.matchMode.${alias.match_type}`)}
+                        {alias.match_field !== "counterparty" && ` · ${t(`merchants.matchField.${alias.match_field}`)}`}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      aria-label={t("merchants.removeAlias", { name: alias.match_value })}
+                      onClick={() => setAliases(aliases.filter((_, j) => j !== i))}
+                      className="shrink-0 rounded-full p-0.5 text-subtle hover:text-ink"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {suggestions.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 text-xs text-subtle">
+                {t("merchants.suggestedAliases")}
+                {suggestions.map((text) => (
                   <button
-                    key={s}
+                    key={text}
                     type="button"
                     onClick={() => {
-                      setAliases((prev) => (prev.includes(s) ? prev : [...prev, s]));
-                      setSuggestions((prev) => prev.filter((x) => x !== s));
+                      addAlias({ ...EMPTY, match_value: text });
+                      setSuggestions(suggestions.filter((s) => s !== text));
                     }}
-                    className="rounded-pill border border-border px-2 py-0.5 text-xs text-slate hover:bg-accent"
+                    className="rounded-full border border-border px-2.5 py-1 hover:bg-accent"
                   >
-                    + {s}
+                    + {text}
                   </button>
                 ))}
               </div>
-            </div>
-          )}
-
-          <div className="space-y-1.5">
-            <Label>{t("merchants.aliases")}</Label>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {!merchant &&
-                aliases.map((a) => (
-                  <span key={a} className="inline-flex items-center gap-1 rounded-pill border border-border px-2 py-0.5 text-xs text-slate">
-                    {a}
-                    <button type="button" onClick={() => setAliases((prev) => prev.filter((x) => x !== a))}>
-                      ×
-                    </button>
-                  </span>
-                ))}
-              {merchant &&
-                (existingAliases ?? []).map((a) => (
-                  <span key={a.id} className="inline-flex items-center gap-1 rounded-pill border border-border px-2 py-0.5 text-xs text-slate">
-                    <span className="text-[10px] text-slate/60">{a.match_field}</span>
-                    {a.match_value}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void (async () => {
-                          await removeMerchantAlias(a.id);
-                          void queryClient.invalidateQueries({ queryKey: ["merchant-aliases", merchant.id] });
-                          void queryClient.invalidateQueries({ queryKey: ["merchant-aliases"] });
-                        })();
-                      }}
-                    >
-                      ×
-                    </button>
-                  </span>
-                ))}
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Select value={newAliasField} onValueChange={(v: "counterparty" | "purpose" | "any") => setNewAliasField(v)}>
-                <SelectTrigger className="h-7 w-[130px] text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="counterparty">{t("merchants.matchField.counterparty")}</SelectItem>
-                  <SelectItem value="purpose">{t("merchants.matchField.purpose")}</SelectItem>
-                  <SelectItem value="any">{t("merchants.matchField.any")}</SelectItem>
-                </SelectContent>
-              </Select>
-              <Select value={newAliasMatchType} onValueChange={(v: "name_exact" | "name_fuzzy" | "regex") => setNewAliasMatchType(v)}>
-                <SelectTrigger className="h-7 w-[110px] text-xs">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="name_fuzzy">{t("merchants.matchMode.name_fuzzy")}</SelectItem>
-                  <SelectItem value="name_exact">{t("merchants.matchMode.name_exact")}</SelectItem>
-                  <SelectItem value="regex">{t("merchants.matchMode.regex")}</SelectItem>
-                </SelectContent>
-              </Select>
+            )}
+            <div className="flex flex-wrap items-center gap-2">
               <Input
-                value={newAlias}
-                onChange={(e) => setNewAlias(e.target.value)}
+                id="merchant-alias"
+                value={draft.match_value}
+                placeholder={t("merchants.aliasPlaceholder")}
+                onChange={(e) => setDraft({ ...draft, match_value: e.target.value })}
                 onKeyDown={(e) => {
-                  if (e.key !== "Enter" || !newAlias.trim()) return;
+                  if (e.key !== "Enter") return;
                   e.preventDefault();
-                  if (merchant) {
-                    void (async () => {
-                      await addMerchantAlias({ merchant_id: merchant.id, match_type: newAliasMatchType, match_field: newAliasField, match_value: newAlias.trim() });
-                      void queryClient.invalidateQueries({ queryKey: ["merchant-aliases", merchant.id] });
-                      void queryClient.invalidateQueries({ queryKey: ["merchant-aliases"] });
-                    })();
-                  } else {
-                    setAliases((prev) => [...prev, newAlias.trim()]);
-                  }
-                  setNewAlias("");
-                  setAliasCollisions([]);
-                  setAliasPreview(null);
-                  setAliasPreviewSearch("");
+                  addAlias(draft);
                 }}
-                placeholder="+ Alias (Enter)"
-                className="h-7 w-40 text-xs"
+                className="min-w-[180px] flex-1"
               />
-            </div>
-            {aliasCollisions.length > 0 && (
-              <div className="flex items-start gap-1.5 rounded-klein border border-amber-400/50 bg-amber-50/60 px-2.5 py-1.5 dark:bg-amber-950/30">
-                <AlertTriangle className="mt-0.5 size-3.5 shrink-0 text-amber-500" />
-                <p className="text-xs text-amber-700 dark:text-amber-400">
-                  {t("merchants.collisionWarning", { merchants: ""}).replace("  ", " ")}
-                  {aliasCollisions.map((c, i) => (
-                    <span key={c.merchantId}>{i > 0 && ", "}<strong>{c.merchantName}</strong></span>
+              <Select value={draft.match_type} onValueChange={(match_type) => setDraft({ ...draft, match_type: match_type as AliasDraft["match_type"] })}>
+                <SelectTrigger className="w-[104px]" aria-label={t("merchants.matchMode.label")}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {TYPES.map((type) => (
+                    <SelectItem key={type} value={type}>
+                      {t(`merchants.matchMode.${type}`)}
+                    </SelectItem>
                   ))}
-                  {" "}{t("merchants.collisionWarning", { merchants: "PLACEHOLDER" }).split("PLACEHOLDER")[1]}
-                </p>
-              </div>
-            )}
-            {aliasPreview !== null && newAlias.trim() && (
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs text-slate">{t("merchants.matchCount", { count: aliasPreview.count })}</p>
-                  {aliasPreview.sample.length > 0 && (
-                    <Input
-                      value={aliasPreviewSearch}
-                      onChange={(e) => setAliasPreviewSearch(e.target.value)}
-                      placeholder={t("merchants.searchMatches")}
-                      className="h-6 w-44 text-xs"
-                    />
-                  )}
-                </div>
-                {aliasPreview.sample.filter(tx =>
-                  !aliasPreviewSearch || tx.counterparty.toLowerCase().includes(aliasPreviewSearch.toLowerCase()) || (tx.purpose ?? "").toLowerCase().includes(aliasPreviewSearch.toLowerCase())
-                ).length > 0 && (
-                  <div className="max-h-[180px] overflow-auto rounded-klein border border-border">
-                    <table className="w-full text-xs">
-                      <thead>
-                        <tr className="border-b border-border bg-accent text-left text-slate">
-                          <th className="p-2 font-medium">{t("transaktionen:columns.date")}</th>
-                          <th className="p-2 font-medium">{t("transaktionen:columns.counterparty")}</th>
-                          <th className="p-2 font-medium text-right">{t("transaktionen:columns.amount")}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {aliasPreview.sample
-                          .filter(tx => !aliasPreviewSearch || tx.counterparty.toLowerCase().includes(aliasPreviewSearch.toLowerCase()) || (tx.purpose ?? "").toLowerCase().includes(aliasPreviewSearch.toLowerCase()))
-                          .map((tx, i) => (
-                            <tr key={i} className="border-b border-border last:border-0 hover:bg-accent/50">
-                              <td className="p-1.5 whitespace-nowrap">{formatDate(tx.booking_date, dateDisplayFormat)}</td>
-                              <td className="p-1.5 max-w-[160px] truncate">{tx.counterparty}</td>
-                              <td className={`p-1.5 whitespace-nowrap text-right font-mono ${tx.amount_cents < 0 ? "text-red-500" : "text-green-600"}`}>{formatEur(tx.amount_cents)}</td>
-                            </tr>
-                          ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-                {aliasPreview.count > aliasPreview.sample.length && (
-                  <p className="text-center text-xs text-slate">{t("merchants.andMore", { count: aliasPreview.count - aliasPreview.sample.length })}</p>
-                )}
-              </div>
-            )}
+                </SelectContent>
+              </Select>
+              <InfoTooltip text={t("merchants.matchMode.info")} />
+              <Select value={draft.match_field} onValueChange={(match_field) => setDraft({ ...draft, match_field: match_field as AliasDraft["match_field"] })}>
+                <SelectTrigger className="w-[164px]" aria-label={t("merchants.matchField.label")}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {FIELDS.map((field) => (
+                    <SelectItem key={field} value={field}>
+                      {t(`merchants.matchField.${field}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            {isUnsafe ? <p className="text-xs text-negative">{t("merchants.unsafePattern")}</p> : <AliasPreview draft={draft} merchantId={merchant?.id} />}
           </div>
 
-
           <div className="space-y-2">
-            <Label>{t("merchants.furtherRules")}</Label>
-            <p className="text-xs text-slate">
-              {t("merchants.furtherRulesDesc")}
-            </p>
-            {rules.map((rule, i) => (
-              <div key={i} className="space-y-3 rounded-klein border border-border p-3">
-                <div className="flex items-center justify-between gap-2">
-                  <CategorySelect value={rule.category_id} onChange={(id) => updateRuleRow(i, { category_id: id })} allowNone />
-                  <Button variant="ghost" size="icon" onClick={() => void removeRuleRow(i)} aria-label={t("rules.delete")}>
-                    <Trash2 className="size-4 text-brick" />
-                  </Button>
+            <div className="flex items-center gap-1.5">
+              <Label>{t("merchants.furtherRules")}</Label>
+              <InfoTooltip text={t("merchants.furtherRulesDesc")} />
+            </div>
+            {rules.map((rule, i) => {
+              const update = (patch: Partial<DraftRule>) => setRules(rules.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+              return (
+                <div key={rule.id ?? `neu-${i}`} className="space-y-3 rounded-control border border-border p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <CategorySelect value={rule.category_id} onChange={(category_id) => update({ category_id })} allowNone />
+                    <Button variant="ghost" size="icon" onClick={() => setRules(rules.filter((_, j) => j !== i))} aria-label={t("rules.delete")}>
+                      <Trash2 className="size-4 text-subtle" />
+                    </Button>
+                  </div>
+                  <RuleConditionGroupsEditor groups={rule.groups} onChange={(groups) => update({ groups })} />
                 </div>
-                <RuleConditionGroupsEditor
-                  groups={rule.groups}
-                  onChange={(groups) => updateRuleRow(i, { groups })}
-                />
-              </div>
-            ))}
-            <Button variant="ghost" size="sm" onClick={addRuleRow}>
-              <Plus className="mr-1 size-4" /> {t("rules.title")}
+              );
+            })}
+            <Button variant="ghost" size="sm" className="-ml-2" onClick={() => setRules([...rules, { id: null, groups: [[newRuleCondition()]], category_id: categoryId }])}>
+              <Plus className="size-4" />
+              {t("merchants.addRule")}
             </Button>
           </div>
 
-          {isCurated && (
-            <Badge variant="outline" className="border-sage text-sage">
-              {t("merchants.becomesModified")}
-            </Badge>
+          {merchant && (
+            <label className="flex items-center justify-between gap-4 border-t border-border pt-4 text-sm text-ink">
+              {t("merchants.recognise")}
+              <Switch checked={active} onCheckedChange={setActive} />
+            </label>
           )}
         </div>
+
         <DialogFooter>
-          <Button variant="ghost" onClick={() => onOpenChange(false)}>
+          <Button variant="ghost" onClick={onClose}>
             {t("app:common.cancel")}
           </Button>
-          <Button onClick={() => void handleSave()} disabled={submitting || !displayName.trim()}>
+          <Button onClick={() => void handleSave()} disabled={submitting || !name.trim() || isUnsafe}>
             {t("app:common.save")}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Zeigt beim Tippen, welche Buchungen die Schreibweise trifft und ob sie schon zu einem anderen Händler gehört. */
+function AliasPreview({ draft, merchantId }: { draft: AliasDraft; merchantId?: number }) {
+  const { t } = useTranslation("kategorien");
+  const alias = useDebounced(draft, 300);
+  const value = alias.match_value.trim();
+  const { data } = useQuery({
+    queryKey: ["merchant-aliases", "preview", alias, merchantId],
+    queryFn: async () => ({ preview: await previewAliasMatches(alias), taken: await checkAliasCollisions(value, alias.match_field, merchantId) }),
+    enabled: value.length > 1,
+    gcTime: 0,
+  });
+  if (!data || value.length < 2) return null;
+  const { preview, taken } = data;
+  return (
+    <div className="space-y-1 rounded-control bg-fill px-3 py-2 text-xs text-subtle">
+      <p className="text-ink">{t("merchants.matchCount", { count: preview.count })}</p>
+      {preview.examples.map((example) => (
+        <p key={example.text} className="flex justify-between gap-3">
+          <span className="truncate">{example.text}</span>
+          <span className="num shrink-0">{example.count}</span>
+        </p>
+      ))}
+      {taken.length > 0 && <p className="text-ink">{t("merchants.collisionWarning", { merchants: taken.map((m) => m.merchantName).join(", ") })}</p>}
+    </div>
   );
 }

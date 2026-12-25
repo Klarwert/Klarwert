@@ -1,139 +1,129 @@
-# Klarwert – Installationsanleitung
+# Klarwert: Installation und erste Schritte
 
-Diese Anleitung richtet sich an alle, die **keine Programmier-Erfahrung** haben. Sie erklärt Schritt für Schritt, wie du Klarwert auf deinem Mac einrichtest und startest.
+Diese Anleitung braucht **keine Programmier-Erfahrung**.
 
-Klarwert ist eine **rein lokale** App: Es gibt kein Konto, kein Internet, keine Cloud. Alle deine Daten bleiben ausschließlich auf deinem Computer.
+## Installieren
 
----
+Lade Klarwert für dein System von **[klarwert.github.io/download](https://klarwert.github.io/download/)**.
 
-## Variante A: Fertige App verwenden (empfohlen)
+- **macOS:** Öffne die `.dmg`-Datei und zieh Klarwert in den Ordner „Programme“.
+- **Windows:** Öffne die Installationsdatei und folge den Schritten.
+- **Linux:** Mach die `.AppImage`-Datei ausführbar und starte sie.
 
-Falls dir eine fertige Installationsdatei zur Verfügung gestellt wurde:
+Beim ersten Start warnt dein System, weil Klarwert kein kostenpflichtiges Entwicklerzertifikat hat. Das ist nur einmal
+nötig:
 
-- **macOS:** Öffne die Datei mit der Endung `.dmg`, ziehe das Klarwert-Symbol in den Ordner „Programme" (Applications). Danach findest du Klarwert wie jede andere App im Launchpad oder Finder.
+- **macOS:** Versuch zuerst, Klarwert zu öffnen. Geh dann zu Systemeinstellungen → Datenschutz & Sicherheit und klick
+  unten auf „Dennoch öffnen“.
+- **Windows:** Klick auf „Weitere Informationen“ und dann auf „Trotzdem ausführen“.
 
-Da die App aktuell nicht mit einem offiziellen Apple-Entwicklerzertifikat signiert ist, zeigt macOS beim ersten Öffnen eventuell eine Warnung („Klarwert kann nicht geöffnet werden, da der Entwickler nicht verifiziert werden kann"). So öffnest du die App trotzdem:
+## Erste Schritte
 
-1. Rechtsklick (oder zwei Finger auf dem Trackpad) auf das Klarwert-Symbol im Programme-Ordner.
-2. „Öffnen" wählen.
-3. Im erscheinenden Dialog erneut „Öffnen" bestätigen.
+1. Trag deinen Namen ein. Zum Ausprobieren kannst du stattdessen **Beispieldaten** laden.
+2. Such deine Bank, deinen Broker oder deine bisherige App. Später findest du das unter **Vermögen → Hinzufügen**.
+3. Leg den **Wiederherstellungscode** ab, den Klarwert dir einmal zeigt: ausdrucken, als Datei speichern oder in den
+   Passwortmanager kopieren. Du brauchst ihn nur, wenn dein Rechner kaputtgeht, du umziehst oder ein Passwort vergisst.
+   Später findest du ihn unter Einstellungen → Sicherheit.
+4. Folge den Schritten für deine Bank. Danach siehst du unter **Übersicht**, was du hast und was diesen Monat noch
+   verfügbar ist.
 
-Das ist nur beim allerersten Start nötig.
+### Damit du danach nichts mehr tun musst
 
-Wenn du diese Variante nutzen kannst, kannst du den Rest dieser Anleitung überspringen und direkt zu **„Erste Schritte in der App"** weiter unten gehen.
+- **Bank verbinden:** Klick oben rechts auf den Pfeil (**Neue Daten holen**) und wähl deine Bank. Neue Buchungen kommen
+  dann von selbst.
+- **Zeitplan:** Direkt darunter stellst du ein, wann: mehrmals am Tag, täglich, wöchentlich oder nur auf Knopfdruck. War
+  Klarwert zu der Zeit geschlossen oder offline, holt es das beim nächsten Öffnen nach.
+- **Sofort aktualisieren:** Die beiden runden Pfeile oben rechts holen Buchungen, Kurse und neue Dateien auf einmal.
+- **Dateien von selbst einlesen:** Wähl im selben Fenster bei „Neue Dateien von selbst einlesen“ den Ordner „Downloads“.
+  Ab dann genügt es, den Kontoauszug bei der Bank herunterzuladen.
+- **Kurse:** Schalte sie auf der Seite **Depot** ein, dann bleiben sie nach demselben Zeitplan aktuell.
+- **Einmal korrigieren genügt:** Passt eine Kategorie nicht, ändere sie in der Buchung und wähl „Immer“.
 
----
+### Schneller ans Ziel
 
-## Variante B: App selbst aus dem Quellcode bauen
+- **⌘K** (Mac) oder **Strg+K** öffnet die Suche: Seiten, Konten, Kategorien, Händler, Beträge.
+- Klick in ein Diagramm, um die Buchungen dahinter zu sehen. „Zurück“ bringt dich an dieselbe Stelle.
+- Das kleine **i** neben einem Begriff erklärt ihn.
+- **⌘B** oder **Strg+B** klappt die Seitenleiste auf die Symbole ein.
+- Die **Farbwelt** und die Akzentfarbe wählst du unter Einstellungen → Allgemein.
 
-Falls dir keine fertige Installationsdatei vorliegt, sondern nur dieser Projektordner, folge diesen Schritten. Es sieht nach vielen Schritten aus, ist aber reines Copy-Paste – du musst den Inhalt der grauen Kästen nicht verstehen, nur abtippen bzw. einfügen.
+### Welcher Weg passt zu meiner Bank?
 
-### Voraussetzung: Terminal öffnen
+| Bank | Was du brauchst |
+|---|---|
+| DKB, C24, viele andere | einmalig etwa zehn Minuten für einen eigenen, kostenlosen Zugang bei Enable Banking |
+| comdirect | den kostenlosen API-Zugang aus dem Online-Banking, bei jedem Abruf eine TAN |
+| Scalable Capital | das Programm von Scalable, zu installieren im Terminal (macOS und Linux) |
+| alle anderen, auch Trade Republic | eine Export-Datei. Wo du sie findest, zeigt dir Klarwert Schritt für Schritt |
 
-Das „Terminal" ist ein Programm, mit dem man dem Mac Befehle als Text gibt.
+Du möchtest nichts verbinden? Bei jeder Bank steht auch der Weg über eine Datei. Alle Auswertungen funktionieren genauso.
 
-1. Drücke `Cmd + Leertaste`, tippe „Terminal" und drücke Enter.
-2. Ein schwarzes oder weißes Fenster mit Text öffnet sich – das ist das Terminal.
+## Wo liegen meine Daten?
 
-Alle folgenden grauen Kästen sind Befehle. Du kopierst sie (markieren, `Cmd + C`), klickst ins Terminal-Fenster und fügst sie ein (`Cmd + V`), dann drückst du **Enter**. Warte, bis der Befehl fertig ist (der Cursor blinkt wieder am Zeilenanfang), bevor du den nächsten eingibst.
+In einer verschlüsselten Datei auf deinem Rechner. Den Schlüssel verwahrt der Schlüsselbund deines Systems, du merkst davon
+nichts. Kopiert jemand die Datei, kann er sie nicht lesen.
 
-### Schritt 1: Node.js installieren
+Klarwert legt jeden Tag eine Sicherung in `Dokumente/Klarwert/Backups` an, ebenfalls verschlüsselt. Es behält die zehn
+neuesten und aus jedem der letzten zwölf Monate eine. Unter Einstellungen → **Daten & App** kannst du:
 
-Node.js ist eine Basis-Software, die Klarwert zum Bauen braucht.
+- eine **zweite Kopie** in einen eigenen Ordner legen lassen, zum Beispiel in deine Cloud oder auf einen USB-Stick,
+- eine **Sicherung zurückholen**,
+- alles in **eine Datei** speichern (auf Wunsch mit Passwort) oder als Tabellen für Excel.
 
-1. Öffne [https://nodejs.org](https://nodejs.org) in deinem Browser.
-2. Lade die empfohlene Version herunter (großer grüner Button, „LTS").
-3. Öffne die heruntergeladene Datei und folge dem Installationsassistenten (immer „Weiter"/„Fortfahren" klicken).
+Zugangsdaten für Bankverbindungen sind in keiner Sicherung enthalten. Auf einem neuen Rechner verbindest du deine Banken
+deshalb neu.
 
-Prüfen, ob es geklappt hat – gib im Terminal ein:
+### Klarwert mit einem Passwort sperren
 
-```
-node -v
-```
+Unter Einstellungen → **Sicherheit** kannst du ein App-Passwort festlegen. Dann kommt auch an deinem angemeldeten Rechner
+niemand an deine Daten. Klarwert sperrt sich nach einer Pause von selbst, sofort geht es mit **⌘L** oder **Strg+L**.
 
-Es sollte eine Versionsnummer erscheinen (z. B. `v22.0.0`). Falls stattdessen „command not found" kommt, starte den Mac einmal neu und versuche es erneut.
+Passwort vergessen? Dann hilft der Wiederherstellungscode. **Ohne Passwort und ohne Code kommt niemand mehr an die Daten,
+auch wir nicht.**
 
-### Schritt 2: Rust installieren
+### Auf einen neuen Rechner umziehen
 
-Rust ist die zweite Basis-Software (für den technischen App-Kern).
+1. Kopier eine Sicherung aus `Dokumente/Klarwert/Backups` in denselben Ordner auf dem neuen Rechner.
+2. Wähl dort unter Einstellungen → Daten & App → **Sicherung zurückholen** die Datei aus.
+3. Gib den Wiederherstellungscode vom alten Rechner ein.
 
-Kopiere diesen Befehl komplett in dein Terminal und drücke Enter:
+## Klarwert wieder entfernen
 
-```
-curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-```
+Einstellungen → Daten & App → **Klarwert zurücksetzen oder entfernen**. Du entscheidest:
 
-Es erscheint eine Frage im Terminal – tippe einfach `1` und drücke Enter (Standard-Installation).
+- **Von vorn anfangen:** löscht deine Daten, die App bleibt.
+- **App entfernen, Daten behalten:** Installierst du Klarwert später wieder, ist alles da.
+- **Alles restlos löschen:** Datenbank, Sicherungen, Zugangsdaten, Einstellungen und Zwischenspeicher. Vorher zeigt Klarwert
+  jeden Ordner, der gelöscht wird.
 
-Wenn das fertig ist, schließe das Terminal-Fenster komplett und öffne es neu (wichtig, sonst funktioniert der nächste Schritt nicht).
+Unter Windows fragt auch die Deinstallation danach. Zieh die App unter macOS nicht einfach in den Papierkorb, wenn deine
+Daten mit weg sollen: Das System löscht dann nur das Programm.
 
-### Schritt 3: In den Projektordner wechseln
+Wer das Terminal kennt, kann auch so alles löschen, zum Beispiel wenn die App nicht mehr startet:
 
-Im neuen Terminal-Fenster, kopiere folgenden Befehl (er führt dich in den Klarwert-Ordner):
+| System | Befehl |
+|---|---|
+| macOS | `/Applications/Klarwert.app/Contents/MacOS/klarwert --delete-all-data` |
+| Windows (PowerShell) | `& "$env:LOCALAPPDATA\Klarwert\klarwert.exe" --delete-all-data --yes` |
+| Linux | `klarwert --delete-all-data` |
 
-```
-cd /Users/aj/projekte/Klarwert
-```
+Unter macOS und Linux listet Klarwert auf, was es löscht, und fragt nach. **Unter Windows löscht der Befehl sofort und ohne
+Meldung.** Mit `--keep-documents` bleiben Sicherungen und Exporte erhalten.
 
-*(Falls du den Ordner an eine andere Stelle verschoben hast, passe den Pfad entsprechend an – am einfachsten: Ordner im Finder öffnen, dann `cd ` im Terminal eintippen, ein Leerzeichen, und den Ordner per Drag & Drop aus dem Finder ins Terminal ziehen.)*
+## Wenn etwas nicht klappt
 
-### Schritt 4: Abhängigkeiten installieren
+- **Mein Mac fragt nach einem Passwort:** Dann ist dein Schlüsselbund gesperrt. Gemeint ist das Passwort, mit dem du dich
+  am Mac anmeldest. Klarwert hat nur dann ein eigenes Passwort, wenn du unter Einstellungen → Sicherheit eins festgelegt hast.
+- **„Der Schlüssel fehlt“:** Gib den Wiederherstellungscode ein oder lade die Datei, in der du ihn gespeichert hast. Auf einem
+  neuen Rechner klickst du beim ersten Start auf „Ich habe schon eine Sicherung“.
+- **Die Bankverbindung ist abgelaufen:** Banken verlangen alle paar Monate eine neue Anmeldung. Klick oben auf das
+  Aktualisieren-Symbol und dann auf „Erneuern“.
+- **comdirect lässt sich nicht abrufen:** Melde dich einmal normal auf der Website von comdirect an, danach hebst du die
+  Sperre in Klarwert mit einem Klick auf.
+- **Der Kontoauszug wird nicht erkannt:** Klarwert fragt dich dann, was in welcher Spalte steht, und merkt sich das. Ein PDF geht
+  nicht, du brauchst CSV oder Excel.
+- **Eine Anleitung stimmt nicht mehr:** Klick darin auf „Stimmt etwas nicht?“.
+- **Etwas anderes:** Links unten auf **Feedback** klicken, bitte ohne echte Kontodaten. Zum Absenden brauchst du ein kostenloses
+  GitHub-Konto.
 
-```
-npm install
-```
-
-Das dauert ein bis zwei Minuten. Es werden viele Zeilen Text durchlaufen – das ist normal.
-
-### Schritt 5: Klarwert bauen
-
-```
-npm run tauri build
-```
-
-Dieser Schritt dauert **deutlich länger** (oft 5–15 Minuten je nach Mac), da hier die eigentliche App zusammengebaut wird. Lass das Terminal einfach offen und warte, bis wieder eine normale Eingabezeile erscheint.
-
-### Schritt 6: Die fertige App finden
-
-Nach erfolgreichem Bau liegt die fertige App hier:
-
-```
-src-tauri/target/release/bundle/macos/Klarwert.app
-```
-
-Ziehe diese `Klarwert.app`-Datei per Drag & Drop in deinen „Programme"-Ordner (Applications). Ab jetzt kannst du Klarwert wie jede andere App öffnen (Launchpad, Spotlight-Suche mit `Cmd + Leertaste` und „Klarwert" tippen).
-
-Falls macOS beim ersten Start eine Sicherheitswarnung zeigt, folge den Schritten unter **Variante A** weiter oben (Rechtsklick → Öffnen).
-
----
-
-## Erste Schritte in der App
-
-Beim allerersten Start führt dich Klarwert durch eine kurze Einrichtung:
-
-1. **Willkommen** – kurzer Infotext, dann „Los geht's".
-2. **Wer bist du?** – trage deinen Namen ein (weitere Haushaltsmitglieder kannst du über „+ weitere Person" ergänzen) und wähle deine Währung (Standard: Euro).
-3. **Konto anlegen** – lege dein erstes Bankkonto oder einen Vermögenswert (z. B. Bargeld) an.
-
-Danach landest du in der App. Über die linke Seitenleiste erreichst du:
-
-- **Vermögen** – deine Konten, Kontostände und Vermögensentwicklung.
-- **Transaktionen** – alle Buchungen, durchsuchbar und filterbar.
-
-Weitere Bereiche (Übersicht, Kategorien, Verträge, Budgets, Steuer, Rechner) sind in der aktuellen Version als „folgt später" gekennzeichnet – die App wird schrittweise erweitert.
-
-### Kontoauszug importieren
-
-Auf der Seite **Vermögen** kannst du bei einem Konto auf „Neuer Import" klicken (oder direkt beim Anlegen eines Kontos „Mit Import" wählen), um eine CSV- oder Excel-Datei deiner Bank hochzuladen. Klarwert erkennt viele gängige deutsche Banken automatisch (Sparkasse, ING, DKB, comdirect, Commerzbank, Volksbank/GLS, N26, Trade Republic). Bei anderen Banken hilft dir ein Assistent, die Spalten der Datei zuzuordnen.
-
-### Wo liegen meine Daten?
-
-Alle Daten speichert Klarwert in einer einzigen Datei auf deinem Mac, nicht im Internet. Ein Backup dieser Datei (Funktion folgt in einer späteren Version) reicht, um alles zu sichern.
-
----
-
-## Bei Problemen
-
-- **„command not found" im Terminal:** Terminal schließen, neu öffnen, Befehl erneut versuchen.
-- **Build bricht mit einer roten Fehlermeldung ab:** Meist hilft es, `npm install` (Schritt 4) erneut auszuführen und danach `npm run tauri build` (Schritt 5) zu wiederholen.
-- **App lässt sich nicht öffnen („nicht verifizierter Entwickler"):** Siehe Hinweis unter „Variante A" (Rechtsklick → Öffnen).
+Du willst Klarwert selbst bauen? Das steht in [CONTRIBUTING.md](CONTRIBUTING.md).

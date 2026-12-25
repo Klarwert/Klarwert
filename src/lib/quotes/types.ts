@@ -1,86 +1,63 @@
+import type { AssetClass } from "@/db/types";
+
 /**
- * Core types and interface for the price data abstraction layer (D3).
+ * Kursabruf. Ab Werk ausgeschaltet, der Nutzer schaltet ihn bewusst ein.
  *
- * Design principles:
- * - Standardmäßig deaktiviert – the user must explicitly opt in.
- * - Only ISIN/ticker symbols are ever sent to external providers, NEVER amounts or
- *   portfolio sizes. This is enforced at this layer by contract.
- * - One price per ISIN per day is cached locally in depot_prices.
- * - Rate limits and bundling are the responsibility of each provider.
+ * An den Anbieter gehen nur ISIN, Kurssymbol, der offizielle Name eines Wertpapiers und was jemand
+ * in die Wertpapiersuche tippt, niemals Stückzahlen, Beträge oder Kontodaten.
  */
 
 export type PriceProviderId = "yahoo" | "alpaca" | "manual";
 
-export interface Quote {
-  /** ISIN or ticker as requested */
-  identifier: string;
-  /** ISO date string YYYY-MM-DD */
-  date: string;
-  /** Closing price in fractional EUR (or native currency) * 100 = cents. */
-  priceCents: number;
-  /** ISO 4217 currency code as returned by the provider */
+export interface QuoteRequest {
+  /** ISIN, bei Kryptowährungen das Kürzel (z. B. BTC) */
+  isin: string;
+  /** Bereits bekanntes Kurssymbol, erspart die Suche */
+  symbol: string | null;
+  /** Gewünschte Währung. Klarwert rechnet nicht um, Kurse in anderer Währung werden verworfen. */
   currency: string;
-  /** Which provider returned this quote */
-  source: PriceProviderId;
 }
 
-export interface PriceProviderConfig {
-  id: PriceProviderId;
-  label: string;
-  description: string;
-  requiresApiKey: boolean;
-  apiKeyLabel?: string;
-  privacyNote: string;
+export interface Quote {
+  /** yyyy-MM-dd */
+  date: string;
+  priceCents: number;
 }
 
-/**
- * The only contract that all price providers must fulfil.
- * Implementations must NOT include account sizes, portfolio values, or user data.
- */
+export interface QuoteSeries {
+  symbol: string;
+  currency: string;
+  name: string | null;
+  assetClass: AssetClass;
+  quotes: Quote[];
+  /** Ausschüttungen je Stück am Tag des Dividendenabschlags */
+  dividends: Quote[];
+  /** Börsenzeit des neuesten Kurses als ISO-Zeitstempel */
+  quotedAt: string | null;
+}
+
+/** Treffer der Wertpapiersuche */
+export interface SecurityMatch {
+  /** ISIN, wenn danach gesucht wurde, sonst das Kurssymbol */
+  isin: string;
+  name: string;
+  symbol: string;
+  assetClass: AssetClass;
+}
+
+/** 'not_found': kein passendes Listing. 'unavailable': Dienst antwortet nicht oder drosselt. */
+export type QuoteFailure = "not_found" | "unavailable";
+
+export class QuoteError extends Error {
+  constructor(readonly reason: QuoteFailure, detail: string) {
+    super(detail);
+  }
+}
+
 export interface PriceProvider {
   readonly id: PriceProviderId;
-  /**
-   * Fetch latest closing prices for a list of identifiers (ISINs or tickers).
-   * The provider should batch all requests. It must rate-limit itself.
-   * Returns an empty array on network failure – never throws.
-   */
-  fetchLatest(identifiers: string[]): Promise<Quote[]>;
-  /**
-   * Fetch historical prices for a single identifier between two dates.
-   * Dates are ISO strings YYYY-MM-DD, inclusive on both ends.
-   */
-  fetchHistory(identifier: string, from: string, to: string): Promise<Quote[]>;
+  /** Tageskurse ab `from` bis heute, einschließlich des aktuellen Kurses. Wirft `QuoteError`. */
+  load(request: QuoteRequest, from: string): Promise<QuoteSeries>;
+  /** Sucht nach Name, ISIN oder Kürzel. Fehlt, wenn der Anbieter keine Suche hat. */
+  search?(query: string, currency: string): Promise<SecurityMatch[]>;
 }
-
-export const PROVIDER_METADATA: Record<PriceProviderId, PriceProviderConfig> = {
-  yahoo: {
-    id: "yahoo",
-    label: "Yahoo Finance",
-    description:
-      "Kostenlos, keine Registrierung. Nutzt den öffentlichen Yahoo Finance Datendienst " +
-      "(dieselben Endpunkte wie das Open-Source yfinance Python-Paket).",
-    requiresApiKey: false,
-    privacyNote:
-      "An Yahoo Finance werden ausschließlich Wertpapier-Kennungen (ISIN/Ticker) übertragen – " +
-      "keine Stückzahlen, keine Kurswerte aus deinem Portfolio, keine Kontoverbindungen.",
-  },
-  alpaca: {
-    id: "alpaca",
-    label: "Alpaca Markets",
-    description:
-      "Echtzeit- und Historische Kursdaten. Erfordert einen kostenlosen Alpaca-Account " +
-      "und API Key/Secret (BYOA – Bring Your Own Account).",
-    requiresApiKey: true,
-    apiKeyLabel: "Alpaca API Key & Secret",
-    privacyNote:
-      "An Alpaca Markets werden ausschließlich Ticker-Symbole übertragen – " +
-      "keine Stückzahlen, keine Kontodaten. Alpaca speichert API-Nutzungsdaten gemäß ihrer Datenschutzerklärung.",
-  },
-  manual: {
-    id: "manual",
-    label: "Manuelle Eingabe",
-    description: "Kein Netzwerkzugriff. Kurse werden ausschließlich manuell gepflegt.",
-    requiresApiKey: false,
-    privacyNote: "Kein Netzwerkzugriff. Keine Daten verlassen das Gerät.",
-  },
-};

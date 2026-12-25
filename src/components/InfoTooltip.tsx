@@ -1,19 +1,25 @@
 import { Info } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 
-interface InfoTooltipProps {
-  label: string;
-}
-
-export function InfoTooltip({ label }: InfoTooltipProps) {
+/** Kleines „i“ neben einem Begriff. Erklärt beim Zeigen oder mit der Tabulatortaste, ohne Platz zu belegen. */
+export function InfoTooltip({ text, className }: { text: string; className?: string }) {
+  const { t } = useTranslation("app");
   return (
-    <Tooltip>
+    <Tooltip delayDuration={150}>
       <TooltipTrigger asChild>
-        <span className="inline-flex size-5 items-center justify-center rounded-full text-slate" tabIndex={0}>
+        <button
+          type="button"
+          aria-label={t("common.explain")}
+          // Im Formular soll das Symbol weder absenden noch das Feld daneben auslösen.
+          onClick={(e) => e.preventDefault()}
+          className={cn("inline-flex size-4 shrink-0 cursor-help items-center justify-center rounded-full text-subtle/70 transition-colors hover:text-ink focus-visible:text-ink", className)}
+        >
           <Info className="size-3.5" />
-        </span>
+        </button>
       </TooltipTrigger>
-      <TooltipContent className="max-w-[240px] text-xs">{label}</TooltipContent>
+      <TooltipContent className="max-w-[280px] whitespace-pre-line text-xs leading-relaxed">{text}</TooltipContent>
     </Tooltip>
   );
 }

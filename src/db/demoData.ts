@@ -24,7 +24,9 @@
  *   Vertragserkennung (detectRecurringPatterns()).
  */
 import { getDb, runInTransaction } from "@/db/client";
+import { toIsoDate } from "@/lib/dates";
 import type Database from "@tauri-apps/plugin-sql";
+import { seedDemoDepot } from "@/db/demoDepot";
 import { createPerson } from "@/db/repositories/persons";
 import { createAsset } from "@/db/repositories/assets";
 import { createSparzweck } from "@/db/repositories/sparzwecke";
@@ -37,10 +39,6 @@ import { runPipelineForTransactions } from "@/lib/pipeline";
 import { detectRecurringPatterns } from "@/lib/contractDetection";
 
 const HISTORY_MONTHS = 6;
-
-function isoDate(d: Date): string {
-  return d.toISOString().slice(0, 10);
-}
 
 /** Zufälliges Datum innerhalb eines Kalendermonats (relativ zu `anchor`, `monthsAgo` Monate zurück), auf den heutigen Tag begrenzt. */
 function randomDayInMonth(anchor: Date, monthsAgo: number, day?: number): Date {
@@ -68,7 +66,7 @@ interface DraftTransaction {
 }
 
 async function insertTransaction(db: Database, t: DraftTransaction): Promise<number> {
-  const bookingDateIso = isoDate(t.bookingDate);
+  const bookingDateIso = toIsoDate(t.bookingDate);
   const fingerprint = normalizeFingerprint(bookingDateIso, t.amountCents, t.counterparty);
   const externalId = `DEMO-${t.assetId}-${bookingDateIso}-${Math.round(Math.random() * 1e9)}`;
   const res = await db.execute(
@@ -138,36 +136,10 @@ export async function seedDemoData(): Promise<void> {
     });
 
     // Sparzweck + Verknüpfung mit dem Tagesgeldkonto (zeigt Sparzweck-Fortschritt/Vermögen-Widget).
-    const notgroschenId = await createSparzweck({ name: "Notgroschen", color: "#2f6b63", target_cents: 1_000_000 });
+    const notgroschenId = await createSparzweck({ name: "Notgroschen", color: "#4faa88", target_cents: 1_000_000 });
     await db.execute("update assets set default_sparzweck_id = $1 where id = $2", [notgroschenId, tagesgeldId]);
 
-    // --- Depot-Positionen mit Kurshistorie (testet die neue depotValueAt()-Bewertung end-to-end:
-    // Wert = Stückzahl × jüngster Kurs <= heute, siehe networth.ts). Einstandskurs bewusst niedriger
-    // als der aktuelle Kurs, um Gewinn/Verlust-Anzeige in DepotPositionList sichtbar zu machen.
-    const depotPositions = [
-      { isin: "IE00B4L5Y983", name: "iShares Core MSCI World UCITS ETF", shares: "42.5", purchaseCents: 6800, currentCents: 8950 },
-      { isin: "IE00B5BMR087", name: "iShares Core S&P 500 UCITS ETF", shares: "18", purchaseCents: 42000, currentCents: 49500 },
-      { isin: "DE0007164600", name: "SAP SE", shares: "10", purchaseCents: 11000, currentCents: 10200 },
-    ];
-    for (const pos of depotPositions) {
-      await db.execute(
-        `insert into depot_positions (asset_id, isin, name, shares_amount, purchase_price_cents, currency)
-         values ($1, $2, $3, $4, $5, 'EUR')`,
-        [depotId, pos.isin, pos.name, pos.shares, pos.purchaseCents],
-      );
-      // Ein Kursverlauf über die letzten Wochen (linear zwischen Einstand und aktuellem Kurs), damit
-      // die Depot-Zeitreihe im Vermögen-Chart nicht als Sprung, sondern als Verlauf erscheint.
-      const priceSteps = 6;
-      for (let i = 0; i <= priceSteps; i += 1) {
-        const stepDate = new Date(today);
-        stepDate.setDate(stepDate.getDate() - (priceSteps - i) * 14);
-        const priceCents = Math.round(pos.purchaseCents + ((pos.currentCents - pos.purchaseCents) * i) / priceSteps);
-        await db.execute(
-          "insert into depot_prices (isin, date_str, price_cents, currency) values ($1, $2, $3, 'EUR') on conflict(isin, date_str) do update set price_cents = excluded.price_cents",
-          [pos.isin, isoDate(stepDate), priceCents],
-        );
-      }
-    }
+    await seedDemoDepot(depotId, toIsoDate(today), db);
 
     // Kategorie-IDs für die Positionen, die die Händler-DB nicht generisch erkennen kann.
     const catMiete = await getCategoryIdByTemplateKey("wohnen.miete_wohngeld");
@@ -190,7 +162,7 @@ export async function seedDemoData(): Promise<void> {
           assetId: girokontoId,
           bookingDate: randomDayInMonth(today, monthsAgo, 1),
           counterparty: "Musterfirma GmbH",
-          purpose: "Gehalt " + isoDate(randomDayInMonth(today, monthsAgo, 1)).slice(0, 7),
+          purpose: "Gehalt " + toIsoDate(randomDayInMonth(today, monthsAgo, 1)).slice(0, 7),
           amountCents: 320000,
           categoryId: catGehalt,
           categorizationSource: catGehalt ? "manual" : "none",
@@ -421,8 +393,8 @@ export async function seedDemoData(): Promise<void> {
       await createBudget({ category_id: catLebensmittel, limit_cents: 60000, period_type: "month" });
     }
     await createCollection({ name: "Urlaub Ostsee 2026", is_goal: true, target_cents: 150000, status: "active" });
-    await createTag("Haushalt", "#7aa662");
-    await createTag("Kind", "#c9a44f");
+    await createTag("Haushalt", "#7ca05a");
+    await createTag("Kind", "#c4932c");
 
     // --- Kategorisierung & Vertragserkennung über die echte Pipeline laufen lassen ---
     const allIds = [...girokontoTxIds, ...tagesgeldTxIds];
@@ -442,5 +414,10 @@ export async function seedDemoData(): Promise<void> {
   );
   for (const { id, balance } of balances) {
     await db.execute("update assets set last_confirmed_balance_cents = $1 where id = $2", [balance, id]);
+    await db.execute(
+      `insert into value_history (asset_id, valued_at, value_cents, source)
+       select asset_id, date(min(booking_date), '-1 day'), 0, 'anchor' from transactions where asset_id = $1 group by asset_id`,
+      [id],
+    );
   }
 }

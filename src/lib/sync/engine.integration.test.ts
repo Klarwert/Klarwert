@@ -1,0 +1,207 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { getDb, __setTestDatabase } from "@/db/client";
+import { resetDatabase } from "@/db/migrate";
+import { createAsset, listAssets } from "@/db/repositories/assets";
+import { getBankConnection, listBankConnections } from "@/db/repositories/bankConnections";
+import { listDepotPositions } from "@/db/repositories/depot";
+import { getCurrentBalances } from "@/db/repositories/networth";
+import { setSetting } from "@/db/repositories/settings";
+import { createSqliteTestDatabase } from "@/test/sqliteTestDb";
+import { disconnect, saveConnection, suggestChoices, type PendingConnection } from "./connect";
+import { getSyncSchedule, isDueForAutoSync, isWaitingForTan, runAutoSync, saveSyncSchedule, syncConnection } from "./engine";
+import { deleteAllSecrets, readVault, updateVault, __resetVaultCache } from "./vault";
+
+/** Nativer Teil im Speicher: Schlüsselbund und das Programm `sc`. */
+interface NativeState {
+  vault: string | null;
+  credential: string[];
+  cli: Record<string, unknown>;
+  exitCode: number;
+}
+const native = vi.hoisted((): NativeState => ({ vault: null, credential: ["", ""], cli: {}, exitCode: 0 }));
+
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: (command: string, args: Record<string, unknown>) => {
+    switch (command) {
+      case "vault_get":
+        return Promise.resolve(native.vault);
+      case "vault_set":
+        native.vault = args.value as string;
+        return Promise.resolve(null);
+      case "vault_delete":
+        native.vault = null;
+        return Promise.resolve(null);
+      case "get_api_credential":
+        return Promise.resolve(native.credential);
+      case "set_api_credential":
+        native.credential = [args.key as string, args.secret as string];
+        return Promise.resolve(null);
+      case "scalable_cli": {
+        const body =
+          native.exitCode === 0
+            ? { ok: true, data: { portfolio_id: "P1", result: native.cli[args.command as string] ?? {} } }
+            : { ok: false, error: { code: "no_session", message: "No active session." } };
+        return Promise.resolve({ exit_code: native.exitCode, stdout: JSON.stringify(body), stderr: "" });
+      }
+      default:
+        return Promise.reject(new Error(`Unerwarteter Aufruf: ${command}`));
+    }
+  },
+}));
+
+const scalable: PendingConnection = {
+  provider: "scalable",
+  name: "Scalable Capital",
+  config: {},
+  validUntil: null,
+  accounts: [
+    { externalId: "P1:depot", name: "Scalable Depot", iban: null, kind: "depot", currency: "EUR" },
+    { externalId: "P1:cash", name: "Scalable Verrechnungskonto", iban: null, kind: "cash", currency: "EUR" },
+  ],
+};
+
+beforeEach(async () => {
+  native.vault = null;
+  native.credential = ["", ""];
+  native.exitCode = 0;
+  native.cli = {
+    cash: { cash_balance: 500 },
+    holdings: { items: [{ isin: "US0378331005", name: "Apple", security_type: "STOCK", quantity: 2, fifo_price: 150, valuation: 400, valuation_currency: "EUR" }] },
+    transactions: { items: [{ id: "t1", cash_transaction_type: "DEPOSIT", amount: 500, currency: "EUR", status: "SETTLED", last_event_datetime: "2026-03-09T10:00:00Z", description: "Einzahlung" }] },
+  };
+  __resetVaultCache();
+  __setTestDatabase(createSqliteTestDatabase());
+  await resetDatabase();
+});
+
+async function connectScalable(): Promise<number> {
+  const { choices } = await suggestChoices(scalable);
+  return saveConnection(scalable, choices, []);
+}
+
+describe("Bank verbinden", () => {
+  it("legt Konten an, füllt sie und meldet beim zweiten Abruf nichts Neues", async () => {
+    const id = await connectScalable();
+    expect(await syncConnection(id)).toMatchObject({ transactionsNew: 1, error: null });
+    expect(await syncConnection(id)).toMatchObject({ transactionsNew: 0, corrections: [], error: null });
+
+    const assets = await listAssets();
+    const depot = assets.find((a) => a.account_type === "depot")!;
+    const cash = assets.find((a) => a.account_type === "giro")!;
+    expect((await getCurrentBalances([cash])).get(cash.id)).toBe(50_000);
+    expect(await listDepotPositions(depot.id)).toEqual([expect.objectContaining({ isin: "US0378331005" })]);
+    expect((await getBankConnection(id))?.status).toBe("active");
+  });
+
+  it("schlägt ein vorhandenes Konto mit derselben IBAN vor", async () => {
+    const assetId = await createAsset({ name: "Giro", kind: "account", account_type: "giro", iban: "DE02 1203 0000 0000 2020 51", owner_ids: [] });
+    const { choices } = await suggestChoices({
+      ...scalable,
+      provider: "enable_banking",
+      accounts: [
+        { externalId: "a", name: "Girokonto", iban: "de02120300000000202051", kind: "cash", currency: "EUR" },
+        { externalId: "b", name: "Tagesgeld", iban: null, kind: "cash", currency: "EUR" },
+      ],
+    });
+    expect(choices.a).toEqual({ mode: "existing", assetId });
+    expect(choices.b).toMatchObject({ mode: "new", accountType: "tagesgeld" });
+  });
+
+  it("bietet Konten einer anderen Verbindung nicht noch einmal an, der eigenen schon", async () => {
+    const id = await connectScalable();
+    expect((await suggestChoices(scalable)).available).toEqual([]);
+    const renewed = await suggestChoices(scalable, id);
+    expect(renewed.available).toHaveLength(2);
+    expect(Object.values(renewed.choices).every((c) => c.mode === "existing")).toBe(true);
+  });
+
+  it("behält Konten und Buchungen beim Trennen, entfernt aber die Zugangsdaten", async () => {
+    const id = await connectScalable();
+    await syncConnection(id);
+    await updateVault((vault) => ({ ...vault, sessions: { [String(id)]: "geheim" } }));
+    await disconnect(id);
+    expect(await listBankConnections()).toEqual([]);
+    expect((await readVault()).sessions).toEqual({});
+    const db = await getDb();
+    expect((await db.select<{ n: number }[]>("select count(*) as n from transactions where is_deleted = 0"))[0].n).toBe(1);
+  });
+
+  it("löscht beim Zurücksetzen alle Geheimnisse", async () => {
+    await updateVault((vault) => ({ ...vault, sessions: { "1": "geheim" } }));
+    native.credential = ["key", "secret"];
+    await deleteAllSecrets();
+    expect(native.vault).toBeNull();
+    expect(native.credential).toEqual(["", ""]);
+  });
+});
+
+describe("Fehler beim Abruf", () => {
+  it("merkt sich eine abgelaufene Anmeldung und ruft sie nicht weiter automatisch ab", async () => {
+    const id = await connectScalable();
+    native.exitCode = 20;
+    expect((await syncConnection(id))?.error?.code).toBe("session_expired");
+    const connection = (await getBankConnection(id))!;
+    expect(connection.status).toBe("expired");
+    expect(isDueForAutoSync(connection, await getSyncSchedule(), new Date(Date.now() + 1e12))).toBe(false);
+  });
+
+  it("schreibt keine halben Daten, wenn die Bank nichts liefert", async () => {
+    const id = await connectScalable();
+    native.exitCode = 20;
+    await syncConnection(id);
+    const db = await getDb();
+    expect((await db.select<{ n: number }[]>("select count(*) as n from transactions"))[0].n).toBe(0);
+  });
+
+  it("meldet, wenn alle verknüpften Konten gelöscht wurden", async () => {
+    const id = await connectScalable();
+    const db = await getDb();
+    await db.execute("update assets set is_deleted = 1");
+    expect((await syncConnection(id))?.error?.code).toBe("no_accounts");
+  });
+});
+
+describe("Automatik", () => {
+  it("lässt sich abschalten", async () => {
+    await connectScalable();
+    await setSetting("sync_interval", "off");
+    expect((await runAutoSync()).banks).toEqual([]);
+  });
+
+  it("holt zur geplanten Zeit ab und eine verpasste Zeit nach", async () => {
+    const id = await connectScalable();
+    await saveSyncSchedule({ interval: "daily", time: "18:00", weekday: 1 });
+    const day = 86_400_000;
+    const evening = new Date();
+    evening.setHours(18, 0, 0, 0);
+
+    expect((await runAutoSync()).banks).toHaveLength(1);
+    expect((await runAutoSync()).banks).toEqual([]);
+    const { last_sync_at } = (await getBankConnection(id))!;
+    const next = new Date(evening.getTime() + (Date.parse(last_sync_at!) < evening.getTime() ? 0 : day));
+    expect((await runAutoSync(new Date(next.getTime() - 60_000))).banks).toEqual([]);
+    expect((await runAutoSync(new Date(next.getTime() + 3 * day))).banks).toHaveLength(1);
+  });
+
+  it("fragt nach einem Fehler nicht jede Minute noch einmal", async () => {
+    await connectScalable();
+    native.exitCode = 1;
+    const now = Date.now();
+    expect((await runAutoSync(new Date(now))).banks).toHaveLength(1);
+    expect((await runAutoSync(new Date(now + 60_000))).banks).toEqual([]);
+    native.exitCode = 0;
+    const [result] = (await runAutoSync(new Date(now + 31 * 60_000))).banks;
+    expect(result.error).toBeNull();
+  });
+
+  it("ruft comdirect nie von selbst ab, erinnert aber daran", async () => {
+    const id = await connectScalable();
+    await syncConnection(id);
+    const schedule = await getSyncSchedule();
+    const connection = { ...(await getBankConnection(id))!, provider: "comdirect" as const };
+    const later = (days: number) => new Date(Date.now() + days * 86_400_000);
+    expect(isDueForAutoSync(connection, schedule, later(30))).toBe(false);
+    expect(isWaitingForTan(connection, schedule, new Date())).toBe(false);
+    expect(isWaitingForTan(connection, schedule, later(8))).toBe(true);
+  });
+});

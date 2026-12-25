@@ -1,3 +1,4 @@
+import i18n from "@/i18n";
 import { useState } from "react";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -76,7 +77,7 @@ export function CategorySelect({ value, onChange, placeholder, allowNone = true,
           if (value.toLowerCase().includes(search.toLowerCase())) return 1;
           return 0;
         }}>
-          <CommandInput placeholder="Suchen..." />
+          <CommandInput placeholder={i18n.t("app:common.search")} />
           <CommandList className="max-h-[300px] overflow-y-auto" onWheel={(e) => e.stopPropagation()}>
             <CommandEmpty>Keine Kategorie gefunden.</CommandEmpty>
             

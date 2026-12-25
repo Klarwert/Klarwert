@@ -42,6 +42,17 @@ export async function undoBulkFieldUpdate(payload: BulkFieldUpdatePayload): Prom
   }
 }
 
+/** Erlaubte Tabellen und Spalten. Der gespeicherte Verlauf darf nie bestimmen, wo gelöscht wird. */
+const JOIN_TABLES = {
+  transaction_tags: ["transaction_id", "tag_id"],
+  collection_transactions: ["collection_id", "transaction_id"],
+} as const;
+
+function assertJoin(table: string, ...columns: string[]): void {
+  const allowed: readonly string[] | undefined = table in JOIN_TABLES ? JOIN_TABLES[table as keyof typeof JOIN_TABLES] : undefined;
+  if (!allowed || !columns.every((c) => allowed.includes(c))) throw new Error("Dieser Schritt lässt sich nicht rückgängig machen.");
+}
+
 export interface BulkJoinAddPayload {
   table: "transaction_tags" | "collection_transactions";
   parentColumn: string;
@@ -76,6 +87,7 @@ export async function applyBulkJoinAdd(
 }
 
 export async function undoBulkJoinAdd(payload: BulkJoinAddPayload): Promise<void> {
+  assertJoin(payload.table, payload.parentColumn, payload.childColumn);
   const db = await getDb();
   for (const row of payload.rows) {
     await db.execute(

@@ -1,6 +1,30 @@
+import { format } from "date-fns";
+/**
+ * Kalendertag eines Zeitpunkts in der Zeitzone des Nutzers. Nicht `toISOString()` verwenden: das
+ * rechnet in UTC, östlich von Greenwich würde aus der lokalen Mitternacht der Vortag.
+ */
+export function toIsoDate(date: Date): string {
+  return format(date, "yyyy-MM-dd");
+}
+
+/** Zeitpunkt aus der Datenbank. SQLites `datetime('now')` liefert UTC ohne es dazuzuschreiben. */
+export function parseTimestamp(timestamp: string): Date {
+  return new Date(/[zZ]|[+-]\d{2}:\d{2}$/.test(timestamp) || timestamp.length === 10 ? timestamp : `${timestamp.replace(" ", "T")}Z`);
+}
+
+/** Kalendertag eines gespeicherten Zeitpunkts, wie der Nutzer ihn erlebt hat. */
+export function timestampToIsoDate(timestamp: string): string {
+  return toIsoDate(parseTimestamp(timestamp));
+}
+
+/** Uhrzeit eines gespeicherten Zeitpunkts, z. B. "18:05" */
+export function timestampToTime(timestamp: string): string {
+  return format(parseTimestamp(timestamp), "HH:mm");
+}
+
 /** ISO-Datum (yyyy-MM-dd) für "heute", zur Validierung "Datum ≤ heute" u. Ä. */
 export function todayIso(): string {
-  return new Date().toISOString().slice(0, 10);
+  return toIsoDate(new Date());
 }
 
 export function isIsoDateOnOrBeforeToday(iso: string): boolean {
@@ -28,10 +52,24 @@ export function parseIsoDate(input: string): string {
   return input.trim();
 }
 
-/** Parst ein Datum gemäß erkanntem Import-Format ('yyyy-MM-dd' oder dd.MM.yyyy/yy). */
+const LOCAL_DATE = /^(\d{1,2})[./-](\d{1,2})[./-](\d{4}|\d{2})(?!\d)/;
+
+/**
+ * Datum aus einer Importdatei, eine Uhrzeit dahinter wird ignoriert. `format` entscheidet nur, ob
+ * bei Schrägstrichen der Monat vorn steht. Ein Datum, das es nicht gibt, ist ein Fehler.
+ */
 export function parseDateWithFormat(input: string, format: string): string {
-  if (format === "yyyy-MM-dd") return parseIsoDate(input);
-  return parseGermanDateToIso(input);
+  const text = input.trim();
+  let iso = /^\d{4}-\d{2}-\d{2}(?!\d)/.exec(text)?.[0];
+  const local = LOCAL_DATE.exec(text);
+  if (!iso && local) {
+    const [first, second] = [local[1].padStart(2, "0"), local[2].padStart(2, "0")];
+    const [day, month] = format === "MM/dd/yyyy" ? [second, first] : [first, second];
+    iso = `${local[3].length === 2 ? `20${local[3]}` : local[3]}-${month}-${day}`;
+  }
+  const date = new Date(`${iso}T00:00:00Z`);
+  if (!iso || Number.isNaN(date.getTime()) || !date.toISOString().startsWith(iso)) throw new Error(`Ungültiges Datum: "${input}"`);
+  return iso;
 }
 
 /** Tag vor dem übergebenen ISO-Datum (für Anker-Datum: Vortag der ältesten Buchung). */

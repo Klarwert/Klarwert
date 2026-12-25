@@ -33,7 +33,7 @@ export function TemplateVisibilityDrawer({ open, onOpenChange }: TemplateVisibil
           {topLevel.map((parent) => (
             <div key={parent.id} className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <Label htmlFor={`cat-vis-${parent.id}`} className="font-medium text-charcoal">
+                <Label htmlFor={`cat-vis-${parent.id}`} className="font-medium text-ink">
                   {parent.name}
                 </Label>
                 <Switch
@@ -46,7 +46,7 @@ export function TemplateVisibilityDrawer({ open, onOpenChange }: TemplateVisibil
                 .filter((c) => c.parent_id === parent.id)
                 .map((child) => (
                   <div key={child.id} className="ml-4 flex items-center justify-between">
-                    <Label htmlFor={`cat-vis-${child.id}`} className="text-sm text-slate">
+                    <Label htmlFor={`cat-vis-${child.id}`} className="text-sm text-subtle">
                       {child.name}
                     </Label>
                     <Switch

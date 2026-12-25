@@ -2,6 +2,10 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Label } from "@/components/ui/label";
+import { AmountInput } from "@/components/AmountInput";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { DateInput } from "@/components/DateInput";
+import { InfoTooltip } from "@/components/InfoTooltip";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,7 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { CategorySelect } from "@/components/CategorySelect";
-import { formatEur, useCurrencySymbol } from "@/lib/money";
+import { formatAmountInputOnBlur, formatEur, parseAmountOrNaN, useCurrencySymbol } from "@/lib/money";
 import { formatDate } from "@/lib/dates";
 import { getRecentTransactionsForContract, updateContract, createManualContract, deleteContract, generateRuleForContract } from "@/db/repositories/contracts";
 import { addHistoryEntry } from "@/db/repositories/historyLog";
@@ -24,6 +28,7 @@ import { Trash2 } from "lucide-react";
 import { TransactionDrawer } from "@/features/transaktionen/components/TransactionDrawer";
 import { showErrorToast } from "@/lib/errorToast";
 import { useTranslation } from "react-i18next";
+import { useNavigationStore } from "@/stores/navigationStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 
 interface ContractDrawerProps {
@@ -45,13 +50,13 @@ const INTERVAL_KEYS = [
   "monthly",
   "quarterly",
   "yearly",
-  "weekly",
   "irregular",
 ] as const;
 
 export function ContractDrawer({ contract, onOpenChange, onChanged }: ContractDrawerProps) {
   const queryClient = useQueryClient();
-  const { t } = useTranslation("vertraege");
+  const { t } = useTranslation(["vertraege", "app"]);
+  const openTransactions = useNavigationStore((s) => s.openTransactions);
   const dateDisplayFormat = useSettingsStore((s) => s.dateDisplayFormat);
   const currency = useCurrencySymbol();
   const isNew = contract === "new";
@@ -62,6 +67,8 @@ export function ContractDrawer({ contract, onOpenChange, onChanged }: ContractDr
   const [interval, setInterval] = useState<ContractInterval>("monthly");
   const [categoryId, setCategoryId] = useState<number | null>(null);
   const [status, setStatus] = useState<ContractStatus>("confirmed");
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [cancelBy, setCancelBy] = useState("");
   const [selectedTx, setSelectedTx] = useState<TransactionWithTags | null>(null);
   
   useEffect(() => {
@@ -71,12 +78,14 @@ export function ContractDrawer({ contract, onOpenChange, onChanged }: ContractDr
       setInterval("monthly");
       setCategoryId(null);
       setStatus("confirmed");
+      setCancelBy("");
     } else if (contract) {
       setName(contract.name);
-      setAmountStr((contract.current_amount_cents / 100).toFixed(2));
+      setAmountStr(formatAmountInputOnBlur((contract.current_amount_cents / 100).toFixed(2)));
       setInterval(contract.interval);
       setCategoryId(contract.category_id);
       setStatus(contract.status);
+      setCancelBy(contract.cancel_by ?? "");
     }
   }, [contract]);
 
@@ -89,7 +98,7 @@ export function ContractDrawer({ contract, onOpenChange, onChanged }: ContractDr
   if (!contract) return null;
 
   async function handleSave() {
-    const cents = Math.round(parseFloat(amountStr.replace(",", ".")) * 100);
+    const cents = parseAmountOrNaN(amountStr);
     if (!name.trim() || isNaN(cents)) {
       showErrorToast(t("drawer.invalidInput"));
       return;
@@ -97,6 +106,7 @@ export function ContractDrawer({ contract, onOpenChange, onChanged }: ContractDr
 
     if (isNew) {
       const id = await createManualContract(name.trim(), interval, categoryId, [], cents);
+      if (cancelBy) await updateContract(id, { cancel_by: cancelBy });
       await generateRuleForContract(id);
       toast.success(t("drawer.created"));
     } else if (contractId) {
@@ -106,6 +116,7 @@ export function ContractDrawer({ contract, onOpenChange, onChanged }: ContractDr
         interval,
         category_id: categoryId,
         status,
+        cancel_by: cancelBy || null,
       });
       toast.success(t("drawer.updated"));
     }
@@ -117,18 +128,16 @@ export function ContractDrawer({ contract, onOpenChange, onChanged }: ContractDr
 
   async function handleDelete() {
     if (!contractId) return;
-    if (confirm(t("drawer.deleteConfirm"))) {
-      await deleteContract(contractId);
-      await addHistoryEntry({
-        action_type: "contract_delete",
-        description: `Vertrag "${name}" gelöscht`,
-        payload: { contractId },
-      });
-      toast.success(t("drawer.deleted"));
-      void queryClient.invalidateQueries({ queryKey: ["contracts"] });
-      onChanged();
-      onOpenChange(false);
-    }
+    await deleteContract(contractId);
+    await addHistoryEntry({
+      action_type: "contract_delete",
+      description: `Vertrag "${name}" gelöscht`,
+      payload: { contractId },
+    });
+    toast.success(t("drawer.deleted"));
+    void queryClient.invalidateQueries({ queryKey: ["contracts"] });
+    onChanged();
+    onOpenChange(false);
   }
 
   return (
@@ -141,12 +150,12 @@ export function ContractDrawer({ contract, onOpenChange, onChanged }: ContractDr
         <div className="flex-1 space-y-4 overflow-y-auto py-4 text-sm">
           <div className="space-y-1.5">
             <Label>{t("drawer.name")}</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="z. B. Netflix" />
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("namePlaceholder")} />
           </div>
 
           <div className="space-y-1.5">
             <Label>{t("drawer.amount", { currency })}</Label>
-            <Input value={amountStr} onChange={(e) => setAmountStr(e.target.value)} type="number" step="0.01" />
+            <AmountInput value={amountStr} onChange={setAmountStr} />
           </div>
 
           <div className="space-y-1.5">
@@ -166,7 +175,7 @@ export function ContractDrawer({ contract, onOpenChange, onChanged }: ContractDr
           </div>
 
           <div className="space-y-1.5">
-            <Label>Status</Label>
+            <Label>{t("drawer.status")}</Label>
             <Select value={status} onValueChange={(v) => setStatus(v as ContractStatus)}>
               <SelectTrigger>
                 <SelectValue />
@@ -182,22 +191,42 @@ export function ContractDrawer({ contract, onOpenChange, onChanged }: ContractDr
           </div>
 
           <div className="space-y-1.5">
+            <div className="flex items-center gap-1.5">
+              <Label htmlFor="cancel-by">{t("drawer.cancelBy")}</Label>
+              <InfoTooltip text={t("drawer.cancelByInfo")} />
+            </div>
+            <div className="flex gap-2">
+              <DateInput id="cancel-by" value={cancelBy} onChange={setCancelBy} className="flex-1" />
+              {cancelBy && (
+                <Button variant="ghost" onClick={() => setCancelBy("")}>
+                  {t("drawer.cancelByRemove")}
+                </Button>
+              )}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
             <Label>{t("drawer.category")}</Label>
             <CategorySelect value={categoryId} onChange={setCategoryId} allowNone={true} />
           </div>
 
           {!isNew && (
             <div className="pt-4 border-t border-border space-y-3">
-              <Label>{t("drawer.lastBookings")}</Label>
+              <div className="flex items-center justify-between">
+                <Label>{t("drawer.lastBookings")}</Label>
+                <Button variant="ghost" size="sm" className="text-brand" onClick={() => contractId && openTransactions({ label: name, scope: { contractId } })}>
+                  {t("app:common.showAll")}
+                </Button>
+              </div>
               <div className="space-y-1.5">
-                {(!recent || recent.length === 0) && <p className="text-xs text-slate">{t("drawer.noBookings")}</p>}
+                {(!recent || recent.length === 0) && <p className="text-xs text-subtle">{t("drawer.noBookings")}</p>}
                 {recent?.map((tx) => (
                   <button key={tx.id} type="button"
                     onClick={() => void getTransaction(tx.id).then(full => full && setSelectedTx(full))}
                     className="flex w-full items-center justify-between rounded px-2 py-1.5 text-xs hover:bg-accent"
                   >
-                    <span className="text-slate">{formatDate(tx.booking_date, dateDisplayFormat)}</span>
-                    <span className="num text-charcoal">{formatEur(tx.amount_cents)}</span>
+                    <span className="text-subtle">{formatDate(tx.booking_date, dateDisplayFormat)}</span>
+                    <span className="num text-ink">{formatEur(tx.amount_cents)}</span>
                   </button>
                 ))}
               </div>
@@ -207,8 +236,8 @@ export function ContractDrawer({ contract, onOpenChange, onChanged }: ContractDr
 
         <div className="flex items-center justify-between border-t border-border pt-4">
           {!isNew ? (
-            <Button variant="ghost" size="icon" onClick={() => void handleDelete()}>
-              <Trash2 className="size-4 text-brick" />
+            <Button variant="ghost" size="icon" aria-label={t("app:common.delete")} onClick={() => setConfirmingDelete(true)}>
+              <Trash2 className="size-4 text-negative" />
             </Button>
           ) : <div></div>}
           <div className="flex gap-2">
@@ -224,6 +253,14 @@ export function ContractDrawer({ contract, onOpenChange, onChanged }: ContractDr
         transaction={selectedTx}
         onOpenChange={(o) => !o && setSelectedTx(null)}
         onSaved={() => void queryClient.invalidateQueries({ queryKey: ["contract-transactions"] })}
+      />
+      <ConfirmDialog
+        open={confirmingDelete}
+        onOpenChange={setConfirmingDelete}
+        title={t("drawer.deleteTitle", { name })}
+        description={t("drawer.deleteConfirm")}
+        confirmLabel={t("app:common.delete")}
+        onConfirm={() => void handleDelete()}
       />
     </Sheet>
   );

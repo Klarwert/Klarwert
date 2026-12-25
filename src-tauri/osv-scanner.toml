@@ -1,0 +1,77 @@
+# Bekannte Meldungen, die Klarwert nicht betreffen oder für die es noch keine Korrektur gibt. Die Prüfung
+# (npm run check-rust) und der Scorecard-Scan lesen diese Liste. Nach Ablauf melden sie sich wieder.
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0459"
+ignoreUntil = 2027-06-30
+reason = "SQLite: braucht eine fremde -wal-Datei neben der Datenbank. Klarwert kopiert beim Zurückholen nur die Sicherung selbst. Korrektur erst mit einer neuen Hauptversion von sqlx."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2023-0071"
+ignoreUntil = 2027-06-30
+reason = "rsa gehört zum MySQL-Teil von sqlx und wird nicht mitgebaut."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0235"
+ignoreUntil = 2027-06-30
+reason = "rkyv steht nur in Cargo.lock und wird nicht mitgebaut."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0543"
+ignoreUntil = 2027-06-30
+reason = "chrono steht nur in Cargo.lock und wird nicht mitgebaut."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2024-0429"
+ignoreUntil = 2027-06-30
+reason = "glib: nur Linux, über GTK 3 von Tauri. Klarwert benutzt VariantStrIter nicht."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0717"
+ignoreUntil = 2027-06-30
+reason = "tao: Absturz nur ohne X11-Anzeige. Kommt mit einem Update von Tauri."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2024-0370"
+ignoreUntil = 2027-06-30
+reason = "proc-macro-error: nicht mehr gepflegt, nur beim Bauen, über GTK 3 von Tauri."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2025-0075"
+ignoreUntil = 2027-06-30
+reason = "unic-char-range: nicht mehr gepflegt, über Tauri."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2025-0080"
+ignoreUntil = 2027-06-30
+reason = "unic-common: nicht mehr gepflegt, über Tauri."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2025-0081"
+ignoreUntil = 2027-06-30
+reason = "unic-char-property: nicht mehr gepflegt, über Tauri."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2025-0098"
+ignoreUntil = 2027-06-30
+reason = "unic-ucd-version: nicht mehr gepflegt, über Tauri."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2025-0100"
+ignoreUntil = 2027-06-30
+reason = "unic-ucd-ident: nicht mehr gepflegt, über Tauri."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0370"
+ignoreUntil = 2027-06-30
+reason = "zvariant: nicht mehr gepflegt, nur Linux, für Schlüsselbund und Mitteilungen."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0371"
+ignoreUntil = 2027-06-30
+reason = "zbus_names: nicht mehr gepflegt, nur Linux, für Schlüsselbund und Mitteilungen."
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0372"
+ignoreUntil = 2027-06-30
+reason = "zvariant_derive: nicht mehr gepflegt, nur Linux, für Schlüsselbund und Mitteilungen."

@@ -1,5 +1,6 @@
 import { getDb } from "@/db/client";
 import type { Sparzweck } from "@/db/types";
+import { FLOW_CENTS, FLOW_SQL } from "./flows";
 
 export async function listSparzwecke(): Promise<Sparzweck[]> {
   const db = await getDb();
@@ -50,9 +51,28 @@ export async function deleteSparzweck(id: number): Promise<void> {
 export async function getCumulativeSaving(sparzweckId: number): Promise<number> {
   const db = await getDb();
   const rows = await db.select<{ total: number | null }[]>(
-    `select sum(-amount_cents) as total from transactions
-     where sparzweck_id = $1 and is_saving = 1 and is_deleted = 0 and exclude_from_stats = 0`,
+    `select sum(${FLOW_CENTS.saving}) as total from transactions t
+     where t.sparzweck_id = $1 and t.is_deleted = 0 and ${FLOW_SQL.saving}`,
     [sparzweckId],
   );
   return rows[0]?.total ?? 0;
+}
+
+export interface SavingProgress {
+  savedCents: number;
+  /** Davon im angegebenen Zeitraum */
+  recentCents: number;
+}
+
+export async function getSavingProgress(period: { from: string; to: string }): Promise<Map<number, SavingProgress>> {
+  const db = await getDb();
+  const rows = await db.select<{ id: number; saved: number; recent: number | null }[]>(
+    `select t.sparzweck_id as id, sum(${FLOW_CENTS.saving}) as saved,
+       sum(case when t.booking_date between $1 and $2 then ${FLOW_CENTS.saving} else 0 end) as recent
+     from transactions t
+     where t.sparzweck_id is not null and t.is_deleted = 0 and ${FLOW_SQL.saving}
+     group by t.sparzweck_id`,
+    [period.from, period.to],
+  );
+  return new Map(rows.map((r) => [r.id, { savedCents: r.saved, recentCents: r.recent ?? 0 }]));
 }

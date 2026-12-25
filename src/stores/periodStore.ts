@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { todayIso } from "@/lib/dates";
 import type { PeriodType } from "@/lib/periods";
 
 export type PeriodScope = "uebersicht" | "transaktionen" | "budgets";
@@ -16,7 +17,7 @@ interface PeriodState {
   anchorIso: string;
 }
 
-const initialDate = new Date().toISOString().slice(0, 10);
+const initialDate = todayIso();
 
 const defaultScope = (): ScopePeriod => ({
   type: "month",

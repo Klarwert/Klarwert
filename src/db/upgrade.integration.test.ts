@@ -1,0 +1,68 @@
+import { beforeAll, expect, it, vi } from "vitest";
+import { getDb, __setTestDatabase } from "@/db/client";
+import { repairDatabase, runMigrations } from "@/db/migrate";
+import { MIGRATIONS } from "@/db/migrations";
+import { listAssets } from "@/db/repositories/assets";
+import { getCurrentBalances } from "@/db/repositories/networth";
+import { createSqliteTestDatabase } from "@/test/sqliteTestDb";
+
+const createAutoBackup = vi.hoisted(() => vi.fn(() => Promise.resolve({ copied: null })));
+vi.mock("@/lib/backups", () => ({ createAutoBackup }));
+
+/** So viele Migrationen kannte Version 0.1.2. */
+const VERSION_0_1_2 = 34;
+
+/** Was jemand in 0.1.2 angelegt haben kann, in den damaligen Spalten. */
+const USER_DATA = [
+  "insert into persons (id, name, role) values (900, 'Anna', 'adult')",
+  "insert into assets (id, name, kind, account_type) values (900, 'Giro', 'account', 'giro'), (901, 'Depot', 'account', 'depot')",
+  "insert into asset_owners (asset_id, person_id) values (900, 900), (901, 900)",
+  "insert into value_history (asset_id, valued_at, value_cents, source) values (900, '2026-01-01', 100000, 'anchor')",
+  "insert into contracts (id, name, current_amount_cents, interval, status) values (900, 'Strom', -5000, 'monthly', 'confirmed')",
+  `insert into transactions (asset_id, booking_date, counterparty, purpose, amount_cents, source, fingerprint, category_id, categorization_source, contract_id) values
+     (900, '2026-02-01', 'Arbeitgeber', 'Gehalt', 250000, 'manual', 'a', null, 'none', null)
+   , (900, '2026-02-03', 'Stadtwerke', 'Abschlag', -5000, 'manual', 'b', (select min(id) from categories), 'manual', 900)
+   , (900, '2026-02-04', 'Bäckerei', '', -420, 'manual', 'c', (select max(id) from categories), 'manual', null)`,
+  "insert into depot_positions (asset_id, isin, name, shares_amount, purchase_price_cents) values (901, 'IE00B4L5Y983', 'MSCI World', '10.5', 8000)",
+  "insert into depot_prices (isin, date_str, price_cents) values ('IE00B4L5Y983', '2026-02-04', 10000)",
+  "insert into collections (id, name) values (900, 'Umzug')",
+  "insert into collection_transactions (collection_id, transaction_id) select 900, id from transactions where fingerprint = 'c'",
+];
+
+const bookings = async () =>
+  (await getDb()).select(
+    `select t.fingerprint
+          , t.booking_date
+          , t.counterparty
+          , t.purpose
+          , t.amount_cents
+          , t.categorization_source
+          , t.contract_id
+          , c.name as category
+     from transactions t
+     left join categories c on c.id = t.category_id
+     order by t.fingerprint`,
+  );
+
+beforeAll(() => __setTestDatabase(createSqliteTestDatabase()));
+
+it("übernimmt alle Daten aus Version 0.1.2", async () => {
+  const later = MIGRATIONS.splice(VERSION_0_1_2);
+  expect(later.length).toBeGreaterThan(0);
+  await runMigrations();
+  const db = await getDb();
+  for (const sql of USER_DATA) await db.execute(sql);
+  const before = await bookings();
+  expect(createAutoBackup).not.toHaveBeenCalled();
+
+  MIGRATIONS.push(...later);
+  await repairDatabase(); // wie der erste Start nach dem Update, dazu eine Integritätsprüfung
+
+  expect(createAutoBackup).toHaveBeenCalledOnce();
+  expect(await bookings()).toEqual(before);
+  expect(await db.select("pragma foreign_key_check")).toEqual([]);
+  expect(await db.select("select name from collections c join collection_transactions l on l.collection_id = c.id")).toEqual([{ name: "Umzug" }]);
+  const balances = await getCurrentBalances(await listAssets());
+  expect(balances.get(900)).toBe(100000 + 250000 - 5000 - 420);
+  expect(balances.get(901)).toBe(105000);
+});

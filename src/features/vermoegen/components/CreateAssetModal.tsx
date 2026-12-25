@@ -20,7 +20,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { cn } from "@/lib/utils";
 import { usePersons } from "@/hooks/usePersons";
 import { useSparzwecke } from "@/hooks/useSparzwecke";
 import { createAsset } from "@/db/repositories/assets";
@@ -28,6 +27,7 @@ import { addValueHistoryEntry } from "@/db/repositories/valueHistory";
 import { parseAmountToCents } from "@/lib/money";
 import { todayIso } from "@/lib/dates";
 import type { AccountType, AssetKind, ValuableType } from "@/db/types";
+import type { AssetCreatePrefill } from "@/stores/uiStore";
 import { toast } from "sonner";
 import { showErrorToast } from "@/lib/errorToast";
 
@@ -37,13 +37,14 @@ const VALUABLE_TYPES: ValuableType[] = ["bausparvertrag", "bargeld", "sonstiges"
 interface CreateAssetModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onCreated: (assetId: number, kind: AssetKind) => void;
+  /** `accountType` ist null bei Sachwerten */
+  onCreated: (assetId: number, accountType: AccountType | null) => void;
   /**
    * Vorbefüllung für den Auto-Konto-Vorschlag (wiederholt auffällige eigene IBAN + Namensabgleich,
    * siehe Bugfix-Runde 3, Punkt 4): IBAN kommt aus echten Bankdaten und ist deshalb ausgegraut/nicht
    * editierbar – der Nutzer bestätigt oder verwirft den Vorschlag, tippt die IBAN nicht selbst ab.
    */
-  initial?: { name?: string; iban?: string; ibanLocked?: boolean };
+  initial?: AssetCreatePrefill;
 }
 
 export function CreateAssetModal({ open, onOpenChange, onCreated, initial }: CreateAssetModalProps) {
@@ -72,7 +73,8 @@ export function CreateAssetModal({ open, onOpenChange, onCreated, initial }: Cre
 
   useEffect(() => {
     if (open && initial) {
-      setKind("account");
+      setKind(initial.kind ?? "account");
+      if (initial.accountType) setAccountType(initial.accountType);
       setName(initial.name ?? "");
       setIban(initial.iban ?? "");
     }
@@ -120,8 +122,8 @@ export function CreateAssetModal({ open, onOpenChange, onCreated, initial }: Cre
         });
       }
 
-      toast.success(kind === "valuable" ? t("create.title") : t("create.title"));
-      onCreated(assetId, kind);
+      toast.success(t("create.created", { name: name.trim() }));
+      onCreated(assetId, kind === "account" ? accountType : null);
       reset();
       onOpenChange(false);
     } catch (e) {
@@ -141,49 +143,10 @@ export function CreateAssetModal({ open, onOpenChange, onCreated, initial }: Cre
     >
       <DialogContent className="max-w-[480px]">
         <DialogHeader>
-          <DialogTitle>{t("create.title")}</DialogTitle>
+          <DialogTitle>{kind === "account" ? t("create.title") : t("create.titleValuable")}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-5">
-          <div className="grid grid-cols-2 gap-3">
-            <button
-              type="button"
-              onClick={() => {
-                setKind("account");
-                setAccountType("giro");
-              }}
-              className={cn(
-                "rounded-standard border p-4 text-left transition-colors",
-                kind === "account"
-                  ? "border-petrol bg-petrol/5"
-                  : "border-border hover:bg-accent",
-              )}
-            >
-              <div className="font-medium text-charcoal">{t("create.withImport")}</div>
-              <div className="mt-1 text-xs text-slate">
-                {t("create.withImportDesc")}
-              </div>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setKind("valuable");
-                setValuableType("sonstiges");
-              }}
-              className={cn(
-                "rounded-standard border p-4 text-left transition-colors",
-                kind === "valuable"
-                  ? "border-petrol bg-petrol/5"
-                  : "border-border hover:bg-accent",
-              )}
-            >
-              <div className="font-medium text-charcoal">{t("create.valueOnly")}</div>
-              <div className="mt-1 text-xs text-slate">
-                {t("create.valueOnlyDesc")}
-              </div>
-            </button>
-          </div>
-
           <div className="space-y-1.5">
             <Label htmlFor="asset-type">{t("create.type")}</Label>
             {kind === "account" ? (
@@ -214,7 +177,7 @@ export function CreateAssetModal({ open, onOpenChange, onCreated, initial }: Cre
               </Select>
             )}
             {kind === "account" && (accountType === "tagesgeld" || accountType === "depot") && (
-              <p className="text-xs text-slate">
+              <p className="text-xs text-subtle">
                 {t("create.savingsAccountDesc")}
               </p>
             )}
@@ -239,9 +202,9 @@ export function CreateAssetModal({ open, onOpenChange, onCreated, initial }: Cre
                 placeholder="DE12 3456 7890 1234 5678 90"
                 onChange={(e) => setIban(e.target.value)}
                 disabled={initial?.ibanLocked}
-                className={initial?.ibanLocked ? "bg-accent text-slate" : undefined}
+                className={initial?.ibanLocked ? "bg-accent text-subtle" : undefined}
               />
-              <p className="text-xs text-slate">
+              <p className="text-xs text-subtle">
                 {initial?.ibanLocked
                   ? t("create.ibanLocked")
                   : t("create.ibanDesc")}
@@ -322,7 +285,7 @@ export function CreateAssetModal({ open, onOpenChange, onCreated, initial }: Cre
             onClick={() => void handleSubmit()}
             disabled={submitting || !name.trim() || (requiresOwnerChoice && ownerIds.length === 0)}
           >
-            {kind === "account" ? t("create.continueToImport") : t("create.save")}
+            {kind === "account" && accountType !== "depot" ? t("create.continueToImport") : t("create.save")}
           </Button>
         </DialogFooter>
       </DialogContent>

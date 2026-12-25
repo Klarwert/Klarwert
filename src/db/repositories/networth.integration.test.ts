@@ -90,7 +90,7 @@ describe("Depot-Bewertung in getCurrentBalances/getNetWorthSeries", () => {
     );
 
     const assets = await listAssets();
-    const series = await getNetWorthSeries(assets, 6);
+    const series = await getNetWorthSeries(assets, "6m");
     const oldPoint = series[0]; // ältester Punkt, sollte vor dem heutigen Kurswechsel liegen
     const newestPoint = series[series.length - 1];
     expect(newestPoint.cents).toBeGreaterThanOrEqual(2 * 20000);

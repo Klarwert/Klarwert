@@ -40,7 +40,7 @@ export function DateInput({ value, onChange, max, min, id, className }: DateInpu
           variant="outline"
           className={cn("w-full justify-start font-normal", className)}
         >
-          <CalendarIcon className="mr-2 size-4 text-slate" />
+          <CalendarIcon className="size-4 text-subtle" />
           {value ? formatDate(value, dateDisplayFormat) : "Datum wählen"}
         </Button>
       </PopoverTrigger>
