@@ -11,6 +11,10 @@ on:
       - 'v*'
   workflow_dispatch:
 
+# Schreiben dürfen nur die Jobs, die es unten ausdrücklich brauchen.
+permissions:
+  contents: read
+
 jobs:
   create-release:
     # Ein einzelner, nicht-parallelisierter Job legt den Release EINMAL an, bevor die drei
