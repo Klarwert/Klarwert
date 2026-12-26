@@ -346,5 +346,16 @@
       "privacy": "Privat verstecken ausblenden",
       "feedback": "Fehler Wunsch Hilfe melden vorschlagen"
     }
+  },
+  "change": {
+    "nothing": "Hier hat sich nichts geändert.",
+    "less": "Weniger anzeigen",
+    "more_one": "Einen weiteren anzeigen",
+    "more_other": "{{count}} weitere anzeigen"
+  },
+  "categorySelect": {
+    "none": "Unkategorisiert",
+    "choose": "Kategorie wählen",
+    "empty": "Keine Kategorie gefunden."
   }
 }

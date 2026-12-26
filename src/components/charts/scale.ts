@@ -54,4 +54,19 @@ export function labelStep(labels: string[], width: number): number {
   return Math.max(1, Math.ceil(labels.length / Math.max(1, Math.floor(width / widest))));
 }
 
+const monthOf = (iso: string) => Number(iso.slice(0, 4)) * 12 + Number(iso.slice(5, 7)) - 1;
+const MONTH_STEPS = [1, 2, 3, 6, 12, 24, 60, 120];
+
+/** Achsenbeschriftung bei langen Zeiträumen: immer der Monatsanfang, in gleichen Abständen. Liefert die Stellen in `dates`. */
+export function monthTicks(dates: string[], wanted: number): number[] {
+  if (dates.length < 2) return [];
+  const span = monthOf(dates[dates.length - 1]) - monthOf(dates[0]);
+  const step = MONTH_STEPS.find((s) => span / s <= Math.max(1, wanted)) ?? 240;
+  return dates.flatMap((date, i) => (i > 0 && Math.floor(monthOf(date) / step) !== Math.floor(monthOf(dates[i - 1]) / step) ? [i] : []));
+}
+
+/** Ab hier zeigt die Achse Monate statt Tage */
+export const LONG_SPAN_DAYS = 92;
+export const spanDays = (dates: string[]) => (dates.length > 1 ? Math.round((Date.parse(dates[dates.length - 1]) - Date.parse(dates[0])) / 86_400_000) : 0);
+
 const r = (value: number) => Math.round(value * 10) / 10;

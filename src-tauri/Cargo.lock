@@ -2240,8 +2240,9 @@ dependencies = [
 
 [[package]]
 name = "klarwert"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
+ "base64 0.22.1",
  "dirs 6.0.0",
  "keyring",
  "libsqlite3-sys",
@@ -2260,6 +2261,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-sql",
  "tokio",
+ "zeroize",
 ]
 
 [[package]]

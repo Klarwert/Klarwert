@@ -7,25 +7,15 @@ import { createSqliteTestDatabase } from "@/test/sqliteTestDb";
 import type { HttpRequest } from "../native";
 import { SyncError } from "../types";
 import { ComdirectClient, decodeRemittanceInfo, MAX_OPEN_TANS } from "./comdirect";
-import { appIdFromFileName, createJwt, EnableBankingClient, mapTransaction, pickBalance, readLoginCode } from "./enableBanking";
+import { appIdFromFileName, EnableBankingClient, mapTransaction, pickBalance, readLoginCode } from "./enableBanking";
 import { mapHoldings, mapScalableTransactions, parseCliOutput } from "./scalable";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 const invokeMock = vi.mocked(invoke);
 
 const APP_ID = "0b1c2d3e-1111-2222-3333-444455556666";
-let pem = "";
-let publicKey: CryptoKey;
 
 beforeAll(async () => {
-  const pair = await crypto.subtle.generateKey(
-    { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
-    true,
-    ["sign", "verify"],
-  );
-  publicKey = pair.publicKey;
-  const der = new Uint8Array(await crypto.subtle.exportKey("pkcs8", pair.privateKey));
-  pem = `-----BEGIN PRIVATE KEY-----\n${btoa(String.fromCharCode(...der))}\n-----END PRIVATE KEY-----`;
   __setTestDatabase(createSqliteTestDatabase());
   await runMigrations();
 });
@@ -54,7 +44,6 @@ const codeOf = async (promise: Promise<unknown>) =>
   );
 
 describe("Enable Banking", () => {
-  const credentials = () => ({ appId: APP_ID, privateKeyPem: pem, redirectUrl: "https://localhost/klarwert/callback" });
   const booked = (over: Record<string, unknown> = {}) => ({
     entry_reference: "ref-1",
     transaction_amount: { currency: "EUR", amount: "12.34" },
@@ -67,16 +56,17 @@ describe("Enable Banking", () => {
     ...over,
   });
 
-  it("signiert so, dass der öffentliche Schlüssel die Signatur bestätigt", async () => {
-    const [header, payload, signature] = (await createJwt(credentials(), 1000)).split(".");
-    const decode = (part: string) => Uint8Array.from(atob(part.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
-    expect(JSON.parse(new TextDecoder().decode(decode(header)))).toEqual({ typ: "JWT", alg: "RS256", kid: APP_ID });
-    const valid = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", publicKey, decode(signature), new TextEncoder().encode(`${header}.${payload}`));
-    expect(valid).toBe(true);
+  it("erklärt eine leere Kontenliste mit der fehlenden Verknüpfung und gibt die Sitzung zurück", async () => {
+    const requests = serve(({ method }) => (method === "POST" ? { body: { session_id: "s1", accounts: [], access: { valid_until: "2027-06-01T00:00:00Z" } } } : { body: {} }));
+    expect(await codeOf(new EnableBankingClient().finishLogin("https://localhost/klarwert/callback?state=s&code=c", "s"))).toBe("accounts_not_linked");
+    expect(requests.map((r) => r.method)).toEqual(["POST", "DELETE"]);
   });
 
-  it("lehnt eine falsche Schlüsseldatei verständlich ab", async () => {
-    expect(await codeOf(createJwt({ ...credentials(), privateKeyPem: "-----BEGIN CERTIFICATE-----" }))).toBe("invalid_key");
+  it("nennt einen kaputten Schlüssel beim Namen statt einer gestörten Verbindung", async () => {
+    invokeMock.mockRejectedValueOnce("invalid_key: Die Datei enthält keinen privaten Schlüssel");
+    expect(await codeOf(new EnableBankingClient().getApplication())).toBe("invalid_key");
+    invokeMock.mockRejectedValueOnce("Keine Verbindung zu api.enablebanking.com");
+    expect(await codeOf(new EnableBankingClient().getApplication())).toBe("network");
   });
 
   it("liest die Anwendungs-ID aus dem Dateinamen", () => {
@@ -98,7 +88,7 @@ describe("Enable Banking", () => {
       if (url.includes("continuation_key=1")) return { body: { transactions: [], continuation_key: "2" } };
       return { body: { transactions: [booked(), booked({ status: "PDNG" })], continuation_key: "1" } };
     });
-    const [account] = await new EnableBankingClient(credentials()).fetchAccounts("sitzung", [{ externalId: "hash", since: "2026-12-10" }]);
+    const [account] = await new EnableBankingClient().fetchAccounts("sitzung", [{ externalId: "hash", since: "2026-12-10" }]);
     expect(account.balance).toEqual({ cents: 10_050, date: "2026-12-15" });
     expect(account.transactions.map((t) => [t.syncId, t.amountCents, t.counterparty, t.purpose])).toEqual([
       ["ref-1", -1234, "Shop", "Zeile 1 Zeile 2"],
@@ -108,7 +98,7 @@ describe("Enable Banking", () => {
   });
 
   it("meldet eine abgelaufene Freigabe und ein Tageslimit unterschiedlich", async () => {
-    const fetchOnce = () => new EnableBankingClient(credentials()).fetchAccounts("s", [{ externalId: "hash", since: null }]);
+    const fetchOnce = () => new EnableBankingClient().fetchAccounts("s", [{ externalId: "hash", since: null }]);
     serve(() => ({ status: 401, body: { error: "EXPIRED_SESSION", message: "Session is expired" } }));
     expect(await codeOf(fetchOnce())).toBe("session_expired");
     serve(() => ({ status: 429, body: { error: "ASPSP_RATE_LIMIT_EXCEEDED" } }));
@@ -127,13 +117,12 @@ describe("Enable Banking", () => {
 });
 
 describe("comdirect", () => {
-  const credentials = { clientId: "id", clientSecret: "geheim", username: "12345678" };
   const tanHeader = (typ: string) => ({
     "x-once-authentication-info": JSON.stringify({ id: "99", typ, challenge: "0170", link: { href: "/api/session/v1/authentications/A1" } }),
   });
   const bank = (typ: string, patchStatus = 200) =>
     serve(({ method, url }) => {
-      if (url.endsWith("/oauth/token")) return { body: { access_token: "t", refresh_token: "r" } };
+      if (url.endsWith("/oauth/token")) return { body: "{}" };
       if (method === "GET" && url.endsWith("/sessions")) return { body: [{ identifier: "S1" }] };
       if (url.endsWith("/validate")) return { status: 201, headers: tanHeader(typ), body: "" };
       if (method === "PATCH") return { status: patchStatus, body: "{}" };
@@ -144,20 +133,22 @@ describe("comdirect", () => {
 
   it("meldet sich mit SMS-TAN an und setzt den Zähler zurück", async () => {
     const requests = bank("M_TAN");
-    await ComdirectClient.login(credentials, "pin", (c) => Promise.resolve(c.type === "sms" ? "123456" : null));
+    await ComdirectClient.login("pin", (c) => Promise.resolve(c.type === "sms" ? "123456" : null));
     const patch = requests.find((r) => r.method === "PATCH");
     expect(patch?.headers?.["x-once-authentication"]).toBe("123456");
-    expect(requests[requests.length - 1].body).toContain("grant_type=cd_secondary");
+    // Die PIN steht genau einmal in einer Anfrage, danach gilt nur noch die Kennung der Anmeldung.
+    expect(requests.map((r) => r.auth?.kind)).toEqual(["comdirectLogin", "comdirect", "comdirect", "comdirect", "comdirectConfirmed"]);
+    expect(JSON.stringify(requests).split('"pin"').length - 1).toBe(2);
     expect(await getSetting("comdirect_open_tans")).toBe("0");
   });
 
   it("fordert nach drei unbestätigten TANs keine weitere an", async () => {
     const requests = bank("P_TAN");
     for (let i = 0; i < MAX_OPEN_TANS; i += 1) {
-      expect(await codeOf(ComdirectClient.login(credentials, "pin", () => Promise.resolve(null)))).toBe("login_cancelled");
+      expect(await codeOf(ComdirectClient.login("pin", () => Promise.resolve(null)))).toBe("login_cancelled");
     }
     const before = requests.length;
-    expect(await codeOf(ComdirectClient.login(credentials, "pin", () => Promise.resolve("1")))).toBe("tan_locked");
+    expect(await codeOf(ComdirectClient.login("pin", () => Promise.resolve("1")))).toBe("tan_locked");
     expect(requests.length).toBe(before);
   });
 
@@ -166,13 +157,13 @@ describe("comdirect", () => {
     try {
       let polls = 0;
       const requests = serve(({ method, url }) => {
-        if (url.endsWith("/oauth/token")) return { body: { access_token: "t" } };
+        if (url.endsWith("/oauth/token")) return { body: "{}" };
         if (method === "GET" && url.endsWith("/sessions")) return { body: [{ identifier: "S1" }] };
         if (url.endsWith("/validate")) return { status: 201, headers: tanHeader("P_TAN_PUSH"), body: "" };
         if (url.includes("/authentications/")) return { body: { status: (polls += 1) < 3 ? "PENDING" : "AUTHENTICATED" } };
         return { body: "{}" };
       });
-      const login = ComdirectClient.login(credentials, "pin", () => new Promise(() => undefined));
+      const login = ComdirectClient.login("pin", () => new Promise(() => undefined));
       await vi.advanceTimersByTimeAsync(10_000);
       await login;
       expect(polls).toBe(3);
@@ -190,7 +181,7 @@ describe("comdirect", () => {
 
   it("übersetzt Konten, Buchungen und Depot", async () => {
     serve(({ method, url }) => {
-      if (url.endsWith("/oauth/token")) return { body: { access_token: "t" } };
+      if (url.endsWith("/oauth/token")) return { body: "{}" };
       if (method === "GET" && url.endsWith("/sessions")) return { body: [{ identifier: "S1" }] };
       if (url.endsWith("/validate")) return { status: 201, headers: tanHeader("M_TAN"), body: "" };
       if (url.includes("/accounts/balances")) return { body: { values: [{ accountId: "K1", account: { iban: "DE1", accountType: { text: "Girokonto" } }, balance: { value: "1234.56", unit: "EUR" } }] } };
@@ -209,14 +200,14 @@ describe("comdirect", () => {
         return { body: { values: [{ transactionId: "T1", bookingStatus: "BOOKED", bookingDate: "2026-12-02", quantity: { value: "2" }, executionPrice: { value: "90", unit: "EUR" }, transactionValue: { value: "184.9", unit: "EUR" }, transactionDirection: "IN", transactionType: "BUY", instrument: { isin: "IE00B4L5Y983", name: "MSCI World" } }] } };
       return { body: "{}" };
     });
-    const client = await ComdirectClient.login(credentials, "pin", () => Promise.resolve("1"));
+    const client = await ComdirectClient.login("pin", () => Promise.resolve("1"));
     const [cash, depot] = await client.fetchAccounts([
       { externalId: "K1", kind: "cash", since: null },
       { externalId: "D1", kind: "depot", since: null },
     ]);
     expect(cash.balance?.cents).toBe(123_456);
-    expect(cash.transactions[0]).toMatchObject({ syncId: "R1", amountCents: -2000, counterparty: "Lidl", valueDate: null, excludeFromStats: false });
-    expect(cash.transactions[1].excludeFromStats).toBe(true);
+    expect(cash.transactions[0]).toMatchObject({ syncId: "R1", amountCents: -2000, counterparty: "Lidl", valueDate: null, depotKind: undefined });
+    expect(cash.transactions[1].depotKind).toBe("buy");
     expect(depot.positions).toEqual([expect.objectContaining({ shares: 2, purchasePriceCents: 9000, priceCents: 10_000 })]);
     expect(depot.depotTransactions).toEqual([expect.objectContaining({ type: "buy", amountCents: -18_490, feeCents: 490 })]);
   });
@@ -255,6 +246,6 @@ describe("Scalable", () => {
       [],
     );
     expect(depotTransactions.map((t) => [t.type, t.amountCents, t.shares])).toEqual([["buy", -20_000, 1.23], ["dividend", 420, 0]]);
-    expect(cashTransactions.map((t) => [t.amountCents, t.excludeFromStats])).toEqual([[-20_000, true], [50_000, false], [420, false], [-10_000, false]]);
+    expect(cashTransactions.map((t) => [t.amountCents, t.depotKind])).toEqual([[-20_000, "buy"], [50_000, "deposit"], [420, "dividend"], [-10_000, "withdrawal"]]);
   });
 });

@@ -5,15 +5,19 @@ import { Sidebar } from "@/components/Sidebar";
 import { ImportHost } from "@/features/import/ImportHost";
 import { BackgroundSync } from "@/features/sync/BackgroundSync";
 import { useAutoLock } from "@/features/schutz/useAutoLock";
+import { RenewalBanner } from "@/features/sync/RenewalBanner";
 import { SyncPrompt } from "@/features/sync/SyncPrompt";
 import { UebersichtPage } from "@/features/uebersicht/UebersichtPage";
 import { useFeedbackStore } from "@/stores/feedbackStore";
 import { useNavigationStore, type PageKey } from "@/stores/navigationStore";
 import { useSearchStore } from "@/stores/searchStore";
+import { useSyncStore } from "@/stores/syncStore";
 import { useUiStore } from "@/stores/uiStore";
 
 const QuickSearch = lazy(() => import("@/features/suche/QuickSearch").then((m) => ({ default: m.QuickSearch })));
 const AddAccountHost = lazy(() => import("@/features/sync/AddAccountHost").then((m) => ({ default: m.AddAccountHost })));
+const OwnAccountsDialog = lazy(() => import("@/features/vermoegen/components/OwnAccountsDialog").then((m) => ({ default: m.OwnAccountsDialog })));
+const RenewalHost = lazy(() => import("@/features/sync/RenewalHost").then((m) => ({ default: m.RenewalHost })));
 const FeedbackHost = lazy(() => import("@/features/feedback/FeedbackHost").then((m) => ({ default: m.FeedbackHost })));
 
 /** Die Startseite ist sofort da, alle anderen Seiten lädt die App erst beim ersten Öffnen. */
@@ -55,6 +59,8 @@ export function AppShell() {
   const addAccountOpen = useUiStore((s) => s.addAccount.open);
   const [addAccountReady, setAddAccountReady] = useState(addAccountOpen);
   if (addAccountOpen && !addAccountReady) setAddAccountReady(true);
+  const ownAccountsOpen = useUiStore((s) => s.ownAccountsOpen);
+  const renewing = useSyncStore((s) => s.renewals.length > 0);
   const currentPage = useNavigationStore((s) => s.currentPage);
   const origin = useNavigationStore((s) => s.origin);
   const back = useNavigationStore((s) => s.back);
@@ -95,6 +101,7 @@ export function AppShell() {
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
         <Globalbar />
+        <RenewalBanner />
         {/* Die Ausgangsseite bleibt verdeckt stehen: Scrollstelle und Einstellungen sind beim Zurück unverändert.
             key: Nach einem Fehler hilft es, einfach auf eine andere Seite zu wechseln. */}
         <PageView key={origin ?? currentPage} page={origin ?? currentPage} hidden={origin !== null} />
@@ -111,7 +118,11 @@ export function AppShell() {
         </Suspense>
       </ErrorBoundary>
       <ErrorBoundary overlay>
-        <Suspense fallback={null}>{addAccountReady && <AddAccountHost />}</Suspense>
+        <Suspense fallback={null}>
+          {addAccountReady && <AddAccountHost />}
+          {renewing && <RenewalHost />}
+          {ownAccountsOpen && <OwnAccountsDialog />}
+        </Suspense>
       </ErrorBoundary>
     </div>
   );

@@ -6,6 +6,8 @@ export interface AssetCreatePrefill {
   kind?: AssetKind;
   accountType?: AccountType;
   name?: string;
+  /** Anbieter, aus dem mit der Kontoart der Namensvorschlag entsteht */
+  provider?: string;
   iban?: string;
   ibanLocked?: boolean;
 }
@@ -21,6 +23,12 @@ interface UiState {
   closeAddAccount: () => void;
   requestOpenCreateAsset: (prefill?: AssetCreatePrefill) => void;
   consumeOpenCreateAssetRequest: () => void;
+  /** Kontonummern auf den eigenen Namen, die noch zu keinem Konto gehören */
+  ownAccountsOpen: boolean;
+  setOwnAccountsOpen: (open: boolean) => void;
+  /** Dieser Vertrag öffnet sich, sobald die Vertragsseite steht. */
+  contractId: number | null;
+  setContractId: (id: number | null) => void;
 }
 
 export const useUiStore = create<UiState>((set) => ({
@@ -31,4 +39,8 @@ export const useUiStore = create<UiState>((set) => ({
   closeAddAccount: () => set({ addAccount: { open: false, providerId: null } }),
   requestOpenCreateAsset: (prefill) => set({ pendingOpenCreateAsset: true, pendingAssetPrefill: prefill ?? null }),
   consumeOpenCreateAssetRequest: () => set({ pendingOpenCreateAsset: false, pendingAssetPrefill: null }),
+  ownAccountsOpen: false,
+  setOwnAccountsOpen: (ownAccountsOpen) => set({ ownAccountsOpen }),
+  contractId: null,
+  setContractId: (contractId) => set({ contractId }),
 }));

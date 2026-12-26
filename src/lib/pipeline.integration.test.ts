@@ -1,3 +1,4 @@
+import { getDashboardKpis } from "@/db/repositories/dashboard";
 import { beforeAll, describe, it, expect } from "vitest";
 import { getDb, __setTestDatabase } from "@/db/client";
 import { createSqliteTestDatabase } from "@/test/sqliteTestDb";
@@ -5,8 +6,8 @@ import { runMigrations } from "@/db/migrate";
 import { createAsset } from "@/db/repositories/assets";
 import { createPerson } from "@/db/repositories/persons";
 import { addPersonAlias } from "@/db/repositories/personAliases";
-import { listNotifications } from "@/db/repositories/notifications";
-import { rescanTransfersAndSavings, runPipelineForTransactions } from "@/lib/pipeline";
+import { learnIbans, rescanTransfersAndSavings, runPipelineForTransactions } from "@/lib/pipeline";
+import { detectRecurringPatterns } from "@/lib/contractDetection";
 import { alwaysTreatAs } from "@/lib/transactionKind";
 import { confirmTransferPair, dismissTransferPair, getTransaction } from "@/db/repositories/transactions";
 import { runImport, detectAmountChanges } from "@/lib/import/runImport";
@@ -89,29 +90,18 @@ describe("Transfer-Erkennung (Pipeline-Integration)", () => {
     void tagesgeldId;
   });
 
-  it("Stufe 3 Alias-Namenstreffer erzeugt nur einen Hinweis, markiert aber nichts automatisch (case-insensitiv)", async () => {
+  it("eine genau eingetragene Schreibweise macht die Buchung zum Vorschlag, bestätigt sie aber nicht (case-insensitiv)", async () => {
     const girokontoId = await createAsset({ name: "Giro 2", kind: "account", account_type: "giro", owner_ids: [] });
     const personId = await createPerson({ name: "Max Mustermann" });
     await addPersonAlias(personId, "M. Mustermann");
+    const base = { asset_id: girokontoId, booking_date: "2024-05-02", amount_cents: -20000 };
+    const own = await insertRawTransaction({ ...base, counterparty: "m. mustermann" });
+    const sister = await insertRawTransaction({ ...base, counterparty: "E. Mustermann" });
 
-    // Bewusst andere Groß-/Kleinschreibung als der hinterlegte Alias – Erkennung muss trotzdem greifen.
-    const txId = await insertRawTransaction({
-      asset_id: girokontoId,
-      booking_date: "2024-05-02",
-      counterparty: "m. mustermann",
-      amount_cents: -20000,
-    });
+    await runPipelineForTransactions([own, sister]);
 
-    await runPipelineForTransactions([txId]);
-
-    const tx = await getTransactionRow(txId);
-    expect(tx.is_transfer).toBe(0);
-    expect(tx.transfer_status).toBeNull();
-
-    const notifications = await listNotifications();
-    const hint = notifications.find((n) => n.ref_table === "transfer_name_hint" && n.ref_id === personId);
-    expect(hint).toBeTruthy();
-    expect(hint!.message).toContain("Max Mustermann");
+    expect(await getTransactionRow(own)).toMatchObject({ is_transfer: 1, transfer_status: "suggested" });
+    expect(await getTransactionRow(sister)).toMatchObject({ is_transfer: 0, transfer_status: null });
   });
 
   it("manuelle Kategorisierung wird von einem erneuten Pipeline-Lauf nie überschrieben", async () => {
@@ -439,5 +429,105 @@ describe("Umbuchungen und Gespartes (Pipeline-Integration)", () => {
     await runPipelineForTransactions([third]);
     expect(await status(second)).toEqual([0, null, 1]);
     expect(await status(third)).toEqual([0, null, 1]);
+  });
+});
+
+describe("Verrechnungskonto und Depot (Pipeline-Integration)", () => {
+  const account = (name: string, over: Partial<Parameters<typeof createAsset>[0]> = {}) => createAsset({ name, kind: "account", account_type: "giro", owner_ids: [], ...over });
+  const book = async (asset_id: number, date: string, counterparty: string, amount_cents: number, depotKind: string | null = null, extra: object | null = null) => {
+    const id = await insertRawTransaction({ asset_id, booking_date: date, counterparty, amount_cents, extra_fields_json: extra ? JSON.stringify(extra) : null });
+    if (depotKind) await (await getDb()).execute("update transactions set depot_kind = $1 where id = $2", [depotKind, id]);
+    return id;
+  };
+  const state = async (id: number) => {
+    const tx = await getTransactionRow(id);
+    return { transfer: tx.is_transfer, saving: tx.is_saving, excluded: tx.exclude_from_stats, pair: tx.transfer_pair_id };
+  };
+  const categoryKey = async (id: number) =>
+    (await (await getDb()).select<{ key: string }[]>("select c.template_key as key from transactions t join categories c on c.id = t.category_id where t.id = $1", [id]))[0]?.key;
+
+  it("Einzahlung beim Broker ist gespart, der Kauf danach nur ein Tausch", async () => {
+    const [giro, cash] = [await account("Depotgiro"), await account("Scalable Verrechnung", { is_settlement: true })];
+    const out = await book(giro, "2025-01-06", "Baader Bank AG", -61_001);
+    const into = await book(cash, "2025-01-07", "Scalable Einzahlung", 61_001, "deposit");
+    const buy = await book(cash, "2025-01-08", "Welt-ETF", -60_002, "buy");
+    const dividend = await book(cash, "2025-01-09", "Welt-ETF", 311, "dividend");
+    const fee = await book(cash, "2025-01-10", "Scalable Gebühr", -99, "fee");
+    await runPipelineForTransactions([out, into, buy, dividend, fee]);
+    expect(await state(out)).toEqual({ transfer: 1, saving: 1, excluded: 0, pair: into });
+    expect(await state(into)).toEqual({ transfer: 1, saving: 0, excluded: 0, pair: out });
+    expect(await state(buy)).toEqual({ transfer: 1, saving: 0, excluded: 1, pair: null });
+    expect(await state(dividend)).toEqual({ transfer: 0, saving: 0, excluded: 0, pair: null });
+    expect(await Promise.all([buy, dividend, fee].map(categoryKey))).toEqual(["sparen_anlegen.wertpapieranlage", "einnahmen.kapitaleinkommen", "bank_kredit.bankgebuehren"]);
+  });
+
+  it("eine sofort wieder angelegte Dividende ist Einnahme und gespart", async () => {
+    const cash = await account("TR Wiederanlage", { is_settlement: true });
+    const dividend = await book(cash, "2025-05-06", "Beispiel AG", 721, "dividend");
+    const again = await book(cash, "2025-05-06", "Beispiel AG", -721, "buy");
+    const other = await book(cash, "2025-05-06", "Beispiel AG", -5_000, "buy");
+    await runPipelineForTransactions([again, dividend, other]);
+    expect(await state(dividend)).toEqual({ transfer: 0, saving: 0, excluded: 0, pair: null });
+    expect(await state(again)).toEqual({ transfer: 0, saving: 1, excluded: 0, pair: null });
+    expect(await state(other)).toEqual({ transfer: 1, saving: 0, excluded: 1, pair: null });
+    const kpis = await getDashboardKpis({ assetId: cash, personId: null, from: "2025-05-01", to: "2025-05-31" }, "month", "prev_period");
+    expect(kpis).toMatchObject({ incomeCents: 721, expensesCents: 0, savingCents: 721 });
+    // Ein zweiter Durchlauf ändert nichts.
+    await rescanTransfersAndSavings();
+    expect(await state(again)).toEqual({ transfer: 0, saving: 1, excluded: 0, pair: null });
+  });
+
+  it("Zinsen und Dividenden sind Kapitaleinkommen, auch wenn ein Händler so heißt", async () => {
+    const [giro, cash] = [await account("Zinsgiro"), await account("Dividendenkonto", { is_settlement: true })];
+    const interest = await book(giro, "2025-06-30", "Beispielbank", 412);
+    const shop = await book(cash, "2025-06-12", "Netflix", 512, "dividend");
+    const db = await getDb();
+    await db.execute("update transactions set purpose = 'Habenzinsen 2. Quartal' where id = $1", [interest]);
+    await db.execute("update transactions set categorization_source = 'merchant', category_id = (select id from categories where template_key = 'shopping_unterhaltung') where id = $1", [shop]);
+    await runPipelineForTransactions([interest, shop]);
+    expect(await Promise.all([interest, shop].map(categoryKey))).toEqual(["einnahmen.kapitaleinkommen", "einnahmen.kapitaleinkommen"]);
+  });
+
+  it("ein Kauf direkt vom Alltagskonto ist gespart", async () => {
+    const buy = await book(await account("Alltag mit Depot"), "2025-01-08", "Welt-ETF", -7_003, "buy");
+    await runPipelineForTransactions([buy]);
+    expect(await state(buy)).toEqual({ transfer: 0, saving: 1, excluded: 0, pair: null });
+  });
+
+  it("lernt die IBAN eines eigenen Kontos aus zwei bestätigten Umbuchungen", async () => {
+    const [giro, saving] = [await account("Lerngiro"), await account("Lernsparen", { account_type: "tagesgeld" })];
+    const iban = { recipient_iban: "DE89370400440532013000" };
+    const ids: number[] = [];
+    for (const date of ["2025-02-03", "2025-03-03"]) ids.push(await book(giro, date, "Umbuchung", -12_345, null, iban), await book(saving, date, "Umbuchung", 12_345));
+    await runPipelineForTransactions(ids);
+    const db = await getDb();
+    expect(await learnIbans(db)).toBe(1);
+    expect(await learnIbans(db)).toBe(0);
+    expect(await db.select("select iban from assets where id = $1", [saving])).toEqual([{ iban: "DE89370400440532013000" }]);
+  });
+
+  it("ein neuer Alias macht aus einem erkannten Vertrag nachträglich eine Umbuchung", async () => {
+    const person = await createPerson({ name: "Carla Musterdame" });
+    const giro = await account("Aliasgiro");
+    const ids: number[] = [];
+    for (const month of ["01", "02", "03"]) ids.push(await book(giro, `2025-${month}-15`, "Carla Geburtsname", -25_252));
+    await runPipelineForTransactions(ids);
+    await detectRecurringPatterns(giro);
+    expect((await getTransactionRow(ids[0])).contract_id).not.toBeNull();
+
+    await addPersonAlias(person, "Carla Geburtsname");
+    const result = await rescanTransfersAndSavings();
+    expect(result.contractsRemoved).toBeGreaterThanOrEqual(1);
+    expect(result.transfersFound).toBeGreaterThanOrEqual(3);
+    expect(await getTransactionRow(ids[0])).toMatchObject({ contract_id: null, is_transfer: 1 });
+  });
+
+  it("Depotbuchungen werden weder Vertrag noch wiederkehrende Zahlung", async () => {
+    const cash = await account("TR Verrechnung", { is_settlement: true });
+    const ids: number[] = [];
+    for (const month of ["01", "02", "03", "04"]) ids.push(await book(cash, `2025-${month}-02`, "Sparplan-ETF", -5_055, "buy"));
+    await runPipelineForTransactions(ids);
+    await detectRecurringPatterns(cash);
+    expect(await getTransactionRow(ids[0])).toMatchObject({ contract_id: null, recurring_payment_id: null });
   });
 });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { normalizeCounterparty, calculateSimilarity, extractMerchantFromPaymentProvider } from "@/lib/merchant-match";
+import { normalizeCounterparty, calculateSimilarity, extractMerchantFromPaymentProvider, suggestMerchantName } from "@/lib/merchant-match";
 
 describe("normalizeCounterparty", () => {
   it("ist case-insensitiv und transliteriert Umlaute", () => {
@@ -42,5 +42,20 @@ describe("extractMerchantFromPaymentProvider", () => {
   it("liefert null, wenn kein Zahlungsdienstleister erkannt wird", () => {
     const result = extractMerchantFromPaymentProvider({ counterparty: "REWE Markt", purpose: null });
     expect(result.merchantName).toBeNull();
+  });
+});
+
+describe("Name für einen neuen Händler", () => {
+  it.each([
+    ["ROSSMANN 1234 MUENCHEN", "Rossmann"],
+    ["Beispiel Bäckerei GmbH & Co. KG", "Beispiel Bäckerei"],
+    ["SPAR.DANKT.2386/SALZBURG", "Spar"],
+    ["PAYPAL *BEISPIELSHOP", "Beispielshop"],
+    ["SumUp *Musterkiosk", "Musterkiosk"],
+    ["DB Vertrieb", "DB Vertrieb"],
+    ["Café am Markt", "Café am Markt"],
+    ["24-7 Fitness", "24-7 Fitness"],
+  ])("%s → %s", (counterparty, name) => {
+    expect(suggestMerchantName({ counterparty, purpose: null })).toBe(name);
   });
 });

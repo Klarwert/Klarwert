@@ -14,7 +14,7 @@ export function QuoteConsent({ onEnabled }: { onEnabled: () => void }) {
 
   async function handleEnable() {
     try {
-      await saveQuoteSettings({ enabled: true, providerId: "yahoo", privacyAccepted: true });
+      await saveQuoteSettings({ enabled: true, providerId: "yahoo", privacyAccepted: true, directoryAccepted: true });
       await queryClient.invalidateQueries({ queryKey: ["quote-settings"] });
       onEnabled();
     } catch (e) {

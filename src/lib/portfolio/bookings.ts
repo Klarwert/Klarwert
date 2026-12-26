@@ -19,3 +19,6 @@ export function transferCost(rows: DepotTransaction[], isin: string, date: strin
   if (!first || sharesOn(rows, isin, date) + SHARE_EPSILON < shares) return 0;
   return cost(ledger) - cost([...ledger, { ...first, date, type: "transfer_out", shares, amountCents: 0, feeCents: 0, taxCents: 0 }]);
 }
+
+/** Die WKN steckt nur in deutschen ISINs: DE000 + WKN + Prüfziffer. */
+export const wknOf = (isin: string): string | null => /^DE000([A-Z0-9]{6})\d$/.exec(isin)?.[1] ?? null;

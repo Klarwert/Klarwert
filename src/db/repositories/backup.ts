@@ -46,6 +46,7 @@ export const BACKUP_TABLES = [
   "collection_transactions",
   "dismissed_transfer_patterns",
   "dismissed_transfer_names",
+  "dismissed_own_ibans",
   "person_aliases",
   "budgets",
   "budget_periods",

@@ -9,7 +9,9 @@
     "unreviewed": "Unreviewed",
     "transfers": "Transfers",
     "savings": "Saved",
-    "info": "Uncategorised: Klarwert could not assign the transaction.\n\nUnreviewed: Klarwert assigned it, but you have not confirmed it yet.\n\nTransfers: money between your own accounts. It counts neither as income nor as spending.\n\nSaved: money you have put aside or invested."
+    "info": "Uncategorised: Klarwert could not assign the transaction.\n\nUnreviewed: Klarwert assigned it, but you have not confirmed it yet.\n\nTransfers: money between your own accounts. It counts neither as income nor as spending.\n\nSaved: money you have put aside or invested.",
+    "depot_one": "Show one portfolio booking",
+    "depot_other": "Show {{count}} portfolio bookings"
   },
   "filter": {
     "period": "Period",
@@ -100,7 +102,9 @@
     },
     "importedDataLock": "Date, recipient and amount come from your bank and stay unchanged.",
     "categoryLockedHint": "The kind of transaction sets the category. Switch it to “Normal” to change the category.",
-    "moreBankData": "More details from the bank"
+    "moreBankData": "More details from the bank",
+    "createMerchant": "Add merchant",
+    "editMerchant": "Edit merchant “{{name}}”"
   },
   "create": {
     "title": "New transaction",
@@ -162,7 +166,6 @@
     "phase2": "Phase 2: Individual",
     "of": "of",
     "skip": "Skip",
-    "quit": "Quit",
     "allDone": "All cleaned up 🎉",
     "stats": "{{categorized}} categorized, {{rules}} rules created.",
     "uncategorizedCount": "{{count}}× uncategorized",

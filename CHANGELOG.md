@@ -3,6 +3,39 @@
 Alle relevanten Änderungen an Klarwert werden in dieser Datei dokumentiert.
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionsschema nach [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.2] – 2026-12-26
+
+### Hinzugefügt
+- **Übersicht nach deinem Geschmack:** Karten ziehen, verschieben und ausblenden, oben rechts über „Anpassen“.
+- **Kurven erklären sich:** Klick auf einen Tag oder zieh über einen Zeitraum, beim Vermögen und beim Depot. Klarwert zeigt, was den Wert verändert hat: Kurse, Käufe, Einzahlungen oder ein Übertrag.
+- **Kurse für mehr Wertpapiere:** Findet Yahoo zu einer ISIN nichts Passendes, schlägt Klarwert das Kurssymbol im offenen Verzeichnis OpenFIGI nach. Dorthin geht nur die ISIN.
+- **Eigene Konten erkennen:** Unter Einstellungen → Haushalt trägst du Namen und IBANs ein und siehst sofort, in wie vielen Buchungen sie vorkommen. Alle Buchungen lassen sich auf Knopfdruck neu prüfen. Beim Verbinden einer Bank kommt die IBAN von selbst dazu.
+- **Händler aus einer Buchung anlegen**, auf Wunsch nur mit Name und Kategorie, oder mit allen Einzelheiten. Klarwert zeigt gleich, wie viele deiner Buchungen dazu passen.
+- **Abgelaufene Freigaben erneuern:** Klarwert führt dich direkt zur Anmeldung, statt nur einen Fehler zu zeigen.
+- **Gebühren, Steuern und Dividenden im Depot** lassen sich anklicken. Dahinter stehen die einzelnen Buchungen.
+
+### Geändert
+- **Bank verbinden:** Die Anleitungen für Enable Banking, comdirect und Scalable Capital nennen jetzt genau die Felder und Schalter, die du dort siehst, samt den Texten zum Kopieren.
+- **Verträge** sind nach Ausgaben und Einnahmen getrennt und haben lesbare Namen. Einkäufe, Depotbuchungen und Daueraufträge auf eigene Konten gelten nicht mehr als Vertrag.
+- **Depotbuchungen** sind in der Buchungsliste ausgeblendet und lassen sich mit einem Haken einblenden. Sie bekommen von selbst die passende Kategorie.
+- **Kapitalerträge** zählen als Einnahmen. Dividenden, die dein Broker gleich wieder anlegt, zählen zusätzlich als gespart.
+- **Kontonamen** schlägt Klarwert vor, zum Beispiel „DKB Giro“ oder „TR Verrechnung“. Auch beim Import von Trade Republic kannst du den Namen ändern.
+- **Kategorien und Tags** sind als Karten mit Beträgen dargestellt.
+- **Uhrzeiten** folgen der Sprache: 24 Stunden auf Deutsch, 12 Stunden auf Englisch.
+- Symbole für Vollbild und Speichern am Geldfluss sind kleiner. „Transaktionen aufräumen“ schließt du nur noch mit dem Kreuz.
+
+### Sicherheit
+- **Zugangsdaten lassen sich nur noch hinterlegen und löschen, nicht mehr auslesen**, auch nicht von der Oberfläche der App. Anmeldungen baut allein der native Teil.
+- Eingaben und gespeicherte Szenarien der Rechner liegen jetzt ebenfalls in der verschlüsselten Datenbank.
+- Beim Sperren vergisst Klarwert offene Bankanmeldungen.
+
+### Behoben
+- C24 über Enable Banking: Kam nach der Anmeldung kein Konto an, zeigt Klarwert jetzt, dass die Bank dort erst freigeschaltet werden muss, und wie das geht.
+- Ein Depotübertrag zu einem anderen Broker erzeugt keinen Einbruch in der Wertkurve mehr.
+- Hinweise auf unbekannte Konten führen nur noch dann zum Anlegen, wenn es wirklich ein eigenes Konto sein kann.
+- Monate auf der Zeitachse haben gleichmäßige Abstände.
+- Nach einem Update ordnet Klarwert auch ältere Buchungen mit der neuen Händlerliste ein.
+
 ## [0.2.1] – 2026-12-25
 
 ### Hinzugefügt

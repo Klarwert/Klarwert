@@ -1,15 +1,19 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ArrowDown, ArrowUp, TrendingDown, TrendingUp } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, TrendingDown, TrendingUp } from "lucide-react";
 import { BigNumber } from "@/components/BigNumber";
 import { Card } from "@/components/Card";
 import { WEALTH_COLORS } from "@/components/charts/colors";
 import { Donut } from "@/components/charts/Donut";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PerformanceCard } from "@/features/depot/components/PerformanceCard";
 import type { SecurityValue } from "@/features/depot/components/SecurityFields";
+import { formatDate } from "@/lib/dates";
 import { formatEur, formatEurSigned, formatPercent, formatShares, formatUnitPrice } from "@/lib/money";
-import { annualized, type PortfolioReport, type ReportPosition } from "@/lib/portfolio/report";
+import { explainChange } from "@/lib/portfolio/change";
+import { annualized, breakdownItems, type BreakdownKey, type PortfolioReport, type ReportPosition } from "@/lib/portfolio/report";
 import { cn } from "@/lib/utils";
+import { useSettingsStore } from "@/stores/settingsStore";
 
 interface Props {
   report: PortfolioReport;
@@ -21,7 +25,7 @@ export function OverviewTab({ report, securities, onSelect }: Props) {
   const { t } = useTranslation("depot");
   return (
     <div className="space-y-4">
-      <PerformanceCard report={report} securities={securities} />
+      <PerformanceCard report={report} securities={securities} onSelect={onSelect} />
       <KeyFigures report={report} />
       <Card title={t("positionsTitle")}>
         <PositionTable positions={report.positions} onSelect={onSelect} />
@@ -35,7 +39,7 @@ export function OverviewTab({ report, securities, onSelect }: Props) {
           {report.classes.some((c) => c.assetClass === "other") && <p className="mt-3 text-xs text-subtle">{t("allocation.hint")}</p>}
         </Card>
         <Card title={t("breakdown.title")}>
-          <Breakdown report={report} />
+          <Breakdown report={report} onSelect={onSelect} />
         </Card>
       </div>
     </div>
@@ -79,31 +83,110 @@ function KeyFigures({ report }: { report: PortfolioReport }) {
   );
 }
 
-function Breakdown({ report }: { report: PortfolioReport }) {
+type BreakdownRow = "priceGain" | BreakdownKey;
+
+function Breakdown({ report, onSelect }: { report: PortfolioReport; onSelect: (isin: string) => void }) {
   const { t } = useTranslation("depot");
+  const [open, setOpen] = useState<BreakdownRow | null>(null);
   const b = report.breakdown;
-  const rows = [
-    { key: "priceGain", cents: b.priceGainCents, detail: b.realizedCents !== 0 ? t("breakdown.realized", { amount: formatEurSigned(b.realizedCents) }) : null },
-    { key: "dividends", cents: b.dividendsCents, detail: null },
-    { key: "fees", cents: -b.feesCents, detail: null },
-    { key: "taxes", cents: -b.taxesCents, detail: null },
-  ] as const;
+  const rows: { key: BreakdownRow; cents: number; detail?: string }[] = [
+    { key: "priceGain", cents: b.priceGainCents, detail: b.realizedCents !== 0 ? t("breakdown.realized", { amount: formatEurSigned(b.realizedCents) }) : undefined },
+    { key: "dividends", cents: b.dividendsCents },
+    { key: "fees", cents: -b.feesCents },
+    { key: "taxes", cents: -b.taxesCents },
+  ];
+  const current = rows.find((row) => row.key === open);
   return (
-    <dl className="space-y-2.5 text-sm">
+    <div className="text-sm">
       {rows.map((row) => (
-        <div key={row.key} className="flex items-baseline justify-between gap-3">
-          <dt className="text-ink">
+        <button key={row.key} type="button" disabled={row.cents === 0} className="row-link flex items-center gap-3 text-left disabled:pointer-events-none" onClick={() => setOpen(row.key)}>
+          <span className="flex-1 text-ink">
             {t(`breakdown.${row.key}`)}
             {row.detail && <span className="block text-xs text-subtle">{row.detail}</span>}
-          </dt>
-          <dd className="num text-ink">{formatEurSigned(row.cents)}</dd>
-        </div>
+          </span>
+          <span className="num text-ink">{formatEurSigned(row.cents)}</span>
+          <ChevronRight className={cn("size-3.5 text-subtle", row.cents === 0 && "invisible")} aria-hidden="true" />
+        </button>
       ))}
-      <div className="flex items-baseline justify-between gap-3 border-t border-border pt-2.5 font-semibold">
-        <dt className="text-ink">{t("breakdown.net")}</dt>
-        <dd className="num text-ink">{formatEurSigned(b.netCents)}</dd>
-      </div>
-    </dl>
+      <p className="mt-2 flex items-baseline gap-3 border-t border-border pr-[26px] pt-2.5 font-semibold text-ink">
+        <span className="flex-1">{t("breakdown.net")}</span>
+        <span className="num">{formatEurSigned(b.netCents)}</span>
+      </p>
+      {current && (
+        <BreakdownDialog
+          report={report}
+          row={current.key}
+          totalCents={current.cents}
+          onSelect={(isin) => {
+            setOpen(null);
+            onSelect(isin);
+          }}
+          onClose={() => setOpen(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+interface BreakdownDialogProps {
+  report: PortfolioReport;
+  row: BreakdownRow;
+  totalCents: number;
+  onSelect: (isin: string) => void;
+  onClose: () => void;
+}
+
+/** Zeigt zu einer Summe jede Buchung oder jedes Wertpapier, aus dem sie besteht. */
+function BreakdownDialog({ report, row, totalCents, onSelect, onClose }: BreakdownDialogProps) {
+  const { t } = useTranslation("depot");
+  const dateFormat = useSettingsStore((s) => s.dateDisplayFormat);
+  const { from, to, history, positions } = report;
+  const nameOf = (isin: string) => positions.find((p) => p.isin === isin)?.name;
+  const items =
+    row === "priceGain"
+      ? explainChange(history, from, to, nameOf).securities.map((s) => ({ isin: s.isin, name: s.name, detail: s.isin, cents: s.priceCents }))
+      : breakdownItems(history.transactions, row, from, to).map(({ tx, cents }) => ({
+          isin: tx.isin,
+          name: (tx.isin && nameOf(tx.isin)) || tx.name || t(`types.${tx.type}`),
+          detail: `${formatDate(tx.date, dateFormat)} · ${t(`types.${tx.type}`)}`,
+          cents: row === "dividends" ? cents : -cents,
+        }));
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="grid max-h-[85vh] max-w-[520px] grid-rows-[auto_minmax(0,1fr)]">
+        <DialogHeader>
+          <DialogTitle>
+            {t(`breakdown.${row}`)} <span className="num">{formatEurSigned(totalCents)}</span>
+          </DialogTitle>
+          <DialogDescription>{t("breakdown.period", { from: formatDate(from, dateFormat), to: formatDate(to, dateFormat) })}</DialogDescription>
+        </DialogHeader>
+        <ul className="-mx-2 overflow-y-auto text-sm">
+          {items.map((item, i) => {
+            const content = (
+              <>
+                <span className="min-w-0 flex-1 text-left">
+                  <span className="block truncate text-ink">{item.name}</span>
+                  <span className="num block text-xs text-subtle">{item.detail}</span>
+                </span>
+                <span className="num shrink-0 text-ink">{formatEurSigned(item.cents)}</span>
+              </>
+            );
+            const { isin } = item;
+            return (
+              <li key={i}>
+                {isin && nameOf(isin) ? (
+                  <button type="button" className="flex w-full items-center gap-3 rounded-control px-2 py-2 hover:bg-fill" onClick={() => onSelect(isin)}>
+                    {content}
+                  </button>
+                ) : (
+                  <div className="flex items-center gap-3 px-2 py-2">{content}</div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -166,7 +249,9 @@ function PositionTable({ positions, onSelect }: { positions: ReportPosition[]; o
                 >
                   {p.name}
                 </button>
-                <span className="num text-xs text-subtle">{t("positionShares", { shares: formatShares(p.shares) })}</span>
+                <span className="num text-xs text-subtle">
+                  {t("positionShares", { shares: formatShares(p.shares) })} · {p.isin}
+                </span>
               </td>
               <td className="num whitespace-nowrap py-2.5 pr-3 text-right text-subtle">{p.priceCents === null ? t("noPrice") : formatUnitPrice(p.priceCents)}</td>
               <td className={cn("num whitespace-nowrap py-2.5 pr-3 text-right", tone(p.dayChange ?? 0))}>
@@ -174,8 +259,8 @@ function PositionTable({ positions, onSelect }: { positions: ReportPosition[]; o
               </td>
               <td className="num whitespace-nowrap py-2.5 pr-3 text-right font-medium text-ink">{formatEur(p.valueCents)}</td>
               <td className="num whitespace-nowrap py-2.5 pr-3 text-right">
-                {p.priceCents === null ? (
-                  <span className="text-subtle">–</span>
+                {p.priceCents === null || p.costCents === 0 ? (
+                  <span className="text-subtle">{p.priceCents === null ? "–" : t("noCost")}</span>
                 ) : (
                   <>
                     <span className={tone(p.gainCents)}>{formatEurSigned(p.gainCents)}</span>

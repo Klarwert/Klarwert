@@ -74,6 +74,7 @@ export function PriceHistory({ position, depotIds, transactions }: { position: R
           )}
           <LineChart
             labels={axis}
+            dates={points.map((p) => p.date)}
             titles={points.map((p) => formatDate(p.date, dateFormat))}
             series={[{ name: t("security.priceSeries"), color: 1, values: points.map((p) => p.cents) }]}
             markers={[...trades].map(([index, trade]) => ({ index, color: trade.sold > trade.bought ? "negative" : "positive" }))}

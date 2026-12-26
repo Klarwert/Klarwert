@@ -1,5 +1,5 @@
 import { AppError } from "@/lib/errors";
-import type { AssetClass, DepotTransactionType } from "@/db/types";
+import type { AssetClass, DepotKind, DepotTransactionType, SyncProviderId } from "@/db/types";
 
 /** Einheitliche Form, in die jeder Anbieter seine Antworten übersetzt. */
 
@@ -22,8 +22,8 @@ export interface SyncCashTransaction {
   counterparty: string;
   counterpartyIban: string | null;
   purpose: string | null;
-  /** Wertpapierkäufe und -verkäufe sind keine Ausgaben oder Einnahmen. */
-  excludeFromStats?: boolean;
+  /** Gesetzt, wenn die Buchung zum Depot gehört, zum Beispiel ein Wertpapierkauf */
+  depotKind?: DepotKind;
 }
 
 export interface SyncBalance {
@@ -71,6 +71,35 @@ export interface SyncAccountData {
   depotTransactions: SyncDepotTransaction[];
 }
 
+export interface TanChallenge {
+  /** `bankTan` und `bankApp`: Die Bank erklärt selbst in `text`, was zu tun ist (FinTS). */
+  type: "push" | "photo" | "sms" | "app" | "bankTan" | "bankApp";
+  /** Bild als Base64-PNG, bei mobileTAN die Rufnummer */
+  challenge: string | null;
+  text?: string;
+}
+
+/** Liefert die eingegebene TAN, null bei Abbruch. Bei einer Freigabe in der App nur Anzeige, das Ergebnis zählt nicht. */
+export type TanHandler = (challenge: TanChallenge, signal: AbortSignal) => Promise<string | null>;
+
+export interface WantedAccount {
+  externalId: string;
+  kind: "cash" | "depot";
+  /** Letzter erfolgreicher Abruf (yyyy-MM-dd), null beim ersten Mal */
+  since: string | null;
+}
+
+/** Angemeldeter Zugang zu einer Bank, die für jeden Abruf PIN und TAN verlangt */
+export interface BankClient {
+  fetchAccounts(wanted: WantedAccount[]): Promise<SyncAccountData[]>;
+  /** Merkt sich Angaben zur neuen Verbindung */
+  remember?(connectionId: number): Promise<void>;
+  logout(): Promise<void>;
+}
+
+/** Diese Wege speichern die PIN nicht. Abrufen geht nur, wenn der Nutzer dabei ist. */
+export const needsPin = (provider: SyncProviderId): boolean => provider === "comdirect" || provider === "fints";
+
 export type SyncErrorCode =
   | "network"
   | "rate_limited"
@@ -81,11 +110,13 @@ export type SyncErrorCode =
   | "invalid_key"
   | "app_inactive"
   | "no_accounts"
+  | "accounts_not_linked"
   | "login_cancelled"
   | "login_failed"
   | "tan_timeout"
   | "tan_locked"
   | "not_installed"
+  | "not_registered"
   | "unexpected";
 
 /** Fehler mit festem Code. Die Oberfläche übersetzt den Code in eine Erklärung samt nächstem Schritt. */

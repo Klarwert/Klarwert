@@ -9,7 +9,9 @@
     "unreviewed": "Ungeprüft",
     "transfers": "Umbuchungen",
     "savings": "Gespart",
-    "info": "Unkategorisiert: Klarwert konnte die Buchung nicht einordnen.\n\nUngeprüft: Klarwert hat sie eingeordnet, du hast sie aber noch nicht bestätigt.\n\nUmbuchungen: Geld zwischen deinen eigenen Konten. Es zählt weder als Einnahme noch als Ausgabe.\n\nGespart: Geld, das du zurückgelegt oder angelegt hast."
+    "info": "Unkategorisiert: Klarwert konnte die Buchung nicht einordnen.\n\nUngeprüft: Klarwert hat sie eingeordnet, du hast sie aber noch nicht bestätigt.\n\nUmbuchungen: Geld zwischen deinen eigenen Konten. Es zählt weder als Einnahme noch als Ausgabe.\n\nGespart: Geld, das du zurückgelegt oder angelegt hast.",
+    "depot_one": "Eine Depotbuchung zeigen",
+    "depot_other": "{{count}} Depotbuchungen zeigen"
   },
   "filter": {
     "period": "Zeitraum",
@@ -100,7 +102,9 @@
     },
     "importedDataLock": "Datum, Empfänger und Betrag kommen von deiner Bank und bleiben unverändert.",
     "categoryLockedHint": "Die Art der Buchung legt die Kategorie fest. Stell sie auf „Normal“, um die Kategorie zu ändern.",
-    "moreBankData": "Weitere Angaben der Bank"
+    "moreBankData": "Weitere Angaben der Bank",
+    "createMerchant": "Händler anlegen",
+    "editMerchant": "Händler „{{name}}“ bearbeiten"
   },
   "create": {
     "title": "Transaktion anlegen",
@@ -162,7 +166,6 @@
     "phase2": "Phase 2: Einzeln",
     "of": "von",
     "skip": "Überspringen",
-    "quit": "Beenden",
     "allDone": "Alles aufgeräumt 🎉",
     "stats": "{{categorized}} kategorisiert, {{rules}} Regeln erstellt.",
     "uncategorizedCount": "{{count}}× unkategorisiert",

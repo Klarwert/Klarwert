@@ -1,37 +1,38 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Plus } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
-import { BigNumber } from "@/components/BigNumber";
+import { ChevronRight, Plus } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { CategoryIcon } from "@/components/CategoryIcon";
 import { InfoTooltip } from "@/components/InfoTooltip";
 import { PageHeader } from "@/components/PageHeader";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { useContracts, useRecurringPayments } from "@/hooks/useContracts";
-import { CategorySelect } from "@/components/CategorySelect";
-import { ContractDrawer } from "@/features/vertraege/components/ContractDrawer";
-import { dismissRecurringPayment, renameRecurringPayment, updateRecurringPaymentCategory, upgradeToContract } from "@/db/repositories/recurringPayments";
+import { getDb } from "@/db/client";
 import type { ContractWithPayment } from "@/db/repositories/contracts";
-import { formatDate, todayIso } from "@/lib/dates";
-import { formatEur } from "@/lib/money";
-import { nextDueDate } from "@/lib/monthOutlook";
-import { cn } from "@/lib/utils";
-import { useSettingsStore } from "@/stores/settingsStore";
+import type { RecurringPaymentWithUsage } from "@/db/repositories/recurringPayments";
 import type { Contract, ContractInterval, ContractStatus } from "@/db/types";
-import { toast } from "sonner";
+import { ContractDrawer } from "@/features/vertraege/components/ContractDrawer";
+import { RecurringPaymentDrawer } from "@/features/vertraege/components/RecurringPaymentDrawer";
+import { useCategories } from "@/hooks/useCategories";
+import { useContracts, useRecurringPayments } from "@/hooks/useContracts";
+import { listOwnMoneyPatterns } from "@/lib/contractDetection";
+import { formatDate, todayIso } from "@/lib/dates";
+import { formatEur, formatEurSigned } from "@/lib/money";
+import { nextDueDate } from "@/lib/monthOutlook";
+import { payeeName } from "@/lib/payeeName";
+import { cn } from "@/lib/utils";
+import { useNavigationStore } from "@/stores/navigationStore";
+import { useSettingsStore } from "@/stores/settingsStore";
+import { useUiStore } from "@/stores/uiStore";
 
-const STATUS_ORDER: Record<ContractStatus, number> = {
-  price_changed: 0,
-  detected: 1,
-  confirmed: 2,
-  paused: 3,
-  suggested_ended: 4,
-  ended: 5,
-};
+const VIEWS = ["expenses", "income", "irregular", "archive"] as const;
+type View = (typeof VIEWS)[number];
 
-const MONTHS: Record<ContractInterval, number> = { monthly: 1, quarterly: 3, yearly: 12, irregular: 1 };
+/** Was eine Entscheidung braucht, steht oben. */
+const STATUS_ORDER: Record<ContractStatus, number> = { price_changed: 0, detected: 1, suggested_ended: 2, confirmed: 3, paused: 4, ended: 5 };
 
 const STATUS_COLOR: Record<ContractStatus, string> = {
   detected: "bg-brand/15 text-brand hover:bg-brand/15",
@@ -42,190 +43,213 @@ const STATUS_COLOR: Record<ContractStatus, string> = {
   ended: "bg-subtle/15 text-subtle hover:bg-subtle/15",
 };
 
+const MONTHS: Record<ContractInterval, number> = { monthly: 1, quarterly: 3, yearly: 12, irregular: 1 };
+const perMonth = (c: { current_amount_cents: number; interval: ContractInterval }) => c.current_amount_cents / MONTHS[c.interval];
+const isRunning = (c: Contract) => c.status !== "paused" && c.status !== "suggested_ended";
+const SHOW_OWN_KEY = "klarwert.contracts.showOwnMoney";
+
 export function VertraegePage() {
   const { t } = useTranslation(["vertraege", "app"]);
   const queryClient = useQueryClient();
   const dateFormat = useSettingsStore((s) => s.dateDisplayFormat);
+  const openTransactions = useNavigationStore((s) => s.openTransactions);
   const { data: contracts } = useContracts();
   const { data: recurringPayments } = useRecurringPayments();
-  const [view, setView] = useState<"contracts" | "archive" | "recurring">("contracts");
+  const { data: categories } = useCategories();
+  const [chosenView, setView] = useState<View | null>(null);
   const [search, setSearch] = useState("");
-  const [drawerContract, setDrawerContract] = useState<Contract | "new" | null>(null);
+  const [showOwn, setShowOwn] = useState(() => localStorage.getItem(SHOW_OWN_KEY) === "1");
+  const [drawer, setDrawer] = useState<Contract | "new" | null>(null);
+  const [payment, setPayment] = useState<RecurringPaymentWithUsage | null>(null);
+  const today = todayIso();
+  const { data: ownMoney } = useQuery({ queryKey: ["transactions", "own-money", today], queryFn: async () => listOwnMoneyPatterns(today, await getDb()) });
 
-  const currentDrawerContract = useMemo(() => {
-    if (drawerContract === "new" || drawerContract === null) return drawerContract;
-    return contracts?.find((c) => c.id === drawerContract.id) ?? drawerContract;
-  }, [drawerContract, contracts]);
+  // Eine Meldung oder die Suche springt direkt zu einem Vertrag.
+  const requestedId = useUiStore((s) => s.contractId);
+  const setRequestedId = useUiStore((s) => s.setContractId);
+  const requested = requestedId === null ? undefined : contracts?.find((c) => c.id === requestedId);
+  const openContract = drawer === "new" ? drawer : (requested ?? (drawer && contracts?.find((c) => c.id === drawer.id)) ?? drawer);
+  const view = chosenView ?? (requested?.status === "ended" ? "archive" : requested && requested.current_amount_cents > 0 ? "income" : "expenses");
 
   function invalidate() {
     void queryClient.invalidateQueries({ queryKey: ["contracts"] });
     void queryClient.invalidateQueries({ queryKey: ["recurring-payments"] });
   }
 
-  const filteredContracts = useMemo(() => {
-    const list = (contracts ?? [])
-      .filter((c) => c.status !== "ended" && c.current_amount_cents !== 0)
-      .filter((c) => c.name.toLowerCase().includes(search.toLowerCase()));
-    return [...list].sort(
-      (a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || b.current_amount_cents - a.current_amount_cents,
-    );
-  }, [contracts, search]);
+  const lists = useMemo(() => {
+    const active = (contracts ?? []).filter((c) => c.status !== "ended");
+    const sorted = (list: ContractWithPayment[]) => [...list].sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || Math.abs(perMonth(b)) - Math.abs(perMonth(a)));
+    return {
+      expenses: sorted(active.filter((c) => c.current_amount_cents < 0)),
+      income: sorted(active.filter((c) => c.current_amount_cents > 0)),
+      archive: [...(contracts ?? [])].filter((c) => c.status === "ended").sort((a, b) => (b.last_payment_date ?? "").localeCompare(a.last_payment_date ?? "")),
+    };
+  }, [contracts]);
+  const counts: Record<View, number> = { expenses: lists.expenses.length, income: lists.income.length, irregular: recurringPayments?.length ?? 0, archive: lists.archive.length };
+  const monthly = (list: Contract[]) => Math.round(list.filter(isRunning).reduce((sum, c) => sum + perMonth(c), 0));
+  const totals = { expenses: monthly(lists.expenses), income: monthly(lists.income) };
+  const matches = (name: string) => payeeName(name).toLowerCase().includes(search.trim().toLowerCase());
 
-  const filteredArchive = useMemo(() => {
-    const list = (contracts ?? [])
-      .filter((c) => c.status === "ended" && c.current_amount_cents !== 0)
-      .filter((c) => c.name.toLowerCase().includes(search.toLowerCase()));
-    return [...list].sort((a, b) => b.current_amount_cents - a.current_amount_cents);
-  }, [contracts, search]);
-
-  const filteredRecurring = useMemo(
-    () =>
-      (recurringPayments ?? []).filter(
-        (r) => r.typical_amount_cents !== 0 && r.name.toLowerCase().includes(search.toLowerCase()),
-      ),
-    [recurringPayments, search],
-  );
-
-  const activeContracts = useMemo(
-    () => (contracts ?? []).filter((c) => c.current_amount_cents !== 0 && c.status !== "ended"),
-    [contracts],
-  );
-
-  const today = todayIso();
-  const nextPayment = (c: ContractWithPayment) => {
-    const date = nextDueDate(c.last_payment_date, c.interval);
-    return date && date >= today ? t("nextPayment", { date: formatDate(date, dateFormat) }) : null;
+  const subtitle = (c: ContractWithPayment) => {
+    if (c.status === "ended") return c.last_payment_date ? t("lastPayment", { date: formatDate(c.last_payment_date, dateFormat) }) : t(`interval.${c.interval}`);
+    const due = nextDueDate(c.last_payment_date, c.interval);
+    const next = due && due >= today ? t(c.current_amount_cents > 0 ? "nextIncome" : "nextPayment", { date: formatDate(due, dateFormat) }) : null;
+    return [t(`interval.${c.interval}`), next].filter(Boolean).join(" · ");
   };
 
-  const monthlyFixedCosts = activeContracts
-    .filter((c) => c.status !== "paused" && c.status !== "suggested_ended")
-    .reduce((sum, c) => sum + c.current_amount_cents / MONTHS[c.interval], 0);
+  const contractRow = (c: ContractWithPayment) => (
+    <Row
+      key={c.id}
+      icon={<CategoryIcon categoryId={c.category_id} categories={categories} />}
+      name={payeeName(c.name)}
+      detail={subtitle(c)}
+      warning={
+        c.cancel_by && c.cancel_by >= today
+          ? t("cancelBy", { date: formatDate(c.cancel_by, dateFormat) })
+          : c.status === "price_changed" && c.previous_amount_cents !== null
+            ? t("previousAmount", { amount: formatEur(Math.abs(c.previous_amount_cents)) })
+            : null
+      }
+      badge={c.status !== "confirmed" && c.status !== "ended" ? <Badge className={cn("shrink-0", STATUS_COLOR[c.status])}>{t(`status.${c.status}`)}</Badge> : null}
+      cents={c.current_amount_cents}
+      amountHint={c.status !== "ended" && MONTHS[c.interval] > 1 ? t("perMonth", { amount: formatEur(Math.abs(Math.round(perMonth(c)))) }) : null}
+      muted={c.status === "ended" || c.status === "paused"}
+      onClick={() => setDrawer(c)}
+    />
+  );
 
-  async function handleUpgrade(id: number, categoryId: number | null) {
-    await upgradeToContract(id, categoryId);
-    toast.success(t("upgraded"));
-    invalidate();
-  }
+  const rows: ReactNode[] =
+    view === "irregular"
+      ? (recurringPayments ?? [])
+          .filter((r) => matches(r.name))
+          .map((r) => (
+            <Row
+              key={r.id}
+              icon={<CategoryIcon categoryId={r.category_id} categories={categories} />}
+              name={payeeName(r.name)}
+              detail={t("usage", { count: r.count, date: r.last_payment_date ? formatDate(r.last_payment_date, dateFormat) : "–" })}
+              cents={r.typical_amount_cents}
+              amountHint={t("each")}
+              onClick={() => setPayment(r)}
+            />
+          ))
+      : lists[view].filter((c) => matches(c.name)).map(contractRow);
 
   return (
     <div className="space-y-4">
-      <PageHeader title={t("title")} details={[t("count", { count: activeContracts.length }), monthlyFixedCosts !== 0 && t("fixedCosts", { amount: formatEur(Math.round(monthlyFixedCosts)) })]}>
-        <Button variant="secondary" onClick={() => setDrawerContract("new")}>
+      <PageHeader
+        title={t("title")}
+        details={[
+          totals.expenses !== 0 && t("monthlyExpenses", { amount: formatEur(-totals.expenses) }),
+          totals.income !== 0 && t("monthlyIncome", { amount: formatEur(totals.income) }),
+        ]}
+      >
+        <Button variant="secondary" onClick={() => setDrawer("new")}>
           <Plus className="size-4" />
           {t("add")}
         </Button>
       </PageHeader>
 
       <div className="flex flex-wrap items-center gap-2">
-        <Segmented
-          label={t("title")}
-          value={view}
-          options={[
-            { value: "contracts", label: t("views.contracts") },
-            { value: "recurring", label: t("views.recurring") },
-            { value: "archive", label: t("views.archive") },
-          ]}
-          onChange={setView}
-        />
+        <Segmented label={t("title")} value={view} options={VIEWS.map((value) => ({ value, label: counts[value] > 0 ? `${t(`views.${value}`)} ${counts[value]}` : t(`views.${value}`) }))} onChange={setView} />
         <InfoTooltip text={t("info")} />
-        <Input
-          placeholder={t("search")}
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="max-w-xs"
-        />
+        <Input placeholder={t("search")} aria-label={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} className="max-w-[220px]" />
       </div>
 
-      {view === "contracts" && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredContracts.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => setDrawerContract(c)}
-              className="card p-4 text-left hover:bg-accent"
-            >
-              <div className="flex items-center justify-between gap-3">
-                <span className="truncate font-medium text-ink">{c.name}</span>
-                {c.status !== "confirmed" && <Badge className={cn("shrink-0", STATUS_COLOR[c.status])}>{t(`status.${c.status}`)}</Badge>}
-              </div>
-              <BigNumber className="mt-2 block text-[20px] text-ink">{formatEur(c.current_amount_cents)}</BigNumber>
-              <p className="num mt-0.5 text-xs text-subtle">{[t(`interval.${c.interval}`), nextPayment(c)].filter(Boolean).join(" · ")}</p>
-              {c.cancel_by && c.cancel_by >= today && <p className="num mt-0.5 text-xs text-warning">{t("cancelBy", { date: formatDate(c.cancel_by, dateFormat) })}</p>}
-              {c.previous_amount_cents !== null && (
-                <div className="num text-xs text-warning">{t("previousAmount", { amount: formatEur(c.previous_amount_cents) })}</div>
-              )}
-            </button>
-          ))}
-          {filteredContracts.length === 0 && (
-            <p className="col-span-full text-sm text-subtle">{t("noActive")}</p>
+      {rows.length === 0 ? (
+        <p className="card p-6 text-sm text-subtle">{search ? t("app:common.none") : t(`empty.${view}`)}</p>
+      ) : (
+        <div className="card divide-y divide-border/60 overflow-hidden">
+          {rows}
+          {(view === "expenses" || view === "income") && !search && (
+            <p className="flex items-baseline justify-between gap-4 bg-fill/40 px-5 py-3.5 text-sm">
+              <span className="text-subtle">{t(`total.${view}`)}</span>
+              <span className="num text-right font-semibold text-ink">
+                {formatEur(Math.abs(totals[view]))}
+                <span className="block text-xs font-normal text-subtle">{t("perYear", { amount: formatEur(Math.abs(totals[view]) * 12) })}</span>
+              </span>
+            </p>
           )}
         </div>
       )}
 
-      {view === "archive" && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredArchive.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              onClick={() => setDrawerContract(c)}
-              className="card p-4 text-left hover:bg-accent opacity-75 grayscale transition-all hover:grayscale-0 hover:opacity-100"
-            >
-              <div className="flex items-center justify-between">
-                <span className="font-medium text-ink">{c.name}</span>
-                <Badge className={STATUS_COLOR[c.status]}>{t(`status.${c.status}`)}</Badge>
-              </div>
-              <div className="num mt-2 text-lg text-ink">{formatEur(c.current_amount_cents)}</div>
-            </button>
-          ))}
-          {filteredArchive.length === 0 && (
-            <p className="col-span-full text-sm text-subtle">{t("noArchive")}</p>
-          )}
-        </div>
-      )}
-
-      {view === "recurring" && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredRecurring.map((r) => (
-            <div key={r.id} className="card p-4">
-              <Input
-                defaultValue={r.name}
-                className="mb-2 h-7 border-none px-0 text-sm font-medium"
-                onBlur={(e) => {
-                  if (e.target.value.trim() && e.target.value !== r.name) {
-                    void renameRecurringPayment(r.id, e.target.value.trim()).then(invalidate);
-                  }
-                }}
-              />
-              <div className="num text-lg text-ink">{formatEur(r.typical_amount_cents)}</div>
-              <div className="my-2">
-                <CategorySelect
-                  value={r.category_id}
-                  onChange={(v) => void updateRecurringPaymentCategory(r.id, v).then(invalidate)}
-                />
-              </div>
-              <div className="mt-2 flex gap-2">
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => void dismissRecurringPayment(r.id).then(invalidate)}
-                >
-                  {t("dismiss")}
-                </Button>
-                <Button size="sm" onClick={() => void handleUpgrade(r.id, r.category_id)}>
-                  {t("upgrade")}
-                </Button>
-              </div>
+      {view === "expenses" && !!ownMoney?.length && (
+        <div className="space-y-3 pt-1">
+          <label className="flex w-fit cursor-pointer items-center gap-2 px-1 text-sm text-subtle hover:text-ink">
+            <Checkbox
+              checked={showOwn}
+              onCheckedChange={(checked) => {
+                setShowOwn(checked === true);
+                localStorage.setItem(SHOW_OWN_KEY, checked === true ? "1" : "0");
+              }}
+            />
+            {t("ownMoney.show", { count: ownMoney.length })}
+            <InfoTooltip text={t("ownMoney.info")} />
+          </label>
+          {showOwn && (
+            <div className="card divide-y divide-border/60 overflow-hidden">
+              {ownMoney
+                .filter((p) => matches(p.counterparty))
+                .map((p) => (
+                  <Row
+                    key={`${p.counterparty}${p.amountCents}`}
+                    icon={<CategoryIcon categoryId={categories?.find((c) => c.template_key === "sparen_anlegen")?.id ?? null} categories={categories} />}
+                    name={payeeName(p.counterparty)}
+                    detail={`${t(`interval.${p.interval}`)} · ${t("lastPayment", { date: formatDate(p.lastDate, dateFormat) })}`}
+                    cents={p.amountCents}
+                    onClick={() => openTransactions({ label: payeeName(p.counterparty), scope: { counterparty: p.counterparty } })}
+                  />
+                ))}
             </div>
-          ))}
-          {filteredRecurring.length === 0 && (
-            <p className="col-span-full text-sm text-subtle">{t("noRecurring")}</p>
           )}
         </div>
       )}
 
-      <ContractDrawer contract={currentDrawerContract} onOpenChange={(o) => !o && setDrawerContract(null)} onChanged={invalidate} />
+      <ContractDrawer
+        contract={openContract}
+        onOpenChange={(open) => {
+          if (open) return;
+          setDrawer(null);
+          setRequestedId(null);
+        }}
+        onChanged={invalidate}
+      />
+      <RecurringPaymentDrawer payment={payment} onClose={() => setPayment(null)} onChanged={invalidate} />
     </div>
+  );
+}
+
+interface RowProps {
+  icon: ReactNode;
+  name: string;
+  detail: string;
+  warning?: string | null;
+  badge?: ReactNode;
+  cents: number;
+  amountHint?: string | null;
+  muted?: boolean;
+  onClick: () => void;
+}
+
+function Row({ icon, name, detail, warning, badge, cents, amountHint, muted, onClick }: RowProps) {
+  return (
+    <button type="button" onClick={onClick} className="flex w-full items-center gap-3.5 px-5 py-3 text-left transition-colors hover:bg-fill/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50">
+      <span className={cn(muted && "opacity-50")}>{icon}</span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2">
+          <span className={cn("truncate text-sm font-medium", muted ? "text-subtle" : "text-ink")}>{name}</span>
+          {badge}
+        </span>
+        <span className="num mt-0.5 block truncate text-xs text-subtle">
+          {detail}
+          {warning && <span className="text-warning"> · {warning}</span>}
+        </span>
+      </span>
+      <span className="num shrink-0 text-right">
+        <span className={cn("block text-sm font-medium", muted ? "text-subtle" : cents > 0 ? "text-positive" : "text-ink")}>{cents > 0 ? formatEurSigned(cents) : formatEur(-cents)}</span>
+        {amountHint && <span className="block text-xs text-subtle">{amountHint}</span>}
+      </span>
+      <ChevronRight className="size-3.5 shrink-0 text-subtle" aria-hidden="true" />
+    </button>
   );
 }

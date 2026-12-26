@@ -45,14 +45,16 @@ export interface CreateAssetInput {
   valuable_type?: ValuableType | null;
   default_sparzweck_id?: number | null;
   iban?: string | null;
+  /** Verrechnungskonto eines Depots */
+  is_settlement?: boolean;
   owner_ids: number[];
 }
 
 export async function createAsset(input: CreateAssetInput): Promise<number> {
   const db = await getDb();
   const result = await db.execute(
-    `insert into assets (name, kind, account_type, valuable_type, default_sparzweck_id, iban)
-     values ($1, $2, $3, $4, $5, $6)`,
+    `insert into assets (name, kind, account_type, valuable_type, default_sparzweck_id, iban, is_settlement)
+     values ($1, $2, $3, $4, $5, $6, $7)`,
     [
       input.name,
       input.kind,
@@ -60,6 +62,7 @@ export async function createAsset(input: CreateAssetInput): Promise<number> {
       input.valuable_type ?? null,
       input.default_sparzweck_id ?? null,
       input.iban?.trim().replace(/\s+/g, "").toUpperCase() || null,
+      input.is_settlement ? 1 : 0,
     ],
   );
   const assetId = result.lastInsertId as number;
@@ -79,6 +82,7 @@ export interface UpdateAssetInput {
   default_sparzweck_id?: number | null;
   iban?: string | null;
   is_archived?: 0 | 1;
+  is_settlement?: 0 | 1;
   owner_ids?: number[];
 }
 
@@ -95,7 +99,7 @@ export async function updateAsset(id: number, input: UpdateAssetInput): Promise<
   if ("iban" in input) {
     input.iban = input.iban?.trim().replace(/\s+/g, "").toUpperCase() || null;
   }
-  for (const key of ["name", "account_type", "default_sparzweck_id", "iban", "is_archived"] as const) {
+  for (const key of ["name", "account_type", "default_sparzweck_id", "iban", "is_archived", "is_settlement"] as const) {
     if (key in input) {
       fields.push(`${key} = $${i}`);
       values.push(input[key]);

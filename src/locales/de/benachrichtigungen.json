@@ -11,13 +11,14 @@
     "importFailed": "Import fehlgeschlagen ({{asset}}, {{filename}}): {{error}}",
     "importFailedUnknownError": "unbekannter Fehler",
     "priceChange": "Preisänderung bei {{name}}: {{from}} → {{to}}",
-    "contractEnded": "Vertrag beendet: {{name}}",
+    "contractEnded": "{{name}}: seit Monaten keine Buchung mehr. Der Vertrag liegt jetzt im Archiv.",
     "sparzweckReached": "Sparzweck erreicht: {{name}} ({{amount}} von {{target}})",
     "contractsDetected_one": "Ein neuer Vertrag erkannt",
     "contractsDetected_other": "{{count}} neue Verträge erkannt",
     "transfersDetected_one": "Eine mögliche Umbuchung",
     "transfersDetected_other": "{{count}} mögliche Umbuchungen",
-    "nameHint": "Buchung an {{name}}: Ist das ein eigenes Konto? Dann trage dort die IBAN ein."
+    "ownAccounts_one": "Ein Konto auf den Namen {{name}} fehlt noch in Klarwert",
+    "ownAccounts_other": "{{count}} Konten auf deinen Namen fehlen noch in Klarwert"
   },
   "osNotificationTitle": "Klarwert Hinweis"
 }

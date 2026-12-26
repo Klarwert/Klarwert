@@ -25,8 +25,8 @@
   "fire": {
     "mode": "Was willst du wissen?",
     "modes": {
-      "when_free": "Wann bin ich frei?",
-      "how_much": "Was muss ich sparen?"
+      "when_free": "Ab wann frei?",
+      "how_much": "Wie viel sparen?"
     },
     "monthlyNet": "Gewünschtes Einkommen im Monat",
     "monthlyNetTooltip": "Was dir nach Steuern jeden Monat zur Verfügung stehen soll, in heutigem Geld.",

@@ -93,7 +93,7 @@ fn tidy(folder: &Path) {
 }
 
 /// Wie `new Date().toISOString()`, nur mit Bindestrichen, damit es als Dateiname geht.
-fn timestamp(now: SystemTime) -> String {
+pub(crate) fn timestamp(now: SystemTime) -> String {
     let since = now.duration_since(UNIX_EPOCH).unwrap_or_default();
     let (days, rest) = ((since.as_secs() / 86_400) as i64, since.as_secs() % 86_400);
     // Tageszahl in Datum umrechnen (Howard Hinnant, „civil_from_days“)

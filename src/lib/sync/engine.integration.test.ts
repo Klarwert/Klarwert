@@ -9,32 +9,33 @@ import { setSetting } from "@/db/repositories/settings";
 import { createSqliteTestDatabase } from "@/test/sqliteTestDb";
 import { disconnect, saveConnection, suggestChoices, type PendingConnection } from "./connect";
 import { getSyncSchedule, isDueForAutoSync, isWaitingForTan, runAutoSync, saveSyncSchedule, syncConnection } from "./engine";
-import { deleteAllSecrets, readVault, updateVault, __resetVaultCache } from "./vault";
+import { deleteAllSecrets, getVaultOverview, setSession } from "./vault";
 
 /** Nativer Teil im Speicher: Schlüsselbund und das Programm `sc`. */
 interface NativeState {
-  vault: string | null;
-  credential: string[];
+  sessions: Record<string, string>;
+  alpaca: boolean;
   cli: Record<string, unknown>;
   exitCode: number;
 }
-const native = vi.hoisted((): NativeState => ({ vault: null, credential: ["", ""], cli: {}, exitCode: 0 }));
+const native = vi.hoisted((): NativeState => ({ sessions: {}, alpaca: false, cli: {}, exitCode: 0 }));
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: (command: string, args: Record<string, unknown>) => {
     switch (command) {
-      case "vault_get":
-        return Promise.resolve(native.vault);
-      case "vault_set":
-        native.vault = args.value as string;
+      case "vault_overview":
+        return Promise.resolve({ enableBanking: null, comdirect: null, sessions: native.sessions, alpaca: native.alpaca });
+      case "vault_set_session": {
+        const { connection, session } = args as { connection: string; session: string | null };
+        if (session) native.sessions[connection] = session;
+        else delete native.sessions[connection];
         return Promise.resolve(null);
+      }
       case "vault_delete":
-        native.vault = null;
+        native.sessions = {};
         return Promise.resolve(null);
-      case "get_api_credential":
-        return Promise.resolve(native.credential);
       case "set_api_credential":
-        native.credential = [args.key as string, args.secret as string];
+        native.alpaca = args.key !== "" && args.secret !== "";
         return Promise.resolve(null);
       case "scalable_cli": {
         const body =
@@ -61,15 +62,14 @@ const scalable: PendingConnection = {
 };
 
 beforeEach(async () => {
-  native.vault = null;
-  native.credential = ["", ""];
+  native.sessions = {};
+  native.alpaca = false;
   native.exitCode = 0;
   native.cli = {
     cash: { cash_balance: 500 },
     holdings: { items: [{ isin: "US0378331005", name: "Apple", security_type: "STOCK", quantity: 2, fifo_price: 150, valuation: 400, valuation_currency: "EUR" }] },
     transactions: { items: [{ id: "t1", cash_transaction_type: "DEPOSIT", amount: 500, currency: "EUR", status: "SETTLED", last_event_datetime: "2026-03-09T10:00:00Z", description: "Einzahlung" }] },
   };
-  __resetVaultCache();
   __setTestDatabase(createSqliteTestDatabase());
   await resetDatabase();
 });
@@ -118,20 +118,20 @@ describe("Bank verbinden", () => {
   it("behält Konten und Buchungen beim Trennen, entfernt aber die Zugangsdaten", async () => {
     const id = await connectScalable();
     await syncConnection(id);
-    await updateVault((vault) => ({ ...vault, sessions: { [String(id)]: "geheim" } }));
+    await setSession(id, "freigabe");
     await disconnect(id);
     expect(await listBankConnections()).toEqual([]);
-    expect((await readVault()).sessions).toEqual({});
+    expect((await getVaultOverview()).sessions).toEqual({});
     const db = await getDb();
     expect((await db.select<{ n: number }[]>("select count(*) as n from transactions where is_deleted = 0"))[0].n).toBe(1);
   });
 
   it("löscht beim Zurücksetzen alle Geheimnisse", async () => {
-    await updateVault((vault) => ({ ...vault, sessions: { "1": "geheim" } }));
-    native.credential = ["key", "secret"];
+    await setSession(1, "freigabe");
+    native.alpaca = true;
     await deleteAllSecrets();
-    expect(native.vault).toBeNull();
-    expect(native.credential).toEqual(["", ""]);
+    expect(native.sessions).toEqual({});
+    expect(native.alpaca).toBe(false);
   });
 });
 

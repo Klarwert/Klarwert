@@ -29,9 +29,12 @@ interface LineChartProps {
   extraRows?: (index: number) => TooltipRow[];
   /** Punkte auf der ersten Linie, z. B. Käufe und Verkäufe. Was sie bedeuten, steht im Tooltip. */
   markers?: { index: number; color: ChartColor }[];
+  dates?: string[];
+  onRange?: (from: number, to: number) => void;
+  selection?: [number, number] | null;
 }
 
-export function LineChart({ labels, titles, series, label, height = 240, area = true, zeroBased, quiet = false, format, formatAxis = format, extraRows, markers }: LineChartProps) {
+export function LineChart({ labels, titles, series, label, height = 240, area = true, zeroBased, quiet = false, format, formatAxis = format, extraRows, markers, dates, onRange, selection }: LineChartProps) {
   const gradient = useId();
   const values = series.flatMap((s) => s.values.filter((v): v is number => v !== null));
   return (
@@ -45,6 +48,9 @@ export function LineChart({ labels, titles, series, label, height = 240, area = 
       label={label}
       legend={series.map(({ name, color }) => ({ name, color }))}
       formatAxis={formatAxis}
+      dates={dates}
+      onRange={onRange}
+      selection={selection}
       tooltip={(i) => [
         ...series.map((s) => ({ name: s.name, color: s.color, value: s.values[i] === null ? "–" : format(s.values[i]) })),
         ...(extraRows?.(i) ?? []),

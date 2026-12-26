@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Trash2, X } from "lucide-react";
+import { Loader2, Plus, Trash2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -11,16 +11,21 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { getDb } from "@/db/client";
 import { updateAsset } from "@/db/repositories/assets";
 import { addPersonAlias, listPersonAliases, removePersonAlias } from "@/db/repositories/personAliases";
 import { createPerson, deletePerson, updatePerson } from "@/db/repositories/persons";
 import type { Person } from "@/db/types";
 import { useAssets } from "@/hooks/useAssets";
 import { usePersons } from "@/hooks/usePersons";
+import { useRescan } from "@/hooks/useRescan";
 import { errorText } from "@/lib/errors";
 import { showErrorToast } from "@/lib/errorToast";
+import { listCounterparties } from "@/lib/ownAccountDetection";
+import { countOwnName, isFullName, suggestOwnNames } from "@/lib/ownTransfers";
 import { cn } from "@/lib/utils";
 import { SavedInput } from "./SavedInput";
+import { TransferSettings } from "./TransferSettings";
 
 /** Wer zum Haushalt gehört und wem welches Konto gehört. */
 export function PersonsSettings() {
@@ -80,6 +85,7 @@ export function PersonsSettings() {
           </Button>
         </form>
       </SettingsGroup>
+      <TransferSettings />
       <OwnerTable persons={persons ?? []} />
       <ConfirmDialog
         open={removing !== null}
@@ -123,11 +129,22 @@ function PersonRow({ person, onUpdate, onRemove }: PersonRowProps) {
     }
   }
 
-  async function saveAlias() {
-    if (!newAlias.trim()) return;
-    await addPersonAlias(person.id, newAlias.trim());
+  const { rescan, busy } = useRescan();
+  const { data: counterparties } = useQuery({ queryKey: ["counterparties"], queryFn: async () => listCounterparties(await getDb()) });
+  const names = [person.name, ...(aliases ?? []).map((a) => a.alias)];
+  const known = names.filter(isFullName);
+  const matches = (name: string) => countOwnName(name, counterparties ?? []);
+  const suggestions = aliases && counterparties ? suggestOwnNames(person.name, names, counterparties) : [];
+
+  async function saveAlias(text: string) {
+    const alias = text.trim();
+    if (!alias) return;
+    if (!isFullName(alias)) return showErrorToast(t("persons.aliasTooShort"));
     setNewAlias("");
+    if (names.some((n) => n.toLowerCase() === alias.toLowerCase())) return;
+    await addPersonAlias(person.id, alias);
     await reloadAliases();
+    await rescan(t("persons.aliasAdded", { alias }));
   }
 
   return (
@@ -168,8 +185,11 @@ function PersonRow({ person, onUpdate, onRemove }: PersonRowProps) {
           <InfoTooltip text={t("persons.aliasHint")} />
         </span>
         {aliases?.map((alias) => (
-          <span key={alias.id} className="inline-flex items-center gap-1 rounded-pill bg-fill py-1 pl-2.5 pr-1.5 text-ink">
+          <span key={alias.id} className="inline-flex items-center gap-1.5 rounded-pill bg-fill py-1 pl-2.5 pr-1.5 text-ink">
             {alias.alias}
+            <span className="num text-subtle" title={t("persons.matches", { count: matches(alias.alias) })}>
+              {matches(alias.alias)}
+            </span>
             <button type="button" className="text-subtle hover:text-ink" aria-label={t("persons.aliasRemove", { alias: alias.alias })} onClick={() => void removePersonAlias(alias.id).then(reloadAliases)}>
               <X className="size-3" />
             </button>
@@ -178,13 +198,32 @@ function PersonRow({ person, onUpdate, onRemove }: PersonRowProps) {
         <Input
           aria-label={t("persons.aliasPlaceholder")}
           value={newAlias}
+          disabled={busy}
           onChange={(e) => setNewAlias(e.target.value)}
-          onBlur={() => void saveAlias()}
+          onBlur={() => void saveAlias(newAlias)}
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
           placeholder={t("persons.aliasPlaceholder")}
-          className="h-7 w-40 text-xs"
+          className="h-7 w-44 text-xs"
         />
+        {busy && <Loader2 className="size-3.5 animate-spin" aria-label={t("transfers.checking")} />}
       </div>
+      {suggestions.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-subtle">
+          {t("persons.suggestions")}
+          {suggestions.map((s) => (
+            <button key={s.name} type="button" disabled={busy} className="inline-flex items-center gap-1.5 rounded-pill border border-dashed border-border px-2.5 py-1 text-ink hover:bg-fill" onClick={() => void saveAlias(s.name)}>
+              <Plus className="size-3 text-brand" aria-hidden="true" />
+              {s.name}
+              <span className="num text-subtle">{s.count}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {aliases && counterparties && counterparties.length > 0 && (
+        <p className={cn("text-xs", known.length === 0 ? "text-warning" : "text-subtle")}>
+          {known.length === 0 ? t("persons.fullNameMissing") : t("persons.matches", { count: known.length === 1 ? matches(known[0]) : counterparties.reduce((sum, c) => (known.some((n) => countOwnName(n, [c]) > 0) ? sum + c.count : sum), 0) })}
+        </p>
+      )}
     </div>
   );
 }

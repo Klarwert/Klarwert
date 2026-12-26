@@ -26,6 +26,7 @@ import {
 } from "@/lib/import/runImport";
 import { isTradeRepublicExport } from "@/lib/import/tradeRepublicCsv";
 import { applyCashSync } from "@/lib/sync/applyCashSync";
+import { cleanIban, ibansIn, saveOwnIban } from "@/lib/ownIban";
 import { applyDepotSync } from "@/lib/sync/applyDepotSync";
 
 /**
@@ -53,7 +54,7 @@ export async function importFile(file: File): Promise<ImportFileResult> {
   const format = headerRow === null ? null : await readFormat(raw, headerRow);
   if (!format?.certain) return { ...NOTHING, status: "waiting", reason: "columns", kind: "account" };
   if (format.file.rows.length === 0) return failed("empty");
-  return importStatement(file, format, ibansIn([file.name, ...raw.grid.slice(0, headerRow ?? 0).flat()]));
+  return importStatement(file, format, ownIbansOf(file.name, raw.grid, format));
 }
 
 /** Liest ein und hält das Ergebnis im Verlauf fest. */
@@ -92,7 +93,7 @@ async function importStatement(file: File, format: FileFormat, ibans: string[]):
     return { ...NOTHING, status: "imported", reason: null, kind: "account", signature, assetId: result.perAccount[0]?.assetId ?? null, rowsNew: sum((a) => a.rowsNew), rowsKnown: sum((a) => a.rowsSkipped + a.rowsUpdated) };
   }
 
-  const account = await findAccount(format, signature, [...ibans, ...ownIbanColumn(format)]);
+  const account = await findAccount(format, signature, ibans);
   if (!account) return waiting("account");
   const input = { ...source(amountsAreInverted(format, account.account_type === "kreditkarte")), assetId: account.id };
   const { parsed } = parseRows({ ...input, currentBalanceInput: null });
@@ -102,34 +103,18 @@ async function importStatement(file: File, format: FileFormat, ibans: string[]):
   const balance = format.balanceHint && !(await hasNewerBookings(account.id, newest)) ? format.balanceHint.cents : null;
   const result = await runImport({ ...input, currentBalanceInput: balance });
   if (result.status === "failed") throw new Error(result.errorMessage);
+  if (ibans.length === 1) await saveOwnIban(await getDb(), account.id, ibans[0]);
   return { ...NOTHING, status: "imported", reason: null, kind: "account", signature, assetId: account.id, rowsNew: result.rowsNew, rowsKnown: result.rowsSkipped + result.rowsUpdated };
-}
-
-const IBAN = /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?\b/g;
-
-const cleanIban = (value: string) => value.toUpperCase().replace(/\s+/g, "");
-
-/** Dateinamen trennen gern mit Unterstrich. Die Prüfziffer sortiert zufällig passende Zeichenfolgen aus. */
-function ibansIn(texts: string[]): string[] {
-  return texts
-    .flatMap((text) => text.toUpperCase().replace(/[_.]/g, " ").match(IBAN) ?? [])
-    .map(cleanIban)
-    .filter(isValidIban);
-}
-
-export function isValidIban(iban: string): boolean {
-  const digits = (iban.slice(4) + iban.slice(0, 4)).replace(/[A-Z]/g, (c) => String(c.charCodeAt(0) - 55));
-  let rest = 0;
-  for (const digit of digits) rest = (rest * 10 + Number(digit)) % 97;
-  return rest === 1;
 }
 
 /** Manche Banken nennen das eigene Konto in jeder Zeile. */
 const OWN_IBAN_COLUMNS = ["auftragskonto", "iban auftragskonto", "bezeichnung auftragskonto", "iban des auftragskontos", "eigene iban"];
 
-function ownIbanColumn(format: FileFormat): string[] {
+/** Eigene IBANs, die eine Datei nennt: im Namen, über der Tabelle oder in einer eigenen Spalte. */
+export function ownIbansOf(filename: string, grid: string[][], format: FileFormat): string[] {
+  const headerRow = detectHeaderRowIndex(grid) ?? 0;
   const column = format.file.headers.findIndex((h) => OWN_IBAN_COLUMNS.includes(normalizeHeader(h)));
-  return column === -1 ? [] : ibansIn([format.file.rows[0]?.[column] ?? ""]);
+  return ibansIn([filename, ...grid.slice(0, headerRow).flat(), ...(column === -1 ? [] : [format.file.rows[0]?.[column] ?? ""])]);
 }
 
 /** Sucht das Konto zur Datei: erst über die IBAN, dann über schon bekannte Buchungen, dann über frühere Dateien. */

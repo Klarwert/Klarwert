@@ -1,4 +1,4 @@
-import { beforeAll, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { getDb, __setTestDatabase } from "@/db/client";
 import { repairDatabase, runMigrations } from "@/db/migrate";
 import { MIGRATIONS } from "@/db/migrations";
@@ -11,6 +11,8 @@ vi.mock("@/lib/backups", () => ({ createAutoBackup }));
 
 /** So viele Migrationen kannte Version 0.1.2. */
 const VERSION_0_1_2 = 34;
+/** Letzte Migration, bevor FinTS als Weg dazukam. */
+const BEFORE_FINTS = 44;
 
 /** Was jemand in 0.1.2 angelegt haben kann, in den damaligen Spalten. */
 const USER_DATA = [
@@ -44,7 +46,10 @@ const bookings = async () =>
      order by t.fingerprint`,
   );
 
-beforeAll(() => __setTestDatabase(createSqliteTestDatabase()));
+beforeEach(() => {
+  createAutoBackup.mockClear();
+  __setTestDatabase(createSqliteTestDatabase());
+});
 
 it("übernimmt alle Daten aus Version 0.1.2", async () => {
   const later = MIGRATIONS.splice(VERSION_0_1_2);
@@ -65,4 +70,25 @@ it("übernimmt alle Daten aus Version 0.1.2", async () => {
   const balances = await getCurrentBalances(await listAssets());
   expect(balances.get(900)).toBe(100000 + 250000 - 5000 - 420);
   expect(balances.get(901)).toBe(105000);
+});
+
+it("behält Verbindungen und ihre Konten, wenn FinTS als Weg dazukommt", async () => {
+  const later = MIGRATIONS.splice(BEFORE_FINTS);
+  await runMigrations();
+  const db = await getDb();
+  await db.execute("insert into bank_connections (id, provider, name, status, config_json, last_sync_at) values (7, 'comdirect', 'comdirect', 'error', '{\"bank\":\"x\"}', '2026-12-01')");
+  await db.execute("insert into bank_connection_accounts (connection_id, external_id, name, kind) values (7, 'k1', 'Giro', 'cash')");
+  const connections = () => db.select("select * from bank_connections");
+  const accounts = () => db.select("select * from bank_connection_accounts");
+  const before = [await connections(), await accounts()];
+
+  MIGRATIONS.push(...later);
+  await repairDatabase();
+
+  expect([await connections(), await accounts()]).toEqual(before);
+  expect(await db.select("pragma foreign_key_check")).toEqual([]);
+  await db.execute("insert into bank_connections (id, provider, name) values (8, 'fints', 'DKB')");
+  // Die Verknüpfung zeigt weiter auf die richtige Tabelle: Mit der Verbindung verschwinden ihre Konten.
+  await db.execute("delete from bank_connections where id = 7");
+  expect(await accounts()).toEqual([]);
 });

@@ -11,12 +11,13 @@ import { getSetting, setSetting } from "@/db/repositories/settings";
 import { refreshPrices } from "@/lib/quotes";
 import { applyCashSync } from "./applyCashSync";
 import { applyDepotSync } from "./applyDepotSync";
-import { ComdirectClient, type TanHandler } from "./providers/comdirect";
+import { ComdirectClient } from "./providers/comdirect";
 import { EnableBankingClient } from "./providers/enableBanking";
+import { FintsClient, type ChoiceHandler } from "./providers/fints";
 import { fetchScalable } from "./providers/scalable";
 import { HOURS_BETWEEN, isDue, type SyncSchedule } from "./schedule";
-import { SyncError, toSyncError, type SyncAccountData } from "./types";
-import { readVault } from "./vault";
+import { needsPin, SyncError, toSyncError, type BankClient, type SyncAccountData, type TanHandler } from "./types";
+import { getVaultOverview } from "./vault";
 
 export interface SyncResult {
   connectionId: number;
@@ -29,10 +30,10 @@ export interface SyncResult {
 }
 
 /**
- * Nur für comdirect: PIN und TAN gibt der Nutzer bei jedem Abruf selbst ein. Beim Einrichten ist er
+ * Für comdirect und FinTS: PIN und TAN gibt der Nutzer bei jedem Abruf selbst ein. Beim Einrichten ist er
  * schon angemeldet, dann wird dieser Zugang weiterverwendet und keine zweite TAN fällig.
  */
-export type InteractiveLogin = { pin: string; onTan: TanHandler } | { client: ComdirectClient };
+export type InteractiveLogin = { pin: string; onTan: TanHandler; onChoice: ChoiceHandler } | { client: BankClient };
 
 interface LinkedAccount {
   id: number;
@@ -63,24 +64,32 @@ async function fetchData(
   accounts: LinkedAccount[],
   login: InteractiveLogin | null,
 ): Promise<SyncAccountData[]> {
-  const vault = await readVault();
+  const vault = await getVaultOverview();
   switch (connection.provider) {
     case "enable_banking": {
       const session = vault.sessions[String(connection.id)];
       if (!vault.enableBanking || !session) throw new SyncError("missing_credentials");
-      return new EnableBankingClient(vault.enableBanking).fetchAccounts(session, accounts);
+      return new EnableBankingClient().fetchAccounts(session, accounts);
     }
     case "scalable":
       return fetchScalable(accounts);
     case "comdirect": {
       if (!vault.comdirect || !login) throw new SyncError("missing_credentials");
-      const client = "client" in login ? login.client : await ComdirectClient.login(vault.comdirect, login.pin, login.onTan);
-      try {
-        return await client.fetchAccounts(accounts);
-      } finally {
-        await client.logout();
-      }
+      return fetchAndLeave("client" in login ? login.client : await ComdirectClient.login(login.pin, login.onTan), accounts);
     }
+    case "fints": {
+      if (!login) throw new SyncError("missing_credentials");
+      const source = { connectionId: connection.id };
+      return fetchAndLeave("client" in login ? login.client : await FintsClient.login(source, login.pin, login.onTan, login.onChoice), accounts);
+    }
+  }
+}
+
+async function fetchAndLeave(client: BankClient, accounts: LinkedAccount[]): Promise<SyncAccountData[]> {
+  try {
+    return await client.fetchAccounts(accounts);
+  } finally {
+    await client.logout();
   }
 }
 
@@ -160,13 +169,13 @@ const mayTry = (key: number | "prices", now: Date) => now.getTime() >= (waitUnti
 
 /** Verbindungen, die ohne Zutun des Nutzers abrufbar und fällig sind. */
 export function isDueForAutoSync(connection: BankConnectionWithAccounts, schedule: SyncSchedule, now: Date): boolean {
-  if (connection.provider === "comdirect" || connection.status === "expired") return false;
+  if (needsPin(connection.provider) || connection.status === "expired") return false;
   return isDue(schedule, connection.last_sync_at, now);
 }
 
-/** comdirect verlangt für jeden Abruf eine TAN. Klarwert erinnert zur geplanten Zeit, „mehrmals am Tag“ heißt hier einmal die Woche. */
+/** Hier ist für jeden Abruf der Nutzer gefragt. Klarwert erinnert zur geplanten Zeit, „mehrmals am Tag“ heißt hier einmal die Woche. */
 export function isWaitingForTan(connection: BankConnectionWithAccounts, schedule: SyncSchedule, now: Date): boolean {
-  if (connection.provider !== "comdirect" || connection.status === "expired") return false;
+  if (!needsPin(connection.provider) || connection.status === "expired") return false;
   return isDue(schedule.interval === "hours" ? { ...schedule, interval: "weekly" } : schedule, connection.last_sync_at, now);
 }
 

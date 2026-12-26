@@ -60,7 +60,7 @@ export function TagEditorModal({ open, tag, onOpenChange, onSaved }: TagEditorMo
         <div className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="tag-name">{t("tags.name")}</Label>
-            <Input id="tag-name" value={name} maxLength={30} onChange={(e) => setName(e.target.value)} />
+            <Input id="tag-name" value={name} placeholder={t("tags.placeholder")} maxLength={30} onChange={(e) => setName(e.target.value)} />
           </div>
           <div className="space-y-1.5">
             <Label>{t("tags.color")}</Label>

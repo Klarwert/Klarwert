@@ -2,6 +2,7 @@ import { z } from "zod";
 import { todayIso } from "@/lib/dates";
 import { addDays } from "@/lib/portfolio/performance";
 import { httpRequest, parseJson, type HttpRequest, type HttpResponse } from "../native";
+import type { EnableBankingAccess } from "../vault";
 import { SyncError, type SyncAccount, type SyncAccountData, type SyncBalance, type SyncCashTransaction } from "../types";
 import { Amount, cleanText, dropClearingIbans, firstValidDate, parseShape, toCents } from "./shared";
 
@@ -13,6 +14,9 @@ import { Amount, cleanText, dropClearingIbans, firstValidDate, parseShape, toCen
 
 const BASE = "https://api.enablebanking.com";
 export const ENABLE_BANKING_REDIRECT_URL = "https://localhost/klarwert/callback";
+/** Dorthin verweist das Formular bei Enable Banking, in „Production“ sind diese Felder Pflicht. */
+export const ENABLE_BANKING_PRIVACY_URL = "https://klarwert.github.io/datenschutz/";
+export const ENABLE_BANKING_TERMS_URL = "https://github.com/Klarwert/Klarwert/blob/main/LICENSE";
 export const ENABLE_BANKING_SIGNUP_URL = "https://enablebanking.com/cp/applications";
 
 /** C24 liefert Kartenzahlungen teils Wochen später mit altem Datum nach. */
@@ -21,47 +25,6 @@ const FIRST_SYNC_DAYS = 730;
 /** Ohne frische Anmeldung geben viele Banken nur 90 Tage heraus. */
 const FALLBACK_DAYS = 88;
 const MAX_PAGES = 200;
-
-export interface EnableBankingCredentials {
-  appId: string;
-  privateKeyPem: string;
-  redirectUrl: string;
-}
-
-// --- Signatur ------------------------------------------------------------------
-
-function base64Url(bytes: Uint8Array): string {
-  let binary = "";
-  for (const b of bytes) binary += String.fromCharCode(b);
-  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-const encodeJson = (value: unknown) => base64Url(new TextEncoder().encode(JSON.stringify(value)));
-
-async function importPrivateKey(pem: string): Promise<CryptoKey> {
-  const match = /-----BEGIN PRIVATE KEY-----([\s\S]+?)-----END PRIVATE KEY-----/.exec(pem);
-  if (!match) throw new SyncError("invalid_key", "Die Datei enthält keinen Schlüssel im Format PKCS#8 (BEGIN PRIVATE KEY)");
-  try {
-    const der = Uint8Array.from(atob(match[1].replace(/\s+/g, "")), (c) => c.charCodeAt(0));
-    return await crypto.subtle.importKey("pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
-  } catch (e) {
-    throw new SyncError("invalid_key", e instanceof Error ? e.message : String(e));
-  }
-}
-
-const TOKEN_LIFETIME_SECONDS = 3600;
-
-export async function createJwt(credentials: EnableBankingCredentials, nowSeconds = Math.floor(Date.now() / 1000)): Promise<string> {
-  const key = await importPrivateKey(credentials.privateKeyPem);
-  const unsigned = `${encodeJson({ typ: "JWT", alg: "RS256", kid: credentials.appId })}.${encodeJson({
-    iss: "enablebanking.com",
-    aud: "api.enablebanking.com",
-    iat: nowSeconds,
-    exp: nowSeconds + TOKEN_LIFETIME_SECONDS,
-  })}`;
-  const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, new TextEncoder().encode(unsigned));
-  return `${unsigned}.${base64Url(new Uint8Array(signature))}`;
-}
 
 /** Beim Anlegen im Browser heißt die Schlüsseldatei wie die Anwendungs-ID. */
 export function appIdFromFileName(fileName: string): string | null {
@@ -89,24 +52,19 @@ function toError(response: HttpResponse): SyncError {
 }
 
 export class EnableBankingClient {
-  private token: { value: string; expires: number } | null = null;
-
-  constructor(private readonly credentials: EnableBankingCredentials) {}
+  /** `access` prüft einen neuen Zugang, bevor er gespeichert ist. Sonst gilt der hinterlegte. */
+  constructor(private readonly access?: EnableBankingAccess) {}
 
   private async call<T extends z.ZodType>(method: HttpRequest["method"], path: string, schema: T, body?: unknown): Promise<z.infer<T>> {
-    const now = Math.floor(Date.now() / 1000);
-    if (!this.token || this.token.expires < now + 60) {
-      this.token = { value: await createJwt(this.credentials, now), expires: now + TOKEN_LIFETIME_SECONDS };
-    }
     const response = await httpRequest({
       method,
       url: `${BASE}${path}`,
       headers: {
-        Authorization: `Bearer ${this.token.value}`,
         Accept: "application/json",
         ...(body ? { "Content-Type": "application/json" } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
+      auth: { kind: "enableBanking", access: this.access },
     });
     if (response.status < 200 || response.status >= 300) throw toError(response);
     return parseShape(schema, parseJson(response), `${method} ${path.split("?")[0]}`);
@@ -122,7 +80,7 @@ export class EnableBankingClient {
   }
 
   /** Startet die Anmeldung bei der Bank. `url` öffnet deren Anmeldeseite. */
-  async startLogin(bank: EnableBankingBank): Promise<{ url: string; state: string }> {
+  async startLogin(bank: EnableBankingBank, redirectUrl: string): Promise<{ url: string; state: string }> {
     const state = crypto.randomUUID();
     // Eine Stunde Abstand zum Höchstwert: die genaue Obergrenze lehnen manche Banken ab.
     const seconds = Math.max(3600, (bank.maximum_consent_validity ?? 90 * 86_400) - 3600);
@@ -130,7 +88,7 @@ export class EnableBankingClient {
       access: { valid_until: new Date(Date.now() + seconds * 1000).toISOString(), balances: true, transactions: true },
       aspsp: { name: bank.name, country: bank.country },
       state,
-      redirect_url: this.credentials.redirectUrl,
+      redirect_url: redirectUrl,
       psu_type: "personal",
       language: "de",
     });
@@ -140,6 +98,12 @@ export class EnableBankingClient {
   async finishLogin(redirectedUrl: string, state: string): Promise<{ sessionId: string; validUntil: string | null; accounts: SyncAccount[] }> {
     const code = readLoginCode(redirectedUrl, state);
     const session = await this.call("POST", "/sessions", SessionSchema, { code });
+    if (session.accounts.length === 0) {
+      // Eigene Zugänge liefern nur Konten, die dort einzeln verknüpft sind. Sonst bleibt die Liste leer.
+      // https://enablebanking.com/docs/faq/ „Why does my restricted application receive an empty list …“
+      await this.endSession(session.session_id).catch(() => undefined);
+      throw new SyncError("accounts_not_linked");
+    }
     return {
       sessionId: session.session_id,
       validUntil: session.access?.valid_until ?? null,

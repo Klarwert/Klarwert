@@ -1,5 +1,8 @@
 import { getDb } from "@/db/client";
 import Database from "@tauri-apps/plugin-sql";
+import type { ContractInterval } from "@/db/types";
+import { amountsConsistent, intervalOf, tokenOverlap } from "@/lib/contractPatterns";
+import { payeeName } from "@/lib/payeeName";
 import { suggestCategory } from "@/lib/pipeline/suggest-category";
 import { normalizeString as normalize } from "@/lib/stringNormalization";
 
@@ -13,35 +16,43 @@ interface Candidate {
   asset_id: number;
 }
 
-/** Token-Overlap zweier Strings (Wort-Ebene). Gibt 0..1 zurück. */
-function tokenOverlap(a: string, b: string): number {
-  const tokensA = new Set(a.toLowerCase().split(/\W+/).filter(Boolean));
-  const tokensB = new Set(b.toLowerCase().split(/\W+/).filter(Boolean));
-  if (tokensA.size === 0 || tokensB.size === 0) return 0;
-  let intersection = 0;
-  for (const t of tokensA) { if (tokensB.has(t)) intersection += 1; }
-  return intersection / Math.max(tokensA.size, tokensB.size);
-}
+/** Umbuchungen, Depotbuchungen und Geld fürs Depot: eigenes Geld, das nur den Platz wechselt */
+const OWN_MONEY = `is_transfer = 1 or depot_kind is not null or (is_saving = 1 and category_id in (
+  select id from categories where template_key in ('sparen_anlegen.wertpapieranlage', 'sparen_anlegen.festgeld_tagesgeld_sparkonto')))`;
 
-function amountsConsistent(amounts: number[]): boolean {
-  const avg = amounts.reduce((s, a) => s + a, 0) / amounts.length;
-  return amounts.every((a) => Math.abs(a - avg) <= Math.abs(avg) * 0.05);
-}
+/** Wer hier zweimal gleich viel ausgibt, hat noch keinen Vertrag. */
+const EVERYDAY_SHOPPING = `(select id from categories where template_key in ('lebenshaltung.lebensmittel_getraenke', 'lebenshaltung.drogerie',
+  'lebenshaltung.haushaltsbedarf', 'freizeit_hobbies_soziales.restaurant_cafe_bar', 'mobilitaet.tanken', 'wohnen.heimwerken_garten',
+  'gesundheit_wellness.arznei_heilmittel'))`;
 
-function averageIntervalDays(dates: string[]): number {
-  const sorted = [...dates].sort();
-  let total = 0;
-  for (let i = 1; i < sorted.length; i += 1) {
-    total += (new Date(sorted[i]).getTime() - new Date(sorted[i - 1]).getTime()) / 86_400_000;
+/** Zweimal derselbe Betrag ohne festen Abstand ist meist Zufall. */
+const MIN_IRREGULAR = 3;
+
+/** Entfernt von selbst erkannte Verträge, die in Wahrheit eigenes Geld oder Einkäufe sind. Bestätigte bleiben. */
+export async function removeWrongContracts(db: Database): Promise<number> {
+  const linked = (table: string, column: string) => `exists (select 1 from transactions where ${column} = ${table}.id and is_deleted = 0)
+    and not exists (select 1 from transactions where ${column} = ${table}.id and is_deleted = 0 and not (${OWN_MONEY}))`;
+  const contracts = await db.select<{ id: number }[]>(
+    `select id from contracts where is_deleted = 0 and coalesce(detection_method, 'auto') = 'auto' and status not in ('confirmed', 'paused')
+       and id not in (select source_contract_id from rules where source_contract_id is not null and is_deleted = 0)
+       and (coalesce(category_id, 0) in ${EVERYDAY_SHOPPING} or ${linked("contracts", "contract_id")})`,
+  );
+  for (const { id } of contracts) {
+    await db.execute("update contracts set is_deleted = 1 where id = $1", [id]);
+    await db.execute(
+      "update transactions set contract_id = null, categorization_source = case when categorization_source = 'contract' then 'none' else categorization_source end where contract_id = $1",
+      [id],
+    );
   }
-  return total / Math.max(sorted.length - 1, 1);
-}
-
-function detectIntervalType(avgDays: number): "monthly" | "quarterly" | "yearly" | "irregular" {
-  if (avgDays >= 25 && avgDays <= 36) return "monthly";
-  if (avgDays >= 80 && avgDays <= 100) return "quarterly";
-  if (avgDays >= 350 && avgDays <= 380) return "yearly";
-  return "irregular";
+  const payments = await db.select<{ id: number }[]>(
+    `select id from recurring_payments where is_deleted = 0 and is_dismissed = 0 and (coalesce(category_id, 0) in ${EVERYDAY_SHOPPING} or (${linked("recurring_payments", "recurring_payment_id")})
+       or (select count(*) from transactions where recurring_payment_id = recurring_payments.id and is_deleted = 0) < ${MIN_IRREGULAR})`,
+  );
+  for (const { id } of payments) {
+    await db.execute("update recurring_payments set is_deleted = 1 where id = $1", [id]);
+    await db.execute("update transactions set recurring_payment_id = null where recurring_payment_id = $1", [id]);
+  }
+  return contracts.length + payments.length;
 }
 
 /**
@@ -104,9 +115,10 @@ export async function detectRecurringPatterns(assetId: number, dbOrNull?: Databa
   // Neue Muster aus noch nicht zugeordneten Transaktionen
   const candidates = await db.select<Candidate[]>(
     `select id, asset_id, booking_date, amount_cents, counterparty, purpose, category_id from transactions
-     where asset_id = $1 and is_deleted = 0 and is_transfer = 0
+     where asset_id = $1 and is_deleted = 0
        and contract_id is null and recurring_payment_id is null
-       and categorization_source != 'manual'`,
+       and categorization_source != 'manual' and amount_cents != 0
+       and coalesce(category_id, 0) not in ${EVERYDAY_SHOPPING} and not (${OWN_MONEY})`,
     [assetId],
   );
 
@@ -118,7 +130,7 @@ export async function detectRecurringPatterns(assetId: number, dbOrNull?: Databa
   //    Strom-Abschlag: "Abschlag Januar", "Abschlag Februar", …).
   const byCounterparty = new Map<string, Candidate[]>();
   for (const c of candidates) {
-    const key = normalize(c.counterparty);
+    const key = normalize(payeeName(c.counterparty));
     const list = byCounterparty.get(key) ?? [];
     list.push(c);
     byCounterparty.set(key, list);
@@ -155,7 +167,7 @@ export async function detectRecurringPatterns(assetId: number, dbOrNull?: Databa
       await db.select<{ name: string }[]>(
         "select name from contracts where is_dismissed = 1 union select name from recurring_payments where is_dismissed = 1",
       )
-    ).map((r: any) => normalize(r.name)),
+    ).map((r) => normalize(payeeName(r.name))),
   );
 
   for (const { key, group } of groups) {
@@ -163,11 +175,12 @@ export async function detectRecurringPatterns(assetId: number, dbOrNull?: Databa
     const amounts = group.map((g) => g.amount_cents);
     if (!amountsConsistent(amounts)) continue;
 
-    const avgDays = averageIntervalDays(group.map((g) => g.booking_date));
-    const intervalType = detectIntervalType(avgDays);
+    const intervalType = intervalOf(group.map((g) => g.booking_date));
+    // Zwei fast gleiche Beträge im Abstand eines Monats sind oft Zufall, zwei genau gleiche selten.
+    if (group.length === 2 && intervalType === "monthly" && amounts[0] !== amounts[1]) continue;
     const latest = [...group].sort((a, b) => (a.booking_date < b.booking_date ? 1 : -1))[0];
     const avgAmount = Math.round(amounts.reduce((s, a) => s + a, 0) / amounts.length);
-    const displayName = group[0].counterparty.trim();
+    const displayName = payeeName(latest.counterparty);
     const ids = group.map((g) => g.id);
     const placeholders = ids.map((_, i) => `$${i + 2}`).join(", ");
 
@@ -192,7 +205,7 @@ export async function detectRecurringPatterns(assetId: number, dbOrNull?: Databa
         contractId,
         ...ids,
       ]);
-    } else {
+    } else if (group.length >= MIN_IRREGULAR) {
       const result = await db.execute(
         "insert into recurring_payments (name, typical_amount_cents, category_id) values ($1, $2, $3)",
         [displayName, avgAmount, categoryId],
@@ -204,4 +217,30 @@ export async function detectRecurringPatterns(assetId: number, dbOrNull?: Databa
       ]);
     }
   }
+}
+
+export interface OwnMoneyPattern {
+  counterparty: string;
+  amountCents: number;
+  interval: ContractInterval;
+  lastDate: string;
+}
+
+/** Sparpläne und Daueraufträge auf eigene Konten. Keine Verträge, aber manchmal will man sie sehen. */
+export async function listOwnMoneyPatterns(today: string, db: Database): Promise<OwnMoneyPattern[]> {
+  const rows = await db.select<{ counterparty: string; amount_cents: number; booking_date: string }[]>(
+    `select counterparty, amount_cents, booking_date from transactions
+     where is_deleted = 0 and amount_cents < 0 and (${OWN_MONEY}) and booking_date >= date($1, '-15 months') order by booking_date desc`,
+    [today],
+  );
+  const groups = new Map<string, typeof rows>();
+  for (const row of rows) {
+    const key = `${normalize(payeeName(row.counterparty))}|${row.amount_cents}`;
+    groups.set(key, [...(groups.get(key) ?? []), row]);
+  }
+  return [...groups.values()]
+    .filter((group) => group.length >= MIN_IRREGULAR && Date.parse(today) - Date.parse(group[0].booking_date) < 100 * 86_400_000)
+    .map((group) => ({ counterparty: group[0].counterparty, amountCents: group[0].amount_cents, interval: intervalOf(group.map((g) => g.booking_date)), lastDate: group[0].booking_date }))
+    .filter((pattern) => pattern.interval !== "irregular")
+    .sort((a, b) => a.amountCents - b.amountCents);
 }

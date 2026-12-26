@@ -1,6 +1,7 @@
 import Papa from "papaparse";
-import type { AssetClass } from "@/db/types";
+import type { AssetClass, DepotKind } from "@/db/types";
 import { cleanText, dropClearingIbans, firstValidDate, toCents } from "@/lib/sync/providers/shared";
+import { splitTransferText } from "@/lib/payeeName";
 import type { SyncCashTransaction, SyncDepotTransaction } from "@/lib/sync/types";
 
 /**
@@ -76,6 +77,7 @@ function readRow(raw: Record<string, string>): Row | null {
   const tax = number(raw.tax);
   const description = cleanText(raw.description);
   const name = cleanText(raw.name);
+  const transfer = splitTransferText(description);
   return {
     id: raw.transaction_id,
     date,
@@ -90,13 +92,22 @@ function readRow(raw: Record<string, string>): Row | null {
     feeCents: toCents(-fee),
     taxCents: toCents(-tax),
     currency: raw.currency || "EUR",
-    counterparty: cleanText(raw.counterparty_name) ?? name ?? description ?? raw.type,
-    iban: cleanText(raw.counterparty_iban),
+    counterparty: cleanText(raw.counterparty_name) ?? transfer?.name ?? name ?? description ?? raw.type,
+    iban: cleanText(raw.counterparty_iban) ?? transfer?.iban ?? null,
     description,
   };
 }
 
 const days = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
+
+/** Kartenzahlungen, Überweisungen und Gehalt gehören nicht zum Depot, auch wenn sie in derselben Datei stehen. */
+function depotKindOf(row: Row): DepotKind | undefined {
+  if (row.category === "TRADING" || row.type.startsWith("PRIVATE_MARKET_") || PAYOUTS.has(row.type)) return row.cashCents < 0 ? "buy" : "sell";
+  if (DISTRIBUTIONS.has(row.type)) return "dividend";
+  if (row.type === "INTEREST_PAYMENT") return row.symbol ? "dividend" : "interest";
+  if (TAXES.has(row.type)) return "tax";
+  return undefined;
+}
 
 export function parseTradeRepublicCsv(text: string): TradeRepublicExport {
   const { data } = Papa.parse<Record<string, string>>(text.replace(/^\uFEFF/, ""), {
@@ -185,7 +196,7 @@ export function parseTradeRepublicCsv(text: string): TradeRepublicExport {
         counterparty: r.type === "INTEREST_PAYMENT" && !r.symbol ? "Trade Republic Zinsen" : r.counterparty,
         counterpartyIban: r.iban,
         purpose: r.description,
-        excludeFromStats: r.category === "TRADING" || r.type.startsWith("PRIVATE_MARKET_") || PAYOUTS.has(r.type),
+        depotKind: depotKindOf(r),
       }),
     );
 

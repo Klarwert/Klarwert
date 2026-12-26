@@ -4,7 +4,8 @@ import type { AssetClass } from "@/db/types";
  * Kursabruf. Ab Werk ausgeschaltet, der Nutzer schaltet ihn bewusst ein.
  *
  * An den Anbieter gehen nur ISIN, Kurssymbol, der offizielle Name eines Wertpapiers und was jemand
- * in die Wertpapiersuche tippt, niemals Stückzahlen, Beträge oder Kontodaten.
+ * in die Wertpapiersuche tippt, niemals Stückzahlen, Beträge oder Kontodaten. Das Verzeichnis
+ * OpenFIGI bekommt nur einzelne ISINs, zu denen der Anbieter keinen Kurs in Euro findet.
  */
 
 export type PriceProviderId = "yahoo" | "alpaca" | "manual";

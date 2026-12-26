@@ -13,7 +13,7 @@ Bitte gib nach Möglichkeit an: betroffene Version, Reproduktionsschritte, poten
 |---|---|
 | Datenbank und automatische Sicherungen | verschlüsselt mit SQLCipher (AES-256) |
 | Schlüssel dazu | Schlüsselbund des Systems. Mit App-Passwort stattdessen nur noch damit verpackt (AES-256-GCM, PBKDF2 mit 600.000 Runden) |
-| Zugangsdaten und Sitzungen der Banken | eigene verschlüsselte Datei (AES-256-GCM, Schlüssel aus demselben Geheimnis), nie in Datenbank, Sicherung, Export oder Protokoll |
+| Zugangsdaten und Sitzungen der Banken | eigene verschlüsselte Datei (AES-256-GCM, Schlüssel aus demselben Geheimnis), nie in Datenbank, Sicherung, Export oder Protokoll. Die Oberfläche kann sie hinterlegen und löschen, aber nicht auslesen |
 | Banking-PIN und TAN | werden nicht gespeichert |
 | Export als eine Datei | auf Wunsch mit eigenem Passwort (AES-256-GCM) |
 
@@ -32,6 +32,7 @@ Relevant sind insbesondere:
 - Schwachstellen, durch die beim Vorschlagen von Händlern mehr als Name, Schreibweisen und Kategorie nach außen gelangt
 - Wege, ohne Passwort, Schlüsselbund oder Wiederherstellungscode an Daten, Schlüssel oder Zugangsdaten zu kommen
 - Daten, die nach „Alles restlos löschen“ auf dem Gerät bleiben, oder Dateien, die dabei zu Unrecht verschwinden
+- Wege, hinterlegte Schlüssel über die Oberfläche der App wieder auszulesen
 - Wege, den nativen Netzwerkzugang zu anderen Adressen als denen in `src-tauri/src/http_rules.json` zu bewegen oder dem Programm von Scalable andere als die fünf Lesebefehle zu übergeben
 
 Bitte häng nie echte Schlüssel, Sitzungen oder Kontodaten an eine Meldung an.

@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
-import { SyncError } from "./types";
+import { SyncError, type SyncErrorCode } from "./types";
+import type { ComdirectAccess, EnableBankingAccess } from "./vault";
 
 /**
  * Zugang zum nativen Teil (src-tauri/src/http.rs, scalable.rs, bank_login.rs).
@@ -8,11 +9,42 @@ import { SyncError } from "./types";
  * sie auf und lässt dabei nur die Adressen aus src-tauri/src/http_rules.json zu.
  */
 
+/**
+ * Womit sich der native Teil anmeldet (src-tauri/src/auth.rs). Schlüssel, Kennwörter und Zugangsmarken kommen
+ * nie hierher zurück. `access` gibt es nur bei der Einrichtung, solange der Zugang noch nicht gespeichert ist.
+ */
+export type HttpAuth =
+  | { kind: "enableBanking"; access?: EnableBankingAccess }
+  | { kind: "comdirectLogin"; session: string; pin: string; access?: ComdirectAccess }
+  | { kind: "comdirectConfirmed"; session: string }
+  | { kind: "comdirect"; session: string }
+  | { kind: "alpaca" };
+
 export interface HttpRequest {
   method: "GET" | "POST" | "PATCH" | "DELETE";
   url: string;
   headers?: Record<string, string>;
   body?: string;
+  auth?: HttpAuth;
+}
+
+/** So beginnen Fehler, die nichts mit der Verbindung zu tun haben. */
+const NATIVE_CODES: SyncErrorCode[] = [
+  "invalid_key",
+  "missing_credentials",
+  "invalid_credentials",
+  "session_expired",
+  "login_failed",
+  "login_cancelled",
+  "no_accounts",
+  "bank_unavailable",
+  "not_registered",
+  "unexpected",
+];
+
+export function nativeError(e: unknown): SyncError {
+  const message = e instanceof Error ? e.message : String(e);
+  return new SyncError(NATIVE_CODES.find((code) => message.startsWith(code)) ?? "network", message);
 }
 
 export interface HttpResponse {
@@ -25,7 +57,7 @@ export async function httpRequest(request: HttpRequest): Promise<HttpResponse> {
   try {
     return await invoke<HttpResponse>("http_request", { request });
   } catch (e) {
-    throw new SyncError("network", e instanceof Error ? e.message : String(e));
+    throw nativeError(e);
   }
 }
 

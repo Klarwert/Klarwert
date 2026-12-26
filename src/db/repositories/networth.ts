@@ -4,7 +4,9 @@ import type { AssetWithOwners } from "@/db/repositories/assets";
 import { netWorthDates, type NetWorthPeriod } from "@/lib/netWorthDates";
 import { listDepotTransactions } from "@/db/repositories/depotTransactions";
 import { fetchPriceSeries } from "@/db/repositories/depot";
-import { parseShares, toLedger, type LedgerTx } from "@/lib/portfolio/ledger";
+import type { AssetClass } from "@/db/types";
+import { groupOf, isDebt, type WealthGroup } from "@/lib/portfolio/allocation";
+import { bridgeTransfers, parseShares, toLedger, type LedgerTx } from "@/lib/portfolio/ledger";
 import type { PositionNow, PricePoint } from "@/lib/portfolio/performance";
 import { depotValuesAt } from "@/lib/portfolio/valuation";
 
@@ -146,7 +148,7 @@ async function fetchDepotData(): Promise<DepotData> {
       shares: parseShares(p.shares_amount),
       purchasePriceCents: p.purchase_price_cents,
     })),
-    ledger: toLedger(transactions),
+    ledger: bridgeTransfers(toLedger(transactions)),
     prices,
   };
 }
@@ -213,33 +215,50 @@ function firstKnownDate(
   return first;
 }
 
-/** Netto-Vermögen im Zeitraum, der letzte Punkt ist heute. */
-export async function getNetWorthSeries(assets: AssetWithOwners[], period: NetWorthPeriod = "1y"): Promise<NetWorthPoint[]> {
-  const [anchors, txs, valuableHistory, depotData] = await Promise.all([
+/** Verlauf eines Kontos. Ein Depot liefert je Anlageklasse einen eigenen Teil. */
+export interface NetWorthPart {
+  assetId: number;
+  group: WealthGroup | "debt";
+  values: number[];
+}
+
+/** Vermögensverlauf in seine Teile zerlegt, der letzte Stichtag ist heute. Die Summe aller Teile ist das Netto-Vermögen. */
+export async function getNetWorthParts(assets: AssetWithOwners[], period: NetWorthPeriod = "1y"): Promise<{ dates: string[]; parts: NetWorthPart[] }> {
+  const [anchors, txs, valuableHistory, depotData, classes] = await Promise.all([
     fetchAnchors(),
     fetchTransactionsLite(),
     fetchValuableHistory(),
     fetchDepotData(),
+    (await getDb()).select<{ isin: string; asset_class: AssetClass }[]>("select isin, asset_class from securities"),
   ]);
   const txByAsset = groupByAsset(txs);
+  const classOf = new Map(classes.map((c) => [c.isin, c.asset_class]));
   const dates = netWorthDates(period, todayIso(), firstKnownDate(assets, anchors, txByAsset, valuableHistory, depotData));
-  const depotSeries = assets
-    .filter((a) => a.kind === "account" && a.account_type === "depot")
-    .map((a) => depotValues(a.id, dates, depotData));
 
-  return dates.map((date, i) => {
-    let total = depotSeries.reduce((sum, series) => sum + series[i], 0);
-    for (const asset of assets) {
-      if (asset.kind === "account" && asset.account_type === "depot") {
-        continue;
-      } else if (asset.kind === "account") {
-        total += accountBalanceAt(asset.id, date, anchors, txByAsset);
-      } else {
-        total += valuableValueAt(asset.id, date, valuableHistory);
-      }
+  const parts = assets.flatMap((asset): NetWorthPart[] => {
+    if (asset.kind === "account" && asset.account_type === "depot") {
+      const inDepot = [...depotData.positions, ...depotData.ledger].filter((row) => row.assetId === asset.id && row.isin);
+      const groups = new Set(inDepot.map((row) => classOf.get(row.isin!) ?? "other"));
+      return [...groups].map((group) => {
+        const ofClass = (row: { isin: string | null }) => (classOf.get(row.isin ?? "") ?? "other") === group;
+        return { assetId: asset.id, group, values: depotValues(asset.id, dates, { ...depotData, positions: depotData.positions.filter(ofClass), ledger: depotData.ledger.filter(ofClass) }) };
+      });
     }
-    return { date, cents: total };
+    const values = dates.map((date) => (asset.kind === "account" ? accountBalanceAt(asset.id, date, anchors, txByAsset) : valuableValueAt(asset.id, date, valuableHistory)));
+    return [{ assetId: asset.id, group: isDebt(asset, values[values.length - 1]) ? "debt" : groupOf(asset), values }];
   });
+  return { dates, parts };
+}
+
+/** Summe je Stichtag */
+export function sumParts(dates: string[], parts: NetWorthPart[]): NetWorthPoint[] {
+  return dates.map((date, i) => ({ date, cents: parts.reduce((sum, part) => sum + part.values[i], 0) }));
+}
+
+/** Netto-Vermögen im Zeitraum */
+export async function getNetWorthSeries(assets: AssetWithOwners[], period: NetWorthPeriod = "1y"): Promise<NetWorthPoint[]> {
+  const { dates, parts } = await getNetWorthParts(assets, period);
+  return sumParts(dates, parts);
 }
 
 export async function getAssetIdsWithAnchor(): Promise<Set<number>> {

@@ -184,23 +184,18 @@ export function AufraeumModus({ open, dateFrom, dateTo, assetId, personId, onOpe
   const recentCategories = (categories ?? []).filter((c) => recentCategoryIds.includes(c.id));
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={(next) => (next ? onOpenChange(true) : handleClose())}>
       <DialogContent className="flex h-[85vh] w-[90vw] max-w-[900px] flex-col p-0">
-        <div className="flex shrink-0 items-center justify-between border-b border-border px-6 py-4">
+        <div className="flex shrink-0 items-center justify-between border-b border-border py-4 pl-6 pr-14">
           <div className="flex-1">
             <p className="text-sm text-ink">
               {phase === "stapel" ? t("cleanup.phase1") : t("cleanup.phase2")} ({index + 1} {t("cleanup.of")} {currentTotalCount})
             </p>
             <Progress value={currentTotalCount ? ((index + 1) / currentTotalCount) * 100 : 0} className="mt-1 h-1.5" />
           </div>
-          <div className="ml-4 flex gap-2">
-            <Button variant="ghost" size="sm" onClick={() => void advance()} disabled={finished}>
-              {t("cleanup.skip")}
-            </Button>
-            <Button variant="ghost" size="sm" onClick={handleClose}>
-              {t("cleanup.quit")}
-            </Button>
-          </div>
+          <Button variant="ghost" size="sm" className="ml-4" onClick={() => void advance()} disabled={finished}>
+            {t("cleanup.skip")}
+          </Button>
         </div>
 
         <div className="flex-1 overflow-y-auto p-8">

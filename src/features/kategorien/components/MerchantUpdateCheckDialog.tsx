@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { showErrorToast } from "@/lib/errorToast";
 import { computeMerchantReleaseDiff, type DiffRow } from "@/lib/merchantReleaseDiff";
 import { loadCommunityData } from "@/lib/communityRules";
+import { reevaluateAllRuleBasedTransactions } from "@/lib/pipeline";
 import { useTranslation } from "react-i18next";
 
 interface MerchantUpdateCheckDialogProps {
@@ -68,7 +69,9 @@ export function MerchantUpdateCheckDialog({
     setApplying(true);
     try {
       await applyMerchantDataRelease(release);
-      void queryClient.invalidateQueries({ queryKey: ["merchants"] });
+      // Neue Händler helfen auch den Buchungen, die bisher niemand zuordnen konnte.
+      await reevaluateAllRuleBasedTransactions();
+      await queryClient.invalidateQueries();
       toast.success(t("merchants.updateCheck.success", { version: release.source_version }));
       onApplied();
       onOpenChange(false);

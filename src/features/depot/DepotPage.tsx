@@ -22,6 +22,7 @@ import { useGlobalFilterStore } from "@/stores/globalFilterStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useUiStore } from "@/stores/uiStore";
 import { DepotPositionModal } from "./components/DepotPositionModal";
+import { MissingPrices } from "./components/MissingPrices";
 import { QuoteConsent } from "./components/QuoteConsent";
 import { SecurityDialog } from "./components/SecurityDialog";
 import type { SecurityValue } from "./components/SecurityFields";
@@ -199,6 +200,7 @@ export function DepotPage() {
       </div>
 
       {quotes && !quotes.enabled && <QuoteConsent onEnabled={() => void handleRefresh()} />}
+      {quotes?.enabled && !refreshing && tab === "overview" && <MissingPrices positions={report.positions} settings={quotes} onLoad={handleRefresh} onSelect={setSelectedIsin} />}
 
       {tab === "overview" && <OverviewTab report={report} securities={securities} onSelect={setSelectedIsin} />}
       {tab === "analysis" && history && <AnalysisTab report={report} history={history} />}

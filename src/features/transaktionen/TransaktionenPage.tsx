@@ -92,6 +92,8 @@ import { toast } from "sonner";
 
 type SortBy = "booking_date" | "counterparty" | "category_id" | "amount_cents";
 
+const SHOW_DEPOT_KEY = "klarwert.transactions.showDepot";
+
 const UNDOABLE_ACTION_TYPES = new Set(["bulk_field_update", "bulk_join_add", "rule_reorder", "soft_delete"]);
 
 function SortIcon({ active, dir }: { active: boolean; dir: "asc" | "desc" }) {
@@ -160,6 +162,7 @@ export function TransaktionenPage() {
   const [quickUngeprueft, setQuickUngeprueft] = useState(false);
   const [quickTransfers, setQuickTransfers] = useState(false);
   const [quickSparen, setQuickSparen] = useState(false);
+  const [showDepot, setShowDepot] = useState(() => localStorage.getItem(SHOW_DEPOT_KEY) === "1");
   const [detailFilter, setDetailFilter] = useState<DetailFilterState>(EMPTY_DETAIL_FILTER);
   const [filterModalOpen, setFilterModalOpen] = useState(false);
 
@@ -177,8 +180,13 @@ export function TransaktionenPage() {
   const dateFrom = usingCustomRange ? detailFilter.customDateFrom : allTime ? undefined : period.from;
   const dateTo = usingCustomRange ? detailFilter.customDateTo : allTime ? undefined : period.to;
 
+  // Wer gezielt hierher springt oder das Verrechnungskonto öffnet, will auch die Depotbuchungen sehen.
+  const depotOptional = target === null && assets?.find((a) => a.id === selectedAccountId)?.is_settlement !== 1;
+  const depot = depotOptional && !showDepot ? "without" : "all";
+
   const filter: TransactionFilter = useMemo(
     () => ({
+      depot,
       scope: target?.scope,
       assetId: selectedAccountId,
       personId: selectedPersonId,
@@ -205,6 +213,7 @@ export function TransaktionenPage() {
       limit,
     }),
     [
+      depot,
       target,
       selectedAccountId,
       selectedPersonId,
@@ -235,6 +244,11 @@ export function TransaktionenPage() {
     queryFn: () => getTransactionTotals(filter),
   });
   const totalCount = totals?.count ?? 0;
+  const { data: depotCount } = useQuery({
+    queryKey: ["transactions-count", "depot", filter],
+    queryFn: () => countTransactions({ ...filter, depot: "only" }),
+    enabled: depotOptional,
+  });
   const { data: uncategorizedCount } = useQuery({
     queryKey: ["uncategorized-count", selectedAccountId, selectedPersonId, dateFrom, dateTo],
     queryFn: () =>
@@ -394,7 +408,8 @@ export function TransaktionenPage() {
         details={[
           t("transaktionen:totalCount", { count: totalCount }),
           totalCount > 0 && `${t("transaktionen:sum")} ${formatEurSigned(totals?.sumCents ?? 0)}`,
-          allTime && t("transaktionen:allTime"),
+          // Ein Ausschnitt mit eigenen Tagen nennt sie schon in der Überschrift.
+          allTime && !target.scope.from && t("transaktionen:allTime"),
           !target && filteredBalance !== null && filteredBalance !== undefined && `${t("transaktionen:columns.balance")} ${formatEur(filteredBalance)}`,
           !target && !!uncategorizedCount && `${uncategorizedCount} ${t("transaktionen:quickFilters.uncategorized").toLowerCase()}`,
         ]}
@@ -487,6 +502,18 @@ export function TransaktionenPage() {
           </button>
         ))}
         <InfoTooltip text={t("transaktionen:quickFilters.info")} />
+        {depotOptional && !!depotCount && (
+          <label className="ml-1 flex cursor-pointer items-center gap-2 text-xs text-subtle hover:text-ink">
+            <Checkbox
+              checked={showDepot}
+              onCheckedChange={(checked) => {
+                setShowDepot(checked === true);
+                localStorage.setItem(SHOW_DEPOT_KEY, checked === true ? "1" : "0");
+              }}
+            />
+            {t("transaktionen:quickFilters.depot", { count: depotCount })}
+          </label>
+        )}
         {activeChips.map((chip) => (
           <span
             key={chip.label}

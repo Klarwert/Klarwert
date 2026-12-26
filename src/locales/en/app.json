@@ -346,5 +346,16 @@
       "privacy": "private hide conceal",
       "feedback": "bug wish help report suggest"
     }
+  },
+  "change": {
+    "nothing": "Nothing changed here.",
+    "less": "Show less",
+    "more_one": "Show one more",
+    "more_other": "Show {{count}} more"
+  },
+  "categorySelect": {
+    "none": "Uncategorized",
+    "choose": "Choose a category",
+    "empty": "No category found."
   }
 }

@@ -15,9 +15,11 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager};
 use tauri_plugin_sql::DatabaseKey;
 
+use crate::auth;
 use crate::backups;
 use crate::database_file::{self, encrypt_in_place, kind, opens, restrict_access, Kind, DATABASE};
 use crate::ensure_main_window;
+use crate::fints;
 use crate::keychain;
 use crate::secret::{Sealed, Secret};
 use crate::vault;
@@ -285,6 +287,8 @@ fn set_current(app: &AppHandle, secret: Option<Secret>) -> Result<(), String> {
 
 pub async fn lock(app: &AppHandle) -> Result<(), String> {
     tauri_plugin_sql::close_all(app).await;
+    auth::forget(None);
+    fints::forget_all();
     set_current(app, None)
 }
 

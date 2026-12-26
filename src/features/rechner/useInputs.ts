@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import i18n from "@/i18n";
+import { readCalculator, writeCalculator } from "@/lib/calculatorMemory";
 import { formatAmountInputOnBlur, parseAmountToCentsOrZero, parseTypedNumber } from "@/lib/money";
 
 /** Eingaben bleiben Text, wie sie getippt wurden. Umgerechnet wird erst beim Rechnen. */
@@ -10,11 +11,9 @@ export interface Calculator<T extends Inputs> {
   set: (change: Partial<T>) => void;
 }
 
-const STORAGE_KEY = "klarwert_rechner_persistent_inputs";
-
 function readStored(): Inputs {
   try {
-    const stored: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "{}");
+    const stored: unknown = JSON.parse(readCalculator("calculator_inputs") || "{}");
     return typeof stored === "object" && stored !== null ? (stored as Inputs) : {};
   } catch {
     return {};
@@ -37,13 +36,7 @@ export const euroText = (euros: number): string => formatAmountInputOnBlur(numbe
 /** Alle Rechner teilen sich einen Speicher, damit Eingaben beim Wechseln und nach einem Neustart erhalten bleiben. */
 export function useInputStore() {
   const [stored, setStored] = useState<Inputs>(readStored);
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
-    } catch {
-      // Voll oder gesperrt: Die Eingaben gelten dann nur bis zum Schließen.
-    }
-  }, [stored]);
+  useEffect(() => writeCalculator("calculator_inputs", JSON.stringify(stored)), [stored]);
   const set = useCallback((change: Inputs) => setStored((current) => ({ ...current, ...change })), []);
   return { stored, set };
 }

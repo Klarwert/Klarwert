@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { getDb } from "@/db/client";
 import { createAsset } from "@/db/repositories/assets";
 import { getSyncedAssets } from "@/db/repositories/bankConnections";
 import { saveImportFile, type ImportFileKey } from "@/db/repositories/importFiles";
@@ -32,7 +33,10 @@ import {
   type MultiAccountImportResult,
   type RunImportResult,
 } from "@/lib/import/runImport";
+import { suggestAccountName } from "@/lib/accountNames";
+import { ownIbansOf } from "@/lib/import/autoImport";
 import { formatAmountInputOnBlur, parseAmountToCents } from "@/lib/money";
+import { ibansIn, saveOwnIban } from "@/lib/ownIban";
 
 export type WizardStep = "file" | "header" | "columns" | "accounts" | "preview" | "progress" | "result";
 export type AccountChoice = number | "new" | "skip";
@@ -40,7 +44,8 @@ export type AccountChoice = number | "new" | "skip";
 export const NEW_ACCOUNT_TYPES = ["giro", "tagesgeld", "kreditkarte"] as const satisfies AccountType[];
 
 export interface NewAccount {
-  name: string;
+  /** null = Vorschlag aus Anbieter und Kontoart */
+  name: string | null;
   type: (typeof NEW_ACCOUNT_TYPES)[number];
 }
 
@@ -48,6 +53,8 @@ export interface ImportWizardOptions {
   /** null = Die Buchungen kommen in ein neues Konto. */
   assetId: number | null;
   newAccount?: NewAccount;
+  /** Name des Anbieters, für den Vorschlag „DKB Giro“ */
+  provider?: string;
   onCompleted: () => void;
   onClose: () => void;
   /** Nur die Zuordnung der Spalten ändern, nichts importieren */
@@ -56,7 +63,7 @@ export interface ImportWizardOptions {
   fileKey?: ImportFileKey;
 }
 
-export function useImportWizard({ assetId, newAccount, onCompleted, onClose, editFormatOnly = false, fileKey }: ImportWizardOptions) {
+export function useImportWizard({ assetId, newAccount, provider, onCompleted, onClose, editFormatOnly = false, fileKey }: ImportWizardOptions) {
   const { t } = useTranslation("app");
   const { data: assets } = useAssets(false);
   const { data: persons } = usePersons();
@@ -64,12 +71,16 @@ export function useImportWizard({ assetId, newAccount, onCompleted, onClose, edi
 
   const [step, setStep] = useState<WizardStep>("file");
   const [targetId, setTargetId] = useState<number | "new">(assetId ?? "new");
-  const [created, setCreated] = useState<NewAccount>(newAccount ?? { name: "", type: "giro" });
+  const [choice, setCreated] = useState<NewAccount>(newAccount ?? { name: null, type: "giro" });
   const [filename, setFilename] = useState("");
   const [chosenKey, setChosenKey] = useState<ImportFileKey | null>(null);
   const [grid, setGrid] = useState<RawGridResult | null>(null);
   const [format, setFormat] = useState<FileFormat | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+
+  const taken = useMemo(() => assets?.map((a) => a.name) ?? [], [assets]);
+  const providerName = provider ?? format?.profileName ?? "";
+  const created = { ...choice, name: choice.name ?? suggestAccountName(providerName, choice.type, taken) };
 
   const [mode, setMode] = useState<ImportMode>("upsert");
   const [balance, setBalance] = useState("");
@@ -203,13 +214,17 @@ export function useImportWizard({ assetId, newAccount, onCompleted, onClose, edi
         choices[label] = known.find((m) => m.source_value === label)?.asset_id ?? sameName?.id ?? "new";
       }
       setAccountChoices(choices);
-      setNewNames(Object.fromEntries(found.map((label) => [label, label])));
+      const names: Record<string, string> = {};
+      // Eine nackte IBAN sagt niemandem etwas, ein richtiger Kontoname aus der Datei schon.
+      for (const label of found) names[label] = ibansIn([label]).length > 0 ? suggestAccountName(providerName, "giro", [...taken, ...Object.values(names)]) : label;
+      setNewNames(names);
       setStep("accounts");
     } else setStep("preview");
   }
 
-  const newAccountInput = (name: string, type: NewAccount["type"]) => ({
+  const newAccountInput = (name: string, type: NewAccount["type"], iban: string | null) => ({
     name: name.trim(),
+    iban,
     kind: "account" as const,
     account_type: type,
     owner_ids: persons?.[0] ? [persons[0].id] : [],
@@ -221,7 +236,7 @@ export function useImportWizard({ assetId, newAccount, onCompleted, onClose, edi
     for (const label of labels) {
       let choice = choices[label];
       if (choice === "new") {
-        choice = await createAsset(newAccountInput(newNames[label], "giro"));
+        choice = await createAsset(newAccountInput(newNames[label], "giro", ibansIn([label])[0] ?? null));
         choices[label] = choice;
         setAccountChoices({ ...choices });
       }
@@ -271,9 +286,12 @@ export function useImportWizard({ assetId, newAccount, onCompleted, onClose, edi
     } else {
       let id = targetId;
       if (id === "new") {
-        id = await createAsset(newAccountInput(created.name, created.type));
+        id = await createAsset(newAccountInput(created.name, created.type, null));
         setTargetId(id);
       }
+      // Mehr als eine IBAN wäre geraten, dann lieber keine.
+      const ibans = grid && format ? ownIbansOf(filename, grid.grid, format) : [];
+      if (ibans.length === 1) await saveOwnIban(await getDb(), id, ibans[0]);
       const currentBalanceInput = balanceUnknown || !balance.trim() ? null : parseAmountToCents(balance);
       const outcome = await runImport({ ...source, ...options, assetId: id, currentBalanceInput });
       setResult(outcome);

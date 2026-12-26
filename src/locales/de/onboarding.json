@@ -11,5 +11,6 @@
   "exploreDemoHint": "Legt einen Musterhaushalt an. Löschen kannst du ihn unter Einstellungen → Daten & App.",
   "error": "Das hat nicht geklappt: {{error}}",
   "defaultName": "Ich",
-  "restore": "Ich habe schon eine Sicherung"
+  "restore": "Ich habe schon eine Sicherung",
+  "nameHint": "Am besten Vor- und Nachname wie auf dem Kontoauszug. So erkennt Klarwert Überweisungen an dich selbst."
 }

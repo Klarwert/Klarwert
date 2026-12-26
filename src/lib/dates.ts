@@ -1,4 +1,6 @@
 import { format } from "date-fns";
+import i18n from "@/i18n";
+
 /**
  * Kalendertag eines Zeitpunkts in der Zeitzone des Nutzers. Nicht `toISOString()` verwenden: das
  * rechnet in UTC, östlich von Greenwich würde aus der lokalen Mitternacht der Vortag.
@@ -17,9 +19,14 @@ export function timestampToIsoDate(timestamp: string): string {
   return toIsoDate(parseTimestamp(timestamp));
 }
 
-/** Uhrzeit eines gespeicherten Zeitpunkts, z. B. "18:05" */
+/** Uhrzeit in der gewählten Sprache: „18:05“ auf Deutsch, „6:05 PM“ auf Englisch. */
+export function formatTime(date: Date): string {
+  return format(date, i18n.language === "en" ? "h:mm a" : "HH:mm");
+}
+
+/** Uhrzeit eines gespeicherten Zeitpunkts in der gewählten Sprache */
 export function timestampToTime(timestamp: string): string {
-  return format(parseTimestamp(timestamp), "HH:mm");
+  return formatTime(parseTimestamp(timestamp));
 }
 
 /** ISO-Datum (yyyy-MM-dd) für "heute", zur Validierung "Datum ≤ heute" u. Ä. */
@@ -80,8 +87,6 @@ export function isoDayBefore(iso: string): string {
 }
 
 export type DisplayDateFormat = "dd.MM.yyyy" | "dd.MM.yy" | "dd/MM/yyyy" | "MM/dd/yyyy" | "yyyy-MM-dd";
-
-import i18n from "@/i18n";
 
 /**
  * Formats an ISO date (yyyy-MM-dd) for display using an explicit format token, independent of the

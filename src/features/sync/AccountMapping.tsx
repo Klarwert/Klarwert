@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { AccountType } from "@/db/types";
 import { usePersons } from "@/hooks/usePersons";
-import { isSupportedCurrency, suggestChoices, type AccountChoice, type AccountOptions, type PendingConnection } from "@/lib/sync/connect";
+import { isSupportedCurrency, suggestChoices, suggestName, type AccountChoice, type AccountOptions, type PendingConnection } from "@/lib/sync/connect";
 import type { SyncAccount } from "@/lib/sync/types";
 
 const CASH_TYPES: AccountType[] = ["giro", "tagesgeld", "kreditkarte"];
@@ -41,10 +41,22 @@ export function AccountMapping({ pending, connectionId, busy, onConfirm }: Props
   const selected = Object.values(choices).filter((c) => c.mode !== "skip");
   const createsNew = selected.some((c) => c.mode === "new");
 
+  /** Vergebene Namen, ohne den dieses Kontos */
+  const names = (account: SyncAccount) => [
+    ...available.map((a) => a.name),
+    ...Object.entries(choices).flatMap(([id, c]) => (id !== account.externalId && c.mode === "new" ? [c.name] : [])),
+  ];
+
+  /** Der vorgeschlagene Name zieht mit der Kontoart mit, ein selbst getippter bleibt. */
+  function handleType(account: SyncAccount, choice: Extract<AccountChoice, { mode: "new" }>, accountType: AccountType) {
+    const suggested = choice.name === suggestName(pending, account, names(account), choice.accountType);
+    setChoice(account.externalId, { ...choice, accountType, name: suggested ? suggestName(pending, account, names(account), accountType) : choice.name });
+  }
+
   function handleSelect(account: SyncAccount, value: string) {
     if (value === "skip") setChoice(account.externalId, { mode: "skip" });
     else if (value === "new") {
-      setChoice(account.externalId, { mode: "new", name: account.name, accountType: account.kind === "depot" ? "depot" : "giro" });
+      setChoice(account.externalId, { mode: "new", name: suggestName(pending, account, names(account)), accountType: account.kind === "depot" ? "depot" : "giro" });
     } else setChoice(account.externalId, { mode: "existing", assetId: Number(value) });
   }
 
@@ -89,7 +101,7 @@ export function AccountMapping({ pending, connectionId, busy, onConfirm }: Props
                   {account.kind === "cash" && (
                     <Select
                       value={choice.accountType}
-                      onValueChange={(v) => setChoice(account.externalId, { ...choice, accountType: v as AccountType })}
+                      onValueChange={(v) => handleType(account, choice, v as AccountType)}
                     >
                       <SelectTrigger aria-label={t("mapping.typeLabel")}>
                         <SelectValue />

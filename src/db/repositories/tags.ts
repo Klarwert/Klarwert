@@ -35,11 +35,11 @@ export async function deleteTag(id: number): Promise<void> {
   await db.execute("update tags set is_deleted = 1 where id = $1", [id]);
 }
 
-export async function countTagUsage(id: number): Promise<number> {
+/** Wie viele Buchungen einen Tag tragen und was sie zusammen ausmachen */
+export async function getTagUsage(): Promise<Map<number, { count: number; cents: number }>> {
   const db = await getDb();
-  const rows = await db.select<{ count: number }[]>(
-    "select count(*) as count from transaction_tags where tag_id = $1",
-    [id],
+  const rows = await db.select<{ tag_id: number; n: number; cents: number }[]>(
+    "select tt.tag_id, count(*) as n, sum(t.amount_cents) as cents from transaction_tags tt join transactions t on t.id = tt.transaction_id where t.is_deleted = 0 group by tt.tag_id",
   );
-  return rows[0]?.count ?? 0;
+  return new Map(rows.map((row) => [row.tag_id, { count: row.n, cents: row.cents }]));
 }

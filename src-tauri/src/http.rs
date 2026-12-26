@@ -4,21 +4,24 @@
 //! Ordnung, sondern Schutz: Der comdirect-Zugang kennt keinen reinen Lesemodus, mit demselben Token
 //! wären auch Überweisungen und Orders möglich. Solche Adressen fehlen in der Liste, deshalb kann
 //! Klarwert sie auch dann nicht aufrufen, wenn in der Oberfläche etwas schiefgeht.
+//!
+//! Womit sich Klarwert anmeldet, setzt `auth.rs` ein. Eigene Anmeldedaten nimmt der Abruf nicht an.
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
 use std::time::Duration;
 
-use reqwest::{redirect, Client, Method, Url};
+use base64::prelude::{Engine, BASE64_STANDARD};
+use reqwest::{header::HeaderValue, redirect, Client, Method, Url};
 use serde::{Deserialize, Serialize};
 
-use crate::ensure_main_window;
+use crate::auth::Auth;
+use crate::{ensure_main_window, vault};
 
 const MAX_RESPONSE_BYTES: usize = 20 * 1024 * 1024;
 
 const ALLOWED_REQUEST_HEADERS: &[&str] = &[
     "accept",
-    "authorization",
     "content-type",
     "x-http-request-info",
     "x-once-authentication",
@@ -35,13 +38,14 @@ struct Rule {
     path: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Deserialize)]
 pub struct HttpRequest {
     method: String,
     url: String,
     #[serde(default)]
     headers: HashMap<String, String>,
     body: Option<String>,
+    auth: Option<Auth>,
 }
 
 #[derive(Debug, Serialize)]
@@ -129,22 +133,36 @@ pub async fn http_request(
 ) -> Result<HttpResponse, String> {
     ensure_main_window(&webview)?;
     let url = check_allowed(&request.method, &request.url)?;
+    Auth::check(request.auth.as_ref(), &url)?;
+    let extra = match &request.auth {
+        Some(auth) => auth.extra(&vault::Stored(&webview))?,
+        None => Default::default(),
+    };
     let host = url.host_str().unwrap_or_default().to_string();
     let method =
         Method::from_bytes(request.method.as_bytes()).map_err(|_| "Ungültige Methode".to_string())?;
 
-    let mut builder = client()?.request(method, url);
+    let mut builder = client()?.request(method, url.clone());
     for (name, value) in &request.headers {
         if !ALLOWED_REQUEST_HEADERS.contains(&name.to_ascii_lowercase().as_str()) {
             return Err(format!("Kopfzeile nicht erlaubt: {name}"));
         }
         builder = builder.header(name.as_str(), value.as_str());
     }
-    if let Some(body) = request.body {
+    for (name, value) in extra.headers {
+        let mut value = HeaderValue::from_str(&value).map_err(|_| "Die Zugangsdaten enthalten unerlaubte Zeichen".to_string())?;
+        value.set_sensitive(true);
+        builder = builder.header(name, value);
+    }
+    if let Some(body) = extra.body.or(request.body) {
         builder = builder.body(body);
     }
 
-    let mut response = builder.send().await.map_err(|e| {
+    let sent = builder.send().await;
+    if let Some(auth) = &request.auth {
+        auth.finish(&url);
+    }
+    let mut response = sent.map_err(|e| {
         if e.is_timeout() {
             format!("{host} hat nicht rechtzeitig geantwortet")
         } else if e.is_connect() {
@@ -176,11 +194,30 @@ pub async fn http_request(
         bytes.extend_from_slice(&chunk);
     }
 
-    Ok(HttpResponse {
-        status,
-        headers,
-        body: decode_body(&bytes),
-    })
+    let body = decode_body(&bytes);
+    let body = match &request.auth {
+        Some(auth) => auth.keep_token(status, body)?,
+        None => body,
+    };
+    Ok(HttpResponse { status, headers, body })
+}
+
+/// FinTS überträgt Nachrichten als Base64. Die Adresse kommt aus der festen Liste in `fints/banks.json`.
+pub async fn post_fints(url: &str, message: &[u8]) -> Result<Vec<u8>, String> {
+    let failed = |e: reqwest::Error| format!("network: {}", e.without_url());
+    let sent = client()?.post(url).header("content-type", "text/plain").body(BASE64_STANDARD.encode(message)).send().await;
+    let mut response = sent.map_err(failed)?;
+    if !response.status().is_success() {
+        return Err(format!("bank_unavailable: HTTP {}", response.status().as_u16()));
+    }
+    let mut text: Vec<u8> = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(failed)? {
+        if text.len() + chunk.len() > MAX_RESPONSE_BYTES {
+            return Err("unexpected: Die Antwort der Bank ist zu groß".to_string());
+        }
+        text.extend(chunk.iter().filter(|b| !b.is_ascii_whitespace()));
+    }
+    BASE64_STANDARD.decode(text).map_err(|_| "unexpected: Die Bank antwortet nicht in FinTS".to_string())
 }
 
 #[cfg(test)]
@@ -212,6 +249,8 @@ mod tests {
             "https://api.comdirect.de/api/banking/v1/accounts/ABC/transactions"
         ));
         assert!(!allowed("POST", "https://api.enablebanking.com/payments"));
+        assert!(allowed("POST", "https://api.openfigi.com/v3/mapping"));
+        assert!(!allowed("POST", "https://api.openfigi.com/v3/search"));
     }
 
     #[test]

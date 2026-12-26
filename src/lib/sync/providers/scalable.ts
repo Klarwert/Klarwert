@@ -1,6 +1,6 @@
 import { toUnitPriceCents } from "@/lib/money";
 import { z } from "zod";
-import type { AssetClass } from "@/db/types";
+import type { AssetClass, DepotKind } from "@/db/types";
 import { todayIso } from "@/lib/dates";
 import { scalableCli, type CliOutput, type ScalableCommand } from "../native";
 import {
@@ -28,7 +28,12 @@ export const SCALABLE_INSTALL_COMMANDS = [
   "brew trust --formula ScalableCapital/tap/scalable-cli",
   "brew install scalable-cli",
 ];
-export const SCALABLE_LOGIN_COMMAND = "sc login --local-read-only";
+/** Fertige Installationspakete, für den Mac ohne Homebrew */
+export const SCALABLE_DOWNLOAD_URL = "https://github.com/ScalableCapital/scalable-cli/releases/latest";
+export const SCALABLE_WEB_URL = "https://de.scalable.capital/login";
+/** Unter Windows gehört der Name `sc` schon der Dienststeuerung. */
+export const scalableLoginCommand = (system: "mac" | "windows" | "linux") =>
+  `${system === "windows" ? "scalable-cli.exe" : "sc"} login --local-read-only`;
 
 const ErrorSchema = z.object({ error: z.object({ code: z.string(), message: z.string().nullish() }) });
 
@@ -235,6 +240,16 @@ const CASH_LABELS: Record<string, string> = {
   TAX_RETURN: "Steuererstattung",
 };
 
+const CASH_KINDS: Record<string, DepotKind> = {
+  DEPOSIT: "deposit",
+  WITHDRAWAL: "withdrawal",
+  DISTRIBUTION: "dividend",
+  FEE: "fee",
+  INTEREST: "interest",
+  TAX: "tax",
+  TAX_RETURN: "tax",
+};
+
 export function mapScalableTransactions(items: unknown[], cryptoItems: unknown[]) {
   const cashTransactions: SyncCashTransaction[] = [];
   const depotTransactions: SyncDepotTransaction[] = [];
@@ -247,7 +262,7 @@ export function mapScalableTransactions(items: unknown[], cryptoItems: unknown[]
     const amount = tx.amount == null ? 0 : toCents(tx.amount);
     const isin = tx.isin ?? tx.ticker ?? null;
     const shares = Math.abs(tx.quantity ?? tx.coin_quantity ?? 0);
-    const cash = (amountCents: number, counterparty: string, excludeFromStats: boolean) => {
+    const cash = (amountCents: number, counterparty: string, depotKind: DepotKind | undefined) => {
       if (amountCents === 0) return;
       cashTransactions.push({
         syncId: tx.id,
@@ -257,7 +272,7 @@ export function mapScalableTransactions(items: unknown[], cryptoItems: unknown[]
         counterparty,
         counterpartyIban: null,
         purpose: cleanText(tx.description),
-        excludeFromStats,
+        depotKind,
       });
     };
     const depot = (type: SyncDepotTransaction["type"], amountCents: number, count: number, security: string | null) =>
@@ -278,13 +293,13 @@ export function mapScalableTransactions(items: unknown[], cryptoItems: unknown[]
     if (tx.cash_transaction_type) {
       const kind = tx.cash_transaction_type.toUpperCase();
       const signed = amount < 0 || !OUTGOING_CASH.has(kind) ? amount : -amount;
-      cash(signed, CASH_LABELS[kind] ? `Scalable ${CASH_LABELS[kind]}` : name, false);
+      cash(signed, CASH_LABELS[kind] ? `Scalable ${CASH_LABELS[kind]}` : name, CASH_KINDS[kind]);
       if (kind === "DISTRIBUTION" && tx.related_isin) depot("dividend", signed, 0, tx.related_isin);
     } else if (tx.side === "BUY" || tx.side === "SELL") {
       if (!isin || shares === 0) return;
       const signed = tx.side === "BUY" ? -Math.abs(amount) : Math.abs(amount);
       depot(tx.side === "BUY" ? "buy" : "sell", signed, shares, isin);
-      cash(signed, name, true);
+      cash(signed, name, tx.side === "BUY" ? "buy" : "sell");
     } else if (tx.non_trade_security_transaction_type) {
       if (!isin || shares === 0) return;
       const outgoing = /OUT/.test(tx.non_trade_security_transaction_type.toUpperCase()) || (tx.quantity ?? 0) < 0;

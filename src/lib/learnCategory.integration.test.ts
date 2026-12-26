@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { __setTestDatabase, getDb } from "@/db/client";
 import { resetDatabase } from "@/db/migrate";
 import { createAsset } from "@/db/repositories/assets";
-import { listMerchantAliases, previewAliasMatches, saveMerchant } from "@/db/repositories/merchants";
+import { getMerchantUsage, listMerchantAliases, listUnknownPayees, previewAliasMatches, saveMerchant } from "@/db/repositories/merchants";
 import { canLearnFrom, learnCategory } from "@/lib/learnCategory";
-import { runPipelineForTransactions } from "@/lib/pipeline";
+import { reapplyMerchant, runPipelineForTransactions } from "@/lib/pipeline";
 import { createSqliteTestDatabase } from "@/test/sqliteTestDb";
 
 let assetId = 0;
@@ -67,8 +67,30 @@ describe("Händler speichern", () => {
     await book("Obi Markt");
     await book("Mobilfunk");
     await book("O'Neill Shop");
-    const preview = (match_value: string) => previewAliasMatches({ match_type: "name_fuzzy", match_field: "counterparty", match_value });
+    const preview = (match_value: string) => previewAliasMatches([{ match_type: "name_fuzzy", match_field: "counterparty", match_value }]);
     expect((await preview("obi")).examples).toEqual([{ text: "Obi Markt", count: 1 }]);
     expect((await preview("o'neill")).count).toBe(1);
+  });
+
+  it("schlägt häufige unbekannte Empfänger vor und ordnet sie nach dem Anlegen ein", async () => {
+    const first = await book("KUNSTATELIER BLAU 0815 MUSTERSTADT");
+    await book("KUNSTATELIER BLAU 4711 MUSTERSTADT");
+    await book("Einmaliger Laden");
+    await book("REWE Markt");
+    const [payee, ...others] = await listUnknownPayees();
+    expect(payee).toMatchObject({ name: "Kunstatelier Blau", count: 2 });
+    expect(others).toEqual([]);
+    const id = await saveMerchant(null, { display_name: payee.name, default_category_id: await categoryId("freizeit_hobbies_soziales"), aliases: [{ match_type: "name_fuzzy", match_field: "counterparty", match_value: payee.name }] });
+    expect((await reapplyMerchant(id)).categorized).toBe(2);
+    expect((await load(first.id)).key).toBe("freizeit_hobbies_soziales");
+    expect((await getMerchantUsage()).get(id)).toBe(2);
+    expect(await listUnknownPayees()).toEqual([]);
+  });
+
+  it("holt Buchungen zum eigenen Händler, die bisher bei einem mitgelieferten standen", async () => {
+    const booking = await book("REWE Lieferservice");
+    const id = await saveMerchant(null, { display_name: "Mein Lieferdienst", default_category_id: await categoryId("freizeit_hobbies_soziales"), aliases: [{ match_type: "name_fuzzy", match_field: "counterparty", match_value: "rewe lieferservice" }] });
+    await reapplyMerchant(id);
+    expect(await load(booking.id)).toMatchObject({ merchant_id: id, key: "freizeit_hobbies_soziales" });
   });
 });

@@ -2,34 +2,18 @@ import { getDb, runInTransaction } from "@/db/client";
 import type { Contract } from "@/db/types";
 import { createRule } from "@/db/repositories/rules";
 
+/** So viele Tage nach der letzten Buchung gilt ein Vertrag `c` als beendet. */
+export const STALE_DAYS_SQL = "case c.interval when 'quarterly' then 180 when 'yearly' then 450 else 120 end";
+
 export async function autoArchiveStaleContracts(): Promise<void> {
   const db = await getDb();
-  const activeContracts = await db.select<{ id: number; interval: string; detected_at: string }[]>(
-    "select id, interval, detected_at from contracts where is_deleted = 0 and current_amount_cents != 0 and status not in ('ended', 'paused')",
+  await db.execute(
+    `update contracts set status = 'ended' where id in (
+       select c.id from contracts c
+       where c.is_deleted = 0 and c.current_amount_cents != 0 and c.status not in ('ended', 'paused')
+         and julianday('now') - julianday(coalesce(
+           (select max(booking_date) from transactions where contract_id = c.id and is_deleted = 0), c.detected_at)) > ${STALE_DAYS_SQL})`,
   );
-  const now = Date.now();
-  const FOUR_MONTHS_MS = 120 * 86_400_000; // 4 Monate (120 Tage)
-
-  for (const contract of activeContracts) {
-    const recent = await db.select<{ booking_date: string }[]>(
-      "select booking_date from transactions where contract_id = $1 and is_deleted = 0 order by booking_date desc limit 1",
-      [contract.id],
-    );
-    let lastDateMs: number | null = null;
-    if (recent.length > 0 && recent[0].booking_date) {
-      lastDateMs = new Date(`${recent[0].booking_date}T00:00:00`).getTime();
-    } else if (contract.detected_at) {
-      lastDateMs = new Date(contract.detected_at).getTime();
-    }
-
-    let maxMs = FOUR_MONTHS_MS;
-    if (contract.interval === "quarterly") maxMs = 180 * 86_400_000;
-    if (contract.interval === "yearly") maxMs = 450 * 86_400_000;
-
-    if (lastDateMs && !isNaN(lastDateMs) && now - lastDateMs > maxMs) {
-      await db.execute("update contracts set status = 'ended' where id = $1", [contract.id]);
-    }
-  }
 }
 
 export type ContractWithPayment = Contract & { last_payment_date: string | null };

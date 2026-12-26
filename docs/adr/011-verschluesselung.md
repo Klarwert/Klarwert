@@ -31,6 +31,10 @@ an die Datei kam (Cloud-Ordner, USB-Stick, verkaufter Rechner, anderes Programm)
   vier Zeichen ab. Holt jemand auf einem neuen Gerät eine Sicherung zurück, gilt der alte Code dort weiter.
 - **Zugangsdaten zu Banken** liegen in `zugaenge.tresor`, verschlüsselt mit AES-256-GCM. Der Schlüssel ist aus demselben
   Geheimnis abgeleitet, Zweck `vault`. In Sicherungen sind sie nicht.
+- **Zugangsdaten sind Einbahnstraße** (seit 0.2.2): Die Oberfläche kann sie hinterlegen und löschen, aber nicht auslesen.
+  Der native Teil (`auth.rs`) unterschreibt Anfragen an Enable Banking selbst, meldet sich bei comdirect an und behält auch
+  die Zugangsmarke der Bank. Die Oberfläche nennt nur den Anbieter. Eigene Anmeldekopfzeilen nimmt `http.rs` nicht an.
+- **Rechner-Eingaben** liegen seit 0.2.2 in der Datenbank. Vorher standen sie offen im Speicher der Oberfläche.
 - **Unter macOS** legt Klarwert den Eintrag über Apples Programm `/usr/bin/security` an. Einträge, die eine App ohne
   Zertifikat selbst anlegt, gehören genau diesem Build: Nach jedem Update fragte macOS sonst nach dem Mac-Passwort, und wer
   es nicht zuordnen konnte, kam nicht an seine Daten. Der Preis: Andere Programme desselben Benutzers können den Eintrag auf
@@ -41,6 +45,7 @@ an die Datei kam (Cloud-Ordner, USB-Stick, verkaufter Rechner, anderes Programm)
 - **Nur einzelne Felder verschlüsseln:** Suche, Summen und Diagramme brauchen fast alle Felder.
 - **Immer ein Passwort verlangen:** Für viele ist die Festplattenverschlüsselung des Systems genug. Wer
   sein Passwort vergisst, verliert sonst alles, deshalb ist es freiwillig.
+- **Zugangsdaten in der Oberfläche halten:** Einfacher, aber fremder Code dort hätte den Bankschlüssel mitnehmen können.
 - **Touch ID und Windows Hello:** Sie brauchen eine signierte App. Das Passwort deckt den Fall ab.
 
 ## Konsequenzen
@@ -48,5 +53,7 @@ an die Datei kam (Cloud-Ordner, USB-Stick, verkaufter Rechner, anderes Programm)
 - Ohne Schlüsselbund, Passwort und Code sind die Daten verloren. Deshalb geht es ohne abgelegten Code nicht weiter.
 - Programme wie „DB Browser for SQLite“ öffnen die Datei nur noch in der Fassung mit SQLCipher und mit
   dem abgeleiteten Schlüssel. Für alle anderen gibt es den Export als CSV und JSON.
+- Einen Schlüssel „niemals auslesbar“ gibt es auf einem normalen Rechner nicht. Mit App-Passwort und gesperrter App kommt
+  niemand ohne das Passwort heran, auch kein anderes Programm. Klarwert empfiehlt es deshalb neben den Zugangsdaten.
 - Schadsoftware, die mit den Rechten des angemeldeten Benutzers läuft, während Klarwert offen ist, hält
   auch eine verschlüsselte Datei nicht auf.

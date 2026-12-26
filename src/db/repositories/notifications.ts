@@ -1,10 +1,12 @@
 import { todayIso } from "@/lib/dates";
 import { getDb } from "@/db/client";
 import { listBudgets } from "@/db/repositories/budgets";
+import { STALE_DAYS_SQL } from "@/db/repositories/contracts";
 import { getCumulativeSaving } from "@/db/repositories/sparzwecke";
 import type { NotificationItem, NotificationPriority, NotificationType } from "@/db/types";
 import i18n from "@/i18n";
 import { formatEurAlways } from "@/lib/money";
+import { listOwnAccountCandidates } from "@/lib/ownAccountDetection";
 import { translateCategoryName } from "@/hooks/useCategories";
 
 const t = (key: string, options?: Record<string, unknown>): string =>
@@ -36,9 +38,27 @@ export async function markAllNotificationsRead(): Promise<void> {
   await db.execute("update notifications set is_read = 1 where is_archived = 0");
 }
 
+/** Von Hand weggeklickt. Eine erledigte Meldung hat dagegen den Wert 1 und darf wiederkommen. */
+const DISMISSED = 2;
+
 export async function archiveNotification(id: number): Promise<void> {
   const db = await getDb();
-  await db.execute("update notifications set is_archived = 1 where id = $1", [id]);
+  await db.execute("update notifications set is_archived = $1, created_at = datetime('now') where id = $2", [DISMISSED, id]);
+}
+
+/** Zahlen in diesen Meldungen ändern sich ständig, der Anlass bleibt derselbe. */
+const COUNTING: NotificationType[] = ["import_reminder", "budget_80", "budget_exceeded"];
+
+/** Was jemand weggeklickt hat, kommt nicht mit der nächsten Prüfung zurück. Budgets beginnen jeden Monat neu. */
+async function isDismissed(type: NotificationType, refTable: string | null, refId: number | null, message: string): Promise<boolean> {
+  const db = await getDb();
+  const rows = await db.select<{ message: string; days: number; same_month: number }[]>(
+    `select message, julianday('now') - julianday(created_at) as days, strftime('%Y-%m', created_at) = strftime('%Y-%m', 'now') as same_month
+     from notifications where type = $1 and coalesce(ref_table, '') = $2 and coalesce(ref_id, 0) = $3 and is_archived = $4`,
+    [type, refTable ?? "", refId ?? 0, DISMISSED],
+  );
+  if (!COUNTING.includes(type)) return rows.some((r) => r.message === message);
+  return rows.some((r) => (type === "import_reminder" ? r.days < 30 : r.same_month === 1));
 }
 
 export async function createOrUpdateNotification(input: {
@@ -71,6 +91,7 @@ export async function createOrUpdateNotification(input: {
       [input.message, priority, existing[0].id],
     );
   } else {
+    if (await isDismissed(input.type, refTable, refId, input.message)) return;
     const inserted = await db.execute(
       `insert into notifications (type, ref_table, ref_id, message, priority) 
        values ($1, $2, $3, $4, $5) on conflict do nothing`,
@@ -264,8 +285,15 @@ export async function checkSystemNotifications(): Promise<void> {
     current_amount_cents: number;
     previous_amount_cents: number | null;
     is_dismissed: number;
+    just_ended: number;
   }[]>(
-    "select id, name, status, current_amount_cents, previous_amount_cents, is_dismissed from contracts where is_deleted = 0",
+    // Nur wenn Klarwert den Vertrag noch laufend kannte. Beim ersten Import liegt manches seit Jahren zurück.
+    `select c.id, c.name, c.status, c.current_amount_cents, c.previous_amount_cents, c.is_dismissed,
+       (julianday(c.detected_at) - julianday(p.last) < p.patience and julianday('now') - julianday(p.last) between p.patience and p.patience + 60) as just_ended
+     from contracts c
+     left join (select t.contract_id, max(t.booking_date) as last, ${STALE_DAYS_SQL} as patience
+                from transactions t join contracts c on c.id = t.contract_id where t.is_deleted = 0 group by t.contract_id) p on p.contract_id = c.id
+     where c.is_deleted = 0`,
   );
   for (const c of contracts) {
     if (c.is_dismissed) continue;
@@ -280,7 +308,8 @@ export async function checkSystemNotifications(): Promise<void> {
         priority: "warning",
       });
       markValid("price_change", "contracts", c.id);
-    } else if (c.status === "ended") {
+    } else if (c.status === "ended" && c.just_ended === 1) {
+      markValid("contract_ended", "contracts", c.id);
       await notifyOnceIfNew({
         type: "contract_ended",
         ref_table: "contracts",
@@ -307,7 +336,14 @@ export async function checkSystemNotifications(): Promise<void> {
     markValid(type, "summary", 0);
   }
 
-  // 7. Sparzweck-Ziel erreicht
+  // 7. Kontonummern auf den eigenen Namen, die noch zu keinem Konto gehören
+  const ownAccounts = await listOwnAccountCandidates(db);
+  if (ownAccounts.length > 0) {
+    await createOrUpdateNotification({ type: "own_account_suggestion", ref_table: "summary", ref_id: 0, message: t("ownAccounts", { count: ownAccounts.length, name: ownAccounts[0].name }), priority: "info" });
+    markValid("own_account_suggestion", "summary", 0);
+  }
+
+  // 8. Sparzweck-Ziel erreicht
   const sparzwecke = await db.select<{ id: number; name: string; target_cents: number | null }[]>(
     "select id, name, target_cents from sparzwecke where is_deleted = 0 and target_cents is not null",
   );
@@ -335,6 +371,8 @@ export async function checkSystemNotifications(): Promise<void> {
       "balance_mismatch",
       "contract_detected",
       "price_change",
+      "contract_ended",
+      "own_account_suggestion",
       "transfer_detected",
       "sparzweck_reached",
     ],

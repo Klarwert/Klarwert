@@ -19,7 +19,11 @@ import {
 } from "@/components/ui/select";
 import { usePersons } from "@/hooks/usePersons";
 import { useSparzwecke } from "@/hooks/useSparzwecke";
-import { rescanTransfersAndSavings } from "@/lib/pipeline";
+import { useRescan } from "@/hooks/useRescan";
+import { cleanIban, isValidIban } from "@/lib/ownIban";
+import { reapplySettlement } from "@/lib/pipeline";
+import { runInTransaction } from "@/db/client";
+import { Switch } from "@/components/ui/switch";
 import { updateAsset, type AssetWithOwners } from "@/db/repositories/assets";
 import type { AccountType, ValuableType } from "@/db/types";
 import { toast } from "sonner";
@@ -43,7 +47,9 @@ export function EditAssetModal({ asset, onOpenChange, onSaved }: EditAssetModalP
   const [valuableType, setValuableType] = useState<ValuableType>("sonstiges");
   const [ownerIds, setOwnerIds] = useState<number[]>([]);
   const [sparzweckId, setSparzweckId] = useState<number | null>(null);
+  const [settlement, setSettlement] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const { rescan } = useRescan();
 
   const { data: persons } = usePersons();
   const { data: sparzwecke } = useSparzwecke();
@@ -56,6 +62,7 @@ export function EditAssetModal({ asset, onOpenChange, onSaved }: EditAssetModalP
       if (asset.valuable_type) setValuableType(asset.valuable_type);
       setOwnerIds(asset.owner_ids);
       setSparzweckId(asset.default_sparzweck_id);
+      setSettlement(asset.is_settlement === 1);
     }
   }, [asset]);
 
@@ -67,6 +74,8 @@ export function EditAssetModal({ asset, onOpenChange, onSaved }: EditAssetModalP
 
   async function handleSubmit() {
     if (!asset || !name.trim()) return;
+    if (asset.kind === "account" && iban.trim() && cleanIban(iban) !== asset.iban && !isValidIban(cleanIban(iban))) return showErrorToast(t("edit.ibanWrong"));
+    const isSettlement = accountType === "giro" && settlement;
     setSubmitting(true);
     try {
       await updateAsset(asset.id, {
@@ -75,14 +84,17 @@ export function EditAssetModal({ asset, onOpenChange, onSaved }: EditAssetModalP
         default_sparzweck_id: showSparzweck ? sparzweckId : null,
         iban: asset.kind === "account" ? iban : undefined,
         owner_ids: ownerIds,
+        ...(asset.kind === "account" && { is_settlement: isSettlement ? 1 : 0 }),
       });
       // Mit IBAN, Name und Kontoart lassen sich mehr Umbuchungen und Gespartes erkennen.
-      if (asset.kind === "account") await rescanTransfersAndSavings();
-      toast.success(t("app:common.success"));
+      if (asset.kind === "account") {
+        if (isSettlement !== (asset.is_settlement === 1)) await runInTransaction((db) => reapplySettlement(asset.id, db));
+        await rescan(t("edit.saved", { name: name.trim() }));
+      } else toast.success(t("app:common.success"));
       onSaved();
       onOpenChange(false);
     } catch (e) {
-      showErrorToast(`Fehler: ${String(e)}`);
+      showErrorToast(e instanceof Error ? e : String(e));
     } finally {
       setSubmitting(false);
     }
@@ -156,6 +168,16 @@ export function EditAssetModal({ asset, onOpenChange, onSaved }: EditAssetModalP
               </p>
             )}
           </div>
+
+          {asset.kind === "account" && accountType === "giro" && (
+            <label className="flex items-start gap-3">
+              <Switch checked={settlement} onCheckedChange={setSettlement} />
+              <span className="text-sm text-ink">
+                {t("edit.settlement")}
+                <span className="mt-0.5 block text-xs text-subtle">{t("edit.settlementHint")}</span>
+              </span>
+            </label>
+          )}
 
           <div className="space-y-1.5">
             <Label>{t("edit.owner")}</Label>

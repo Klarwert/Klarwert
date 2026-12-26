@@ -38,7 +38,10 @@ describe("isOwnName", () => {
     expect(isOwnName("Herr Max Mustermann", NAMES)).toBe(true);
     expect(isOwnName("MUSTERMANN MAX", NAMES)).toBe(true);
     expect(isOwnName("Erika Mustermann", NAMES)).toBe(false);
-    expect(isOwnName("M. Mustermann", ["M. Mustermann"])).toBe(false);
+    expect(isOwnName("M. Mustermann", NAMES)).toBe(false);
+    // Eine Abkürzung zählt nur, wenn sie genau so eingetragen ist.
+    expect(isOwnName("Mustermann, M.", ["Mustermann, M."])).toBe(true);
+    expect(isOwnName("Mustermann, M. und Erika", ["Mustermann, M."])).toBe(false);
     expect(isOwnName("Jürgen Groß", ["Juergen Gross"])).toBe(true);
   });
 });

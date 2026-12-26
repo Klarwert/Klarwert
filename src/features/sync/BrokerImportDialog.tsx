@@ -13,6 +13,7 @@ import { createAsset } from "@/db/repositories/assets";
 import { saveImportFile, type ImportFileKey } from "@/db/repositories/importFiles";
 import { useAssets } from "@/hooks/useAssets";
 import { usePersons } from "@/hooks/usePersons";
+import { shortProviderName, suggestAccountName } from "@/lib/accountNames";
 import { formatDate } from "@/lib/dates";
 import { showErrorToast } from "@/lib/errorToast";
 import { applyBrokerImport, depotSignature } from "@/lib/import/autoImport";
@@ -47,7 +48,8 @@ export function BrokerImportDialog({ files, provider, onShowGuides, onClose, fil
   const [data, setData] = useState<BrokerImport | null>(null);
   const [chosen, setChosen] = useState<File[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [name, setName] = useState(provider ?? "Depot");
+  const [ownDepotName, setDepotName] = useState<string | null>(null);
+  const [ownCashName, setCashName] = useState<string | null>(null);
   const [depotChoice, setDepotChoice] = useState<string | null>(null);
   const [cashChoice, setCashChoice] = useState<string | null>(null);
   const [balance, setBalance] = useState("");
@@ -57,9 +59,16 @@ export function BrokerImportDialog({ files, provider, onShowGuides, onClose, fil
   const depots = accounts.filter((a) => a.account_type === "depot");
   const cashAccounts = accounts.filter((a) => a.account_type !== "depot");
   // Beim nächsten Import dasselbe Ziel vorschlagen wie beim ersten.
-  const byName = (list: typeof accounts) => (provider ? list.find((a) => a.name.toLowerCase().startsWith(provider.toLowerCase())) : undefined);
+  const byName = (list: typeof accounts) =>
+    provider ? list.find((a) => [provider, shortProviderName(provider)].some((n) => a.name.toLowerCase().startsWith(n.toLowerCase()))) : undefined;
   const depotId = depotChoice ?? String(byName(depots)?.id ?? (!provider && depots.length === 1 ? depots[0].id : NEW));
   const cashId = cashChoice ?? String(byName(cashAccounts)?.id ?? NEW);
+
+  const names = assets?.map((a) => a.name) ?? [];
+  // Trade Republic ist am Aufbau der Datei erkannt, auch ohne vorher gewählten Anbieter.
+  const source = provider ?? (data?.cash.length ? "Trade Republic" : "");
+  const depotName = ownDepotName ?? suggestAccountName(source, "depot", names);
+  const cashName = ownCashName ?? suggestAccountName(source, "settlement", names);
 
   async function handleFiles(selected: File[]) {
     setError(null);
@@ -93,12 +102,11 @@ export function BrokerImportDialog({ files, provider, onShowGuides, onClose, fil
     setBusy(true);
     try {
       const ownerIds = persons?.[0] ? [persons[0].id] : [];
-      const create = (accountName: string, type: "giro" | "depot") => createAsset({ name: accountName, kind: "account", account_type: type, owner_ids: ownerIds });
+      const create = (accountName: string, type: "giro" | "depot") => createAsset({ name: accountName, kind: "account", account_type: type, is_settlement: type === "giro", owner_ids: ownerIds });
       const balanceCents = balance.trim() ? parseAmountToCents(balance) : null;
-      const newName = data.cash.length > 0 && !/depot/i.test(name) ? `${name.trim()} Depot` : name.trim();
       const target = {
-        cashId: data.cash.length === 0 ? null : cashId === NEW ? await create(provider ?? name, "giro") : Number(cashId),
-        depotId: data.depot.length === 0 ? null : depotId === NEW ? await create(newName, "depot") : Number(depotId),
+        cashId: data.cash.length === 0 ? null : cashId === NEW ? await create(cashName.trim(), "giro") : Number(cashId),
+        depotId: data.depot.length === 0 ? null : depotId === NEW ? await create(depotName.trim(), "depot") : Number(depotId),
       };
       const { rowsNew: count, rowsKnown } = await applyBrokerImport(data, target, balanceCents);
       // Damit die nächste Datei dieser Art ihr Depot von selbst findet.
@@ -191,12 +199,18 @@ export function BrokerImportDialog({ files, provider, onShowGuides, onClose, fil
               {data.depot.length > 0 && depotId === NEW && (
                 <div className="space-y-1.5">
                   <Label htmlFor="broker-name">{t("broker.name")}</Label>
-                  <Input id="broker-name" value={name} onChange={(e) => setName(e.target.value)} />
+                  <Input id="broker-name" value={depotName} maxLength={60} onChange={(e) => setDepotName(e.target.value)} />
                 </div>
               )}
               {data.cash.length > 0 && (
                 <>
                   <TargetSelect id="broker-cash" label={t("broker.cashAccount")} value={cashId} onChange={setCashChoice} accounts={cashAccounts} newLabel={t("app:import.account.new")} />
+                  {cashId === NEW && (
+                    <div className="space-y-1.5">
+                      <Label htmlFor="broker-cash-name">{t("broker.cashName")}</Label>
+                      <Input id="broker-cash-name" value={cashName} maxLength={60} onChange={(e) => setCashName(e.target.value)} />
+                    </div>
+                  )}
                   <div className="space-y-1.5">
                     <Label htmlFor="broker-balance">{t("app:import.balance.label")}</Label>
                     <AmountInput id="broker-balance" value={balance} onChange={setBalance} />
@@ -210,7 +224,7 @@ export function BrokerImportDialog({ files, provider, onShowGuides, onClose, fil
               <Button variant="ghost" disabled={busy} onClick={() => setData(null)}>
                 {t("app:import.file.otherFile")}
               </Button>
-              <Button disabled={busy || (depotId === NEW && !name.trim())} onClick={() => void handleImport()}>
+              <Button disabled={busy || (data.depot.length > 0 && depotId === NEW && !depotName.trim()) || (data.cash.length > 0 && cashId === NEW && !cashName.trim())} onClick={() => void handleImport()}>
                 {busy && <Loader2 className="animate-spin" />}
                 {t("app:import.preview.start", { count: data.depot.length + data.cash.length })}
               </Button>

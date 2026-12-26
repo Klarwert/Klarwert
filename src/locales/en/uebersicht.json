@@ -58,7 +58,14 @@
     "title": "Customise overview",
     "compare": "Compare with",
     "period": "Previous period",
-    "year": "Last year"
+    "year": "Last year",
+    "hint": "Drag the cards into place or hide them.",
+    "hidden": "Hidden",
+    "reset": "Reset",
+    "done": "Done",
+    "moveBefore": "Move {{title}} forward",
+    "moveAfter": "Move {{title}} back",
+    "hide": "Hide {{title}}"
   },
   "outlook": {
     "title": "Still available this month",
@@ -99,7 +106,8 @@
     "files_other": "{{count}} files need an account",
     "cancelContract": "Cancel {{name}} by {{date}}?",
     "bankLogin": "{{name}}: sign in again",
-    "bankTan": "Fetch {{name}}, you need a TAN for this"
+    "bankTan": "Fetch {{name}}, you need a TAN for this",
+    "fullName": "Add your full name so transfers don't count as spending"
   },
   "depot": {
     "title": "Your portfolio",

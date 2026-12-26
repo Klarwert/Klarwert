@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { getAllSettings, getSetting, setSetting } from "@/db/repositories/settings";
 import i18n from "@/i18n";
+import { loadCalculatorMemory } from "@/lib/calculatorMemory";
 import { rememberedAccent, rememberedPalette, rememberedTheme, rememberLook, type Accent, type Palette, type Theme } from "@/lib/look";
 
 interface SettingsState {
@@ -59,6 +60,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     if (!onboardingDone && lang !== all.language) await setSetting("language", lang);
     await i18n.changeLanguage(lang);
     rememberLook({ language: lang, theme: all.theme, palette: all.palette, accent: all.accent_color });
+    await loadCalculatorMemory(all);
     set({
       loaded: true,
       currency: all.currency ?? "EUR",

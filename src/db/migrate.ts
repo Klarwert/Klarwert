@@ -154,6 +154,7 @@ const ESSENTIAL_COLUMNS: Record<string, Record<string, string>> = {
     exclude_from_stats: "integer default 0",
     contract_id: "integer",
     recurring_payment_id: "integer",
+    depot_kind: "text",
     is_deleted: "integer default 0",
   },
   import_profiles: {
@@ -164,6 +165,7 @@ const ESSENTIAL_COLUMNS: Record<string, Record<string, string>> = {
   },
   assets: {
     iban: "text",
+    is_settlement: "integer not null default 0",
   },
   rules: {
     created_from: "text not null default 'manual'",

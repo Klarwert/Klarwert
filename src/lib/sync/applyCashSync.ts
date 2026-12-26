@@ -1,5 +1,6 @@
 import type Database from "@tauri-apps/plugin-sql";
 import { runInTransaction } from "@/db/client";
+import type { DepotKind } from "@/db/types";
 import { normalizeFingerprint } from "@/db/repositories/transactions";
 import { getAnchor } from "@/db/repositories/valueHistory";
 import { finalizeAccountImport } from "@/lib/import/runImport";
@@ -21,6 +22,7 @@ interface ExistingRow {
   counterparty: string;
   purpose: string | null;
   sync_id: string | null;
+  depot_kind: DepotKind | null;
 }
 
 /**
@@ -39,7 +41,7 @@ export async function applyCashSync(
 
     // Auch Gelöschtes zählt als bekannt, sonst käme es beim nächsten Abruf zurück.
     const existing = await db.select<ExistingRow[]>(
-      "select id, booking_date, value_date, amount_cents, counterparty, purpose, sync_id from transactions where asset_id = $1 and source = 'import' order by id asc",
+      "select id, booking_date, value_date, amount_cents, counterparty, purpose, sync_id, depot_kind from transactions where asset_id = $1 and source = 'import' order by id asc",
       [assetId],
     );
     const { matches, unmatched } = reconcile(
@@ -64,12 +66,13 @@ export async function applyCashSync(
       ),
     );
 
-    const syncIds = new Map(existing.map((r) => [r.id, r.sync_id]));
+    const known = new Map(existing.map((r) => [r.id, r]));
     for (const [index, id] of matches) {
-      const syncId = transactions[index].syncId;
-      if (syncId && syncIds.get(id) !== syncId) {
+      const { syncId, depotKind } = transactions[index];
+      if (syncId && known.get(id)?.sync_id !== syncId) {
         await db.execute("update transactions set sync_id = $1 where id = $2", [syncId, id]);
       }
+      if (depotKind && !known.get(id)?.depot_kind) await db.execute("update transactions set depot_kind = $1 where id = $2", [depotKind, id]);
     }
 
     const newlyInsertedIds: number[] = [];
@@ -98,8 +101,8 @@ export async function applyCashSync(
 async function insertTransaction(db: Database, assetId: number, tx: SyncCashTransaction): Promise<number> {
   const result = await db.execute(
     `insert into transactions
-      (asset_id, booking_date, value_date, counterparty, purpose, amount_cents, source, sync_id, fingerprint, extra_fields_json, exclude_from_stats)
-     values ($1, $2, $3, $4, $5, $6, 'import', $7, $8, $9, $10)`,
+      (asset_id, booking_date, value_date, counterparty, purpose, amount_cents, source, sync_id, fingerprint, extra_fields_json, exclude_from_stats, depot_kind)
+     values ($1, $2, $3, $4, $5, $6, 'import', $7, $8, $9, $10, $11)`,
     [
       assetId,
       tx.bookingDate,
@@ -110,7 +113,9 @@ async function insertTransaction(db: Database, assetId: number, tx: SyncCashTran
       tx.syncId,
       normalizeFingerprint(tx.bookingDate, tx.amountCents, tx.counterparty),
       tx.counterpartyIban ? JSON.stringify({ recipient_iban: tx.counterpartyIban }) : null,
-      tx.excludeFromStats ? 1 : 0,
+      // Käufe und Verkäufe sind keine Ausgaben und Einnahmen, das Geld wechselt nur die Form.
+      tx.depotKind === "buy" || tx.depotKind === "sell" ? 1 : 0,
+      tx.depotKind ?? null,
     ],
   );
   return result.lastInsertId as number;

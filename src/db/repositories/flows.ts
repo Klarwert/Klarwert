@@ -6,9 +6,9 @@
  */
 export type Flow = "income" | "expense" | "saving";
 
-/** Kontoarten, auf denen Geld als gespart gilt */
+/** Kontoarten, auf denen Geld als gespart gilt, dazu kommen Verrechnungskonten von Depots */
 export const SAVING_ACCOUNT_TYPES = ["tagesgeld", "depot"];
-const ON_SAVING_ACCOUNT = `t.asset_id in (select id from assets where account_type in (${SAVING_ACCOUNT_TYPES.map((type) => `'${type}'`).join(", ")}))`;
+const ON_SAVING_ACCOUNT = `t.asset_id in (select id from assets where account_type in (${SAVING_ACCOUNT_TYPES.map((type) => `'${type}'`).join(", ")}) or is_settlement = 1)`;
 
 /** Richtung der Hauptkategorie, ohne Kategorie entscheidet das Vorzeichen */
 const DIRECTION = `coalesce(
@@ -27,7 +27,8 @@ export const FLOW_SQL: Record<Flow, string> = {
 export const FLOW_CENTS: Record<Flow, string> = {
   income: "t.amount_cents",
   expense: "-t.amount_cents",
-  saving: `case when ${ON_SAVING_ACCOUNT} then t.amount_cents else -t.amount_cents end`,
+  // Vom Verrechnungskonto aus gekauft zählt nur eine wieder angelegte Dividende, siehe markReinvestments.
+  saving: `case when ${ON_SAVING_ACCOUNT} and coalesce(t.depot_kind, '') not in ('buy', 'sell') then t.amount_cents else -t.amount_cents end`,
 };
 
 export const flowSum = (flow: Flow) => `coalesce(sum(case when ${FLOW_SQL[flow]} then ${FLOW_CENTS[flow]} else 0 end), 0)`;

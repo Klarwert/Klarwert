@@ -4,14 +4,13 @@ import { RefreshCw, Unplug } from "lucide-react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import type { BankConnectionWithAccounts } from "@/db/repositories/bankConnections";
-import { formatDate, todayIso } from "@/lib/dates";
+import { formatDate, todayIso, formatTime } from "@/lib/dates";
 import { daysBetween } from "@/lib/portfolio/performance";
 import { disconnect } from "@/lib/sync/connect";
 import { resetOpenTans } from "@/lib/sync/providers/comdirect";
 import { cn } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settingsStore";
-import { useSyncStore } from "@/stores/syncStore";
-import { ConnectDialog, type ConnectTarget } from "./ConnectDialog";
+import { useSyncStore, type ConnectTarget } from "@/stores/syncStore";
 import { parseLastError, useBankConnections, useSyncActions, useSyncErrorText } from "./useSync";
 
 const EXPIRY_NOTICE_DAYS = 14;
@@ -20,10 +19,22 @@ export function daysUntilExpiry(connection: BankConnectionWithAccounts): number 
   return connection.valid_until ? daysBetween(todayIso(), connection.valid_until.slice(0, 10)) : null;
 }
 
+/** Ist die Freigabe abgelaufen oder läuft sie bald ab? Dann hilft nur eine neue Anmeldung. */
+export function needsRenewal(connection: BankConnectionWithAccounts): boolean {
+  const days = daysUntilExpiry(connection);
+  // Fehlt ein Konto in der Freigabe, wurde es bei der letzten Anmeldung nicht ausgewählt.
+  const accountMissing = connection.provider === "enable_banking" && parseLastError(connection.last_error)?.code === "no_accounts";
+  return connection.status === "expired" || accountMissing || (days !== null && days <= EXPIRY_NOTICE_DAYS);
+}
+
+export function renewTarget(connection: BankConnectionWithAccounts): ConnectTarget {
+  const config = JSON.parse(connection.config_json) as { bank?: string };
+  return { provider: connection.provider, bankName: config.bank ?? null, connectionId: connection.id };
+}
+
 /** Braucht die Verbindung etwas vom Nutzer? */
 export function needsAttention(connection: BankConnectionWithAccounts): boolean {
-  const days = daysUntilExpiry(connection);
-  return connection.status !== "active" || (days !== null && days <= EXPIRY_NOTICE_DAYS);
+  return connection.status !== "active" || needsRenewal(connection);
 }
 
 export function useLastSyncText() {
@@ -32,7 +43,7 @@ export function useLastSyncText() {
   return (iso: string | null) => {
     if (!iso) return t("list.never");
     const date = new Date(iso);
-    const time = date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const time = formatTime(date);
     const isToday = date.toDateString() === new Date().toDateString();
     return isToday ? t("list.today", { time }) : t("list.onDate", { date: formatDate(iso.slice(0, 10), format), time });
   };
@@ -45,15 +56,10 @@ export function ConnectionList() {
   const { sync, reload, showError } = useSyncActions();
   const errorText = useSyncErrorText();
   const lastSyncText = useLastSyncText();
-  const [renew, setRenew] = useState<ConnectTarget | null>(null);
+  const requestRenewals = useSyncStore((s) => s.requestRenewals);
   const [removing, setRemoving] = useState<BankConnectionWithAccounts | null>(null);
 
   if (!connections || connections.length === 0) return <p className="text-sm text-subtle">{t("list.empty")}</p>;
-
-  function openRenew(connection: BankConnectionWithAccounts) {
-    const config = JSON.parse(connection.config_json) as { bank?: string };
-    setRenew({ provider: connection.provider, bankName: config.bank ?? null, connectionId: connection.id });
-  }
 
   async function handleDisconnect() {
     if (!removing) return;
@@ -71,7 +77,7 @@ export function ConnectionList() {
         const isRunning = running.includes(connection.id);
         const error = connection.status === "active" ? null : parseLastError(connection.last_error);
         const days = daysUntilExpiry(connection);
-        const canRenew = connection.status === "expired" || (days !== null && days <= EXPIRY_NOTICE_DAYS);
+        const canRenew = needsRenewal(connection);
         const accounts = connection.accounts.filter((a) => a.asset_id !== null).length;
         return (
           <li key={connection.id} className="py-3 first:pt-0 last:pb-0">
@@ -84,7 +90,7 @@ export function ConnectionList() {
                 </p>
               </div>
               {canRenew ? (
-                <Button size="sm" onClick={() => openRenew(connection)}>
+                <Button size="sm" onClick={() => requestRenewals([renewTarget(connection)])}>
                   {t("list.renew")}
                 </Button>
               ) : (
@@ -110,7 +116,8 @@ export function ConnectionList() {
                 <Unplug className="size-4" />
               </Button>
             </div>
-            {error && (
+            {connection.status === "expired" && <p className="ml-5 mt-1 text-xs text-subtle">{t(`renew.${connection.provider}`)}</p>}
+            {error && connection.status !== "expired" && (
               <div className="ml-5 mt-2 rounded-control bg-negative/10 px-3 py-2 text-xs text-ink">
                 <p>{errorText(error.code)}</p>
                 {error.detail && <p className="mt-1 break-words text-subtle">{error.detail}</p>}
@@ -127,7 +134,6 @@ export function ConnectionList() {
           </li>
         );
       })}
-      {renew && <ConnectDialog target={renew} onClose={() => setRenew(null)} />}
       <ConfirmDialog
         open={removing !== null}
         onOpenChange={(open) => !open && setRemoving(null)}

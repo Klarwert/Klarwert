@@ -65,7 +65,11 @@
     "name": "Name",
     "owner": "Owner",
     "defaultSavingsGoal": "Default savings goal",
-    "noSavingsGoal": "No default savings goal"
+    "noSavingsGoal": "No default savings goal",
+    "settlement": "Settlement account of a portfolio",
+    "settlementHint": "Money paid in here counts as saved. Buying and selling then does not count again.",
+    "saved": "{{name}} saved",
+    "ibanWrong": "This IBAN is not valid. Check it for swapped digits."
   },
   "updateValue": {
     "title": "Update value – {{name}}",
@@ -122,7 +126,9 @@
       "1y": "in one year",
       "5y": "in five years",
       "since": "since {{date}}"
-    }
+    },
+    "showAll": "Show total net worth again",
+    "clickHint": "Click the curve or drag across a period to see what changed."
   },
   "unconfirmedBalanceInfo": "Klarwert calculates the balance from your transactions and needs the real balance from your bank once. After that your net worth is right too.",
   "setBalance": "Enter balance",
@@ -134,5 +140,35 @@
     "depots": "Portfolios",
     "valuables": "Other assets",
     "debt": "Debts"
+  },
+  "shortType": {
+    "giro": "Checking",
+    "tagesgeld": "Savings",
+    "kreditkarte": "Credit card",
+    "depot": "Portfolio",
+    "darlehen": "Loan",
+    "settlement": "Cash"
+  },
+  "ownAccounts": {
+    "title": "Is this account yours?",
+    "text": "These bookings are in your name, but Klarwert does not know the account behind them yet. If it is yours, they count as transfers instead of spending.",
+    "done": "All sorted.",
+    "noPurpose": "No reference",
+    "from": "sent from {{account}}",
+    "to": "received on {{account}}",
+    "showAll": "View all {{count}} bookings",
+    "existing": "Yes, it is …",
+    "create": "Yes, add new account",
+    "notMine": "Not mine",
+    "assigned": "Account number saved for {{name}}"
+  },
+  "rescan": {
+    "transfers_one": "one more transfer detected",
+    "transfers_other": "{{count}} more transfers detected",
+    "contracts_one": "one wrong contract removed",
+    "contracts_other": "{{count}} wrong contracts removed",
+    "ibans_one": "one IBAN added",
+    "ibans_other": "{{count}} IBANs added",
+    "nothing": "All bookings checked, nothing new found."
   }
 }

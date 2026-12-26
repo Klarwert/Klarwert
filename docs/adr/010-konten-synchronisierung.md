@@ -33,7 +33,8 @@ braucht keinen Klarwert-Server, und sie nutzt nur Wege, die der Anbieter selbst 
 
 - **Inoffizielle Schnittstellen für Trade Republic** (pytr und ähnliche): Verstoß gegen die Nutzungsbedingungen, brechen
   ohne Vorwarnung, verlangen Telefonnummer und PIN.
-- **FinTS/HBCI:** verlangt eine Produktregistrierung und die Banking-PIN in der App. C24 bietet es nicht an.
+- **FinTS/HBCI:** verlangt eine Produktregistrierung und die Banking-PIN in der App. C24 bietet es nicht an. Seit Dezember
+  2026 ist die Registrierung beantragt und der Weg vorbereitet: [ADR-012](012-fints.md).
 - **Ein gemeinsamer Zugang für alle Nutzer:** bräuchte einen Server, der fremde Kontodaten sieht, und kostet Geld.
 
 ## Konsequenzen

@@ -1,4 +1,6 @@
 export type AssetKind = "account" | "valuable";
+/** Was eine Buchung auf dem Verrechnungskonto mit dem Depot zu tun hat */
+export type DepotKind = "buy" | "sell" | "dividend" | "interest" | "fee" | "tax" | "deposit" | "withdrawal";
 export type AccountType = "giro" | "tagesgeld" | "kreditkarte" | "depot" | "darlehen";
 export type ValuableType = "bausparvertrag" | "bargeld" | "sonstiges";
 export type ValueHistorySource = "manual" | "anchor";
@@ -133,6 +135,8 @@ export interface Asset {
   account_identifier: string | null;
   account_identifier_type: "iban" | "us_routing_account" | "other";
   currency: string;
+  /** Verrechnungskonto eines Depots: Was dort eingezahlt wird, gilt als gespart. */
+  is_settlement: 0 | 1;
   is_archived: 0 | 1;
   is_deleted: 0 | 1;
   created_at: string;
@@ -230,7 +234,7 @@ export interface Security {
   updated_at: string;
 }
 
-export type SyncProviderId = "enable_banking" | "comdirect" | "scalable";
+export type SyncProviderId = "enable_banking" | "comdirect" | "scalable" | "fints";
 export type BankConnectionStatus = "active" | "expired" | "error";
 
 export interface BankConnection {
@@ -440,6 +444,8 @@ export interface Transaction {
   exclude_from_stats: 0 | 1;
   contract_id: number | null;
   recurring_payment_id: number | null;
+  /** Gehört die Buchung zum Depot? Dann steht hier, was dort geschah. */
+  depot_kind?: DepotKind | null;
   currency: string;
   is_deleted: 0 | 1;
   created_at: string;
@@ -495,7 +501,8 @@ export interface NotificationItem {
   message: string;
   priority: NotificationPriority;
   is_read: 0 | 1;
-  is_archived: 0 | 1;
+  /** 1 = erledigt, 2 = von Hand weggeklickt */
+  is_archived: 0 | 1 | 2;
   created_at: string;
 }
 

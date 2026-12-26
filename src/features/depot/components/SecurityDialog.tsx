@@ -1,25 +1,28 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChartLine, Pencil, Trash2 } from "lucide-react";
+import { ChartLine, Loader2, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { AmountInput } from "@/components/AmountInput";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { AssetWithOwners } from "@/db/repositories/assets";
 import { deleteDepotPosition, listDepotPositions, upsertDepotPrice } from "@/db/repositories/depot";
 import { listDepotTransactions } from "@/db/repositories/depotTransactions";
-import { setAssetClass } from "@/db/repositories/securities";
+import { setAssetClass, setSymbol } from "@/db/repositories/securities";
 import type { AssetClass, DepotPosition } from "@/db/types";
 import { useTimeText } from "@/hooks/useTimeText";
 import { formatDate, todayIso } from "@/lib/dates";
 import { showErrorToast } from "@/lib/errorToast";
 import { formatEur, formatEurSigned, formatPercent, formatShares, formatUnitPrice, parseTypedNumber, toUnitPriceCents } from "@/lib/money";
+import { wknOf } from "@/lib/portfolio/bookings";
 import { parseShares } from "@/lib/portfolio/ledger";
 import type { ReportPosition } from "@/lib/portfolio/report";
+import { getQuoteSettings, refreshPrices } from "@/lib/quotes";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { DepotPositionModal } from "./DepotPositionModal";
 import { PriceHistory } from "./PriceHistory";
@@ -44,6 +47,10 @@ export function SecurityDialog({ position, depots, securities, onCompare, onClos
   const dateFormat = useSettingsStore((s) => s.dateDisplayFormat);
   const describeTime = useTimeText();
   const [price, setPrice] = useState("");
+  const [symbol, setSymbolText] = useState(position.symbol ?? "");
+  const [checking, setChecking] = useState(false);
+  const wkn = wknOf(position.isin);
+  const { data: quotes } = useQuery({ queryKey: ["quote-settings"], queryFn: getQuoteSettings });
   const [editing, setEditing] = useState<DepotPosition | null>(null);
   const [deleting, setDeleting] = useState<DepotPosition | null>(null);
 
@@ -67,12 +74,30 @@ export function SecurityDialog({ position, depots, securities, onCompare, onClos
     }
   }
 
+  async function saveSymbol() {
+    setChecking(true);
+    try {
+      await setSymbol(position.isin, symbol.trim().toUpperCase(), currency);
+      const failed = (await refreshPrices(true)).failed.find((f) => f.isin === position.isin);
+      await queryClient.invalidateQueries();
+      if (failed) toast.warning(t("security.symbolFailed", { symbol: symbol.trim().toUpperCase() }));
+      else toast.success(t("security.symbolSaved"));
+    } catch (e) {
+      showErrorToast(e instanceof Error ? e : String(e));
+    } finally {
+      setChecking(false);
+    }
+  }
+
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[90vh] max-w-[720px] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{position.name}</DialogTitle>
-          <DialogDescription>{position.isin}</DialogDescription>
+          <DialogDescription className="num select-text">
+            ISIN {position.isin}
+            {wkn && ` · WKN ${wkn}`}
+          </DialogDescription>
         </DialogHeader>
         <div>
           <Button variant="outline" size="sm" onClick={() => onCompare({ isin: position.isin, name: position.name })}>
@@ -86,7 +111,7 @@ export function SecurityDialog({ position, depots, securities, onCompare, onClos
           <Fact label={t("security.cost")} value={formatEur(position.costCents)} />
           <Fact
             label={t("security.gain")}
-            value={formatEurSigned(position.gainCents)}
+            value={position.costCents === 0 ? "–" : formatEurSigned(position.gainCents)}
             detail={position.gainRatio === null ? undefined : formatPercent(position.gainRatio, { signed: true })}
           />
           <Fact label={t("security.dividends")} value={formatEur(position.dividendsCents)} />
@@ -139,7 +164,27 @@ export function SecurityDialog({ position, depots, securities, onCompare, onClos
               {position.quotedAt ? t("security.lastQuote", { when: describeTime(position.quotedAt) }) : position.priceDate ? t("security.lastPrice", { date: formatDate(position.priceDate, dateFormat) }) : t("security.noPrice")}
             </p>
           </form>
+          {quotes?.enabled && quotes.providerId !== "manual" && (
+            <form
+              className="space-y-1.5"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void saveSymbol();
+              }}
+            >
+              <Label htmlFor="security-symbol">{t("security.symbol")}</Label>
+              <div className="flex gap-2">
+                <Input id="security-symbol" value={symbol} maxLength={24} autoComplete="off" spellCheck={false} placeholder={t("security.symbolPlaceholder")} onChange={(e) => setSymbolText(e.target.value)} />
+                <Button type="submit" variant="outline" disabled={checking || symbol.trim().toUpperCase() === (position.symbol ?? "")}>
+                  {checking && <Loader2 className="animate-spin" />}
+                  {t("modal.save")}
+                </Button>
+              </div>
+              <p className="text-xs text-subtle">{t("security.symbolHint")}</p>
+            </form>
+          )}
         </div>
+        {position.costCents === 0 && <p className="rounded-control bg-fill/60 px-3 py-2 text-sm text-subtle">{t("security.noCost")}</p>}
 
         {manual && manual.length > 0 && (
           <section className="space-y-2">

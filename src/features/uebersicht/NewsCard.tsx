@@ -1,15 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
-import { Bell, CalendarClock, Check, ChevronRight, FileDown, KeyRound, Landmark, Tags, type LucideIcon } from "lucide-react";
+import { Bell, CalendarClock, Check, ChevronRight, FileDown, KeyRound, Landmark, Tags, UserRound, type LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { getDb } from "@/db/client";
 import { getCategorizationProgress, getRecentChanges } from "@/db/repositories/dashboard";
 import { listCancelDeadlines } from "@/db/repositories/contracts";
 import { listImportFiles } from "@/db/repositories/importFiles";
 import { listNotifications } from "@/db/repositories/notifications";
 import type { NotificationType } from "@/db/types";
 import { useOpenNotification } from "@/features/benachrichtigungen/useOpenNotification";
-import { needsAttention } from "@/features/sync/ConnectionList";
+import { needsAttention, needsRenewal, renewTarget } from "@/features/sync/ConnectionList";
 import { useBankConnections, useSyncActions, useSyncSchedule } from "@/features/sync/useSync";
 import { formatDate, timestampToIsoDate, todayIso } from "@/lib/dates";
+import { needsFullName } from "@/lib/ownAccountDetection";
 import { isWaitingForTan } from "@/lib/sync/engine";
 import { hideAmountsInText } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -19,6 +21,7 @@ import { useImportStore } from "@/stores/importStore";
 import { useRecoveryCodeNoted } from "@/features/schutz/useRecoveryCode";
 import { useNavigationStore } from "@/stores/navigationStore";
 import { useSettingsStore } from "@/stores/settingsStore";
+import { useSyncStore } from "@/stores/syncStore";
 
 const MAX_TASKS = 4;
 /** So früh vor Ablauf der Kündigungsfrist erinnern */
@@ -39,12 +42,14 @@ export function NewsCard() {
   const openNotification = useOpenNotification();
   const today = todayIso();
   const openImport = useImportStore((s) => s.setDialogOpen);
+  const requestRenewals = useSyncStore((s) => s.requestRenewals);
 
   const { data: changes } = useQuery({ queryKey: ["dashboard-recent-changes", assetId, personId], queryFn: () => getRecentChanges({ assetId, personId }) });
   const { data: progress } = useQuery({ queryKey: ["dashboard-categorization-progress"], queryFn: getCategorizationProgress });
   const { data: notifications } = useQuery({ queryKey: ["notifications"], queryFn: () => listNotifications(30) });
   const { data: waitingFiles } = useQuery({ queryKey: ["import-files", "waiting"], queryFn: () => listImportFiles(20, "waiting") });
   const { data: deadlines } = useQuery({ queryKey: ["contracts", "cancel-deadlines", today], queryFn: () => listCancelDeadlines(today, addDays(today, CANCEL_NOTICE_DAYS)) });
+  const { data: nameMissing } = useQuery({ queryKey: ["persons", "full-name-missing"], queryFn: async () => needsFullName(await getDb()) });
   const { data: connections } = useBankConnections();
   const { data: schedule } = useSyncSchedule();
   const { sync } = useSyncActions();
@@ -63,7 +68,7 @@ export function NewsCard() {
     });
   }
   for (const connection of connections ?? []) {
-    if (needsAttention(connection)) tasks.push({ key: `b${connection.id}`, icon: Landmark, text: t("news.bankLogin", { name: connection.name }), urgent: true, open: () => openImport(true) });
+    if (needsAttention(connection)) tasks.push({ key: `b${connection.id}`, icon: Landmark, text: t("news.bankLogin", { name: connection.name }), urgent: true, open: () => (needsRenewal(connection) ? requestRenewals([renewTarget(connection)]) : openImport(true)) });
     else if (schedule && isWaitingForTan(connection, schedule, new Date()))
       tasks.push({ key: `b${connection.id}`, icon: Landmark, text: t("news.bankTan", { name: connection.name }), urgent: false, open: () => void sync([connection]) });
   }
@@ -71,6 +76,7 @@ export function NewsCard() {
     tasks.push({ key: "files", icon: FileDown, text: t("news.files", { count: waitingFiles.length }), urgent: false, open: () => openImport(true) });
   }
   if (codeNoted === false) tasks.push({ key: "code", icon: KeyRound, text: t("schutz:news.code"), urgent: false, open: () => openSettings("sicherheit") });
+  if (nameMissing) tasks.push({ key: "name", icon: UserRound, text: t("news.fullName"), urgent: false, open: () => openSettings("haushalt") });
   if (progress.uncategorized > 0) {
     tasks.push({
       key: "uncategorized",

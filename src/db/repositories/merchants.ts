@@ -3,7 +3,7 @@ import { getDb, runInTransaction } from "@/db/client";
 import type { Merchant, MerchantAlias, MerchantSuppression, CategorizationLog, CategorizationAlternative } from "@/db/types";
 import { logOperation } from "./operations";
 import { parseSqliteError } from "@/lib/errors";
-import { calculateSimilarity, normalizeCounterparty, patternScore, preparePattern, prepareTarget } from "@/lib/merchant-match";
+import { calculateSimilarity, isPaymentProvider, matchesAny, normalizeCounterparty, preparePattern, suggestMerchantName } from "@/lib/merchant-match";
 
 export async function listMerchants(): Promise<Merchant[]> {
   const db = await getDb();
@@ -119,9 +119,11 @@ export async function suggestCounterpartiesFor(displayName: string, limit = 8): 
   );
   const target = normalizeCounterparty(displayName);
   if (!target) return [];
+  // Derselbe Ort am Ende macht zwei Namen ähnlich, gemeint ist aber das erste Wort.
+  const [firstWord] = target.split(" ");
   return rows
     .map((r) => ({ raw: r.counterparty, score: calculateSimilarity(target, r.counterparty) }))
-    .filter((r) => r.score >= 0.5)
+    .filter((r) => r.score >= 0.75 || (r.score >= 0.5 && firstWord.length > 2 && normalizeCounterparty(r.raw).includes(firstWord)))
     .sort((a, b) => b.score - a.score)
     .slice(0, limit)
     .map((r) => r.raw);
@@ -464,24 +466,58 @@ export interface AliasPreview {
   examples: { text: string; count: number }[];
 }
 
-/** Welche eigenen Buchungen würde eine Schreibweise treffen? Rechnet genauso wie die Zuordnung beim Import. */
-export async function previewAliasMatches(alias: AliasDraft): Promise<AliasPreview> {
+/** Welche eigenen Buchungen treffen diese Schreibweisen? Rechnet genauso wie die Zuordnung beim Import. */
+export async function previewAliasMatches(aliases: AliasDraft[]): Promise<AliasPreview> {
   const db = await getDb();
-  const rows = await db.select<{ counterparty: string; purpose: string | null; n: number }[]>(
-    alias.match_field === "counterparty"
-      ? `select counterparty, case when lower(counterparty) like '%paypal%' or lower(counterparty) like '%klarna%' then purpose end as purpose, count(*) as n
-         from transactions where is_deleted = 0 group by 1, 2`
-      : "select counterparty, purpose, count(*) as n from transactions where is_deleted = 0 group by 1, 2",
-  );
-  const pattern = preparePattern(alias);
+  const rows = await db.select<{ counterparty: string; purpose: string | null; n: number }[]>("select counterparty, purpose, count(*) as n from transactions where is_deleted = 0 group by 1, 2");
+  const patterns = aliases.map(preparePattern);
+  const needsPurpose = aliases.some((a) => a.match_field !== "counterparty");
   const byText = new Map<string, number>();
+  const seen = new Map<string, boolean>();
   for (const row of rows) {
-    if (patternScore(pattern, prepareTarget(row), true) === 0) continue;
-    const text = alias.match_field === "counterparty" ? row.counterparty : `${row.counterparty} · ${row.purpose ?? ""}`;
+    // Fast alle Schreibweisen schauen nur auf den Empfänger, der sich oft wiederholt.
+    const key = needsPurpose || isPaymentProvider(row.counterparty) ? `${row.counterparty}|${row.purpose ?? ""}` : row.counterparty;
+    let hit = seen.get(key);
+    if (hit === undefined) seen.set(key, (hit = matchesAny(patterns, row)));
+    if (!hit) continue;
+    const text = needsPurpose && row.purpose ? `${row.counterparty} · ${row.purpose}` : row.counterparty;
     byText.set(text, (byText.get(text) ?? 0) + row.n);
   }
   const examples = [...byText].map(([text, count]) => ({ text, count })).sort((a, b) => b.count - a.count);
   return { count: examples.reduce((sum, e) => sum + e.count, 0), examples: examples.slice(0, 5) };
+}
+
+/** Wie viele eigene Buchungen zu welchem Händler gehören */
+export async function getMerchantUsage(): Promise<Map<number, number>> {
+  const db = await getDb();
+  const rows = await db.select<{ merchant_id: number; n: number }[]>("select merchant_id, count(*) as n from transactions where is_deleted = 0 and merchant_id is not null group by merchant_id");
+  return new Map(rows.map((row) => [row.merchant_id, row.n]));
+}
+
+export interface UnknownPayee {
+  counterparty: string;
+  purpose: string | null;
+  name: string;
+  count: number;
+}
+
+/** Empfänger, die öfter vorkommen und noch in keiner Kategorie stehen, die häufigsten zuerst */
+export async function listUnknownPayees(limit = 6): Promise<UnknownPayee[]> {
+  const db = await getDb();
+  const rows = await db.select<{ counterparty: string; purpose: string | null; n: number }[]>(
+    `select counterparty, purpose, count(*) as n from transactions
+     where is_deleted = 0 and category_id is null and merchant_id is null and is_transfer = 0 and depot_kind is null group by 1, 2`,
+  );
+  const byName = new Map<string, UnknownPayee>();
+  for (const { counterparty, purpose, n } of rows) {
+    const name = suggestMerchantName({ counterparty, purpose });
+    if (name.length < 2 || isPaymentProvider(name)) continue;
+    const key = normalizeCounterparty(name);
+    const known = byName.get(key);
+    if (known) known.count += n;
+    else byName.set(key, { counterparty, purpose, name, count: n });
+  }
+  return [...byName.values()].filter((payee) => payee.count > 1).sort((a, b) => b.count - a.count).slice(0, limit);
 }
 
 /** Speichert Name, Kategorie und Schreibweisen in einem Schritt. Ein mitgelieferter Händler gilt danach als angepasst. */

@@ -1,13 +1,11 @@
 import { useTranslation } from "react-i18next";
 import type { NotificationItem, NotificationType } from "@/db/types";
+import { useImportStore } from "@/stores/importStore";
 import { useNavigationStore, type PageKey } from "@/stores/navigationStore";
 import { useUiStore } from "@/stores/uiStore";
 
 const PAGES: Partial<Record<NotificationType, PageKey>> = {
-  import_reminder: "vermoegen",
   balance_mismatch: "vermoegen",
-  import_failed: "vermoegen",
-  own_account_suggestion: "vermoegen",
   contract_detected: "vertraege",
   price_change: "vertraege",
   contract_ended: "vertraege",
@@ -16,21 +14,27 @@ const PAGES: Partial<Record<NotificationType, PageKey>> = {
   sparzweck_reached: "sammlungen",
 };
 
-const OWN_IBAN = "own_account_iban:";
-
 /** Führt von einer Meldung direkt dorthin, wo sie sich erledigen lässt. */
 export function useOpenNotification(): (item: NotificationItem) => void {
   const { t } = useTranslation("uebersicht");
   const navigate = useNavigationStore((s) => s.navigate);
   const openTransactions = useNavigationStore((s) => s.openTransactions);
-  const requestOpenCreateAsset = useUiStore((s) => s.requestOpenCreateAsset);
+  const openImport = useImportStore((s) => s.setDialogOpen);
+  const { setOwnAccountsOpen, setContractId } = useUiStore.getState();
 
   return (item) => {
-    if (item.type === "transfer_detected") {
-      openTransactions({ label: t("news.suggested"), scope: { suggestedTransfers: true } });
-      return;
+    switch (item.type) {
+      case "transfer_detected":
+        return openTransactions({ label: t("news.suggested"), scope: { suggestedTransfers: true } });
+      case "own_account_suggestion":
+        return setOwnAccountsOpen(true);
+      case "import_reminder":
+      case "import_failed":
+        return openImport(true);
+      case "price_change":
+      case "contract_ended":
+        setContractId(item.ref_id);
     }
-    if (item.ref_table?.startsWith(OWN_IBAN)) requestOpenCreateAsset({ iban: item.ref_table.slice(OWN_IBAN.length), ibanLocked: true });
     navigate(PAGES[item.type] ?? "uebersicht");
   };
 }

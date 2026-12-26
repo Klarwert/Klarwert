@@ -15,12 +15,12 @@
     },
     "birthYear": "Geburtsjahr",
     "aliases": "Auch bekannt als",
-    "aliasHint": "Steht der Name auf Kontoauszügen anders da, zum Beispiel „Vogel, A.“, trag die Schreibweise hier ein. Dann erkennt Klarwert Überweisungen an dich selbst.",
+    "aliasHint": "Trag alle Schreibweisen ein, die auf Kontoauszügen vorkommen, zum Beispiel „Vogel, Anna“ oder den Geburtsnamen. Dann erkennt Klarwert Überweisungen an dich selbst.\n\nDie Zahl zeigt, in wie vielen Buchungen der Name steht.",
     "remove": "Person entfernt",
     "ownerMatrix": "Wem gehört welches Konto?",
     "showHidden": "Auch ausgeblendete anzeigen",
     "aliasRemove": "Alias {{alias}} entfernen",
-    "aliasPlaceholder": "+ Namensvariante",
+    "aliasPlaceholder": "+ Vor- und Nachname",
     "addBtn": "Weitere Person",
     "added": "Person hinzugefügt",
     "addError": "Fehler beim Hinzufügen: {{error}}",
@@ -34,7 +34,14 @@
     "roleLabel": "Erwachsen oder Kind",
     "removeTitle": "{{name}} entfernen?",
     "removeText": "Konten und Buchungen bleiben. Sie gehören dann nur noch den übrigen Personen.",
-    "removeConfirm": "Entfernen"
+    "removeConfirm": "Entfernen",
+    "aliasTooShort": "Bitte Vor- und Nachnamen eintragen. Ein einzelnes Wort träfe zu viele andere.",
+    "aliasAdded": "{{alias}} eingetragen",
+    "suggestions": "Auch dieselbe Person?",
+    "matches_zero": "Noch in keiner Buchung gefunden. Vielleicht steht der Name auf dem Kontoauszug anders da.",
+    "matches_one": "In einer Buchung erkannt",
+    "matches_other": "In {{count}} Buchungen erkannt",
+    "fullNameMissing": "Trag hier auch Vor- und Nachnamen ein, so wie sie auf dem Kontoauszug stehen. Sonst hält Klarwert Überweisungen an dich selbst für Ausgaben."
   },
   "settingsCategories": {
     "notifications": "Benachrichtigungen",
@@ -243,20 +250,21 @@
     "providerLabel": "Datenanbieter",
     "apiKeyLabel": "API Key ID",
     "apiSecretLabel": "API Secret Key",
-    "apiKeyStorageNote": "Beide Schlüssel liegen verschlüsselt auf diesem Gerät, nicht in Sicherungen.",
+    "apiKeyStorageNote": "Beide Schlüssel liegen verschlüsselt auf diesem Gerät, nicht in Sicherungen. Anzeigen lassen sie sich nicht mehr.",
     "saveSettings": "Zugang speichern",
     "providers": {
       "yahoo": {
         "label": "Yahoo Finance",
         "description": "Kostenlos und ohne Anmeldung. Yahoo bietet dafür keine offizielle Schnittstelle an und sieht automatische Abrufe in seinen Nutzungsbedingungen nicht vor. Der Abruf kann ausfallen.",
-        "privacyNote": "Yahoo erfährt deine IP-Adresse und welche Wertpapiere du hältst, aber keine Stückzahlen, Beträge oder Kontodaten."
+        "privacyNote": "Yahoo erfährt deine IP-Adresse und welche Wertpapiere du hältst, aber keine Stückzahlen, Beträge oder Kontodaten. Findet Yahoo zu einer ISIN keinen Kurs in Euro, schlägt Klarwert das Kurssymbol im offenen Verzeichnis OpenFIGI nach. Dorthin geht nur die ISIN."
       },
       "alpaca": {
         "label": "Alpaca Markets",
         "description": "US-Kurse in Dollar. Braucht einen kostenlosen Alpaca-Zugang und ist nur sinnvoll, wenn deine Währung US-Dollar ist.",
         "privacyNote": "Alpaca erfährt deine IP-Adresse und welche Wertpapiere du hältst, aber keine Stückzahlen, Beträge oder Kontodaten."
       }
-    }
+    },
+    "apiKeySaved": "Ein Zugang ist hinterlegt. Zum Ändern gibst du beide Schlüssel neu ein."
   },
   "updateChecker": {
     "autoCheckLabel": "Updates von selbst suchen",
@@ -307,5 +315,21 @@
     "openFile": "Datei öffnen",
     "openHint": "Du siehst erst, was in der Datei steckt, bevor sie etwas ersetzt.",
     "csvHint": "Jede Tabelle als eigene Datei, lesbar in Excel und Numbers. Die Dateien sind nicht verschlüsselt."
+  },
+  "transfers": {
+    "title": "Umbuchungen erkennen",
+    "text": "Verschiebst du Geld zwischen deinen Konten, ist das keine Ausgabe. Am sichersten erkennt Klarwert das an der IBAN.",
+    "candidates_one": "Ein Konto auf deinen Namen fehlt noch in Klarwert",
+    "candidates_other": "{{count}} Konten auf deinen Namen fehlen noch in Klarwert",
+    "show": "Ansehen",
+    "ibanPlaceholder": "IBAN eintragen",
+    "ibanWrong": "Diese IBAN stimmt nicht. Prüfe sie auf Zahlendreher.",
+    "ibanSaved": "IBAN für {{name}} gespeichert",
+    "ibanRemoved": "IBAN von {{name}} entfernt",
+    "checking": "Buchungen werden geprüft",
+    "rescan": "Alle Buchungen neu prüfen",
+    "rescanHint": "Nach jeder Änderung an Namen oder IBANs passiert das von selbst.",
+    "rescanButton": "Jetzt prüfen",
+    "rescanDone": "Buchungen geprüft"
   }
 }

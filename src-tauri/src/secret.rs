@@ -11,6 +11,7 @@ use ring::hkdf::{Salt, HKDF_SHA256};
 use ring::pbkdf2;
 use ring::rand::{SecureRandom, SystemRandom};
 use serde::{Deserialize, Serialize};
+use zeroize::{Zeroize, Zeroizing};
 
 /// Ohne I, L, O und U, damit sich beim Abschreiben nichts verwechseln lässt (Crockford Base32).
 const ALPHABET: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -24,6 +25,13 @@ const MAX_ITERATIONS: u32 = 5_000_000;
 
 #[derive(Clone, PartialEq)]
 pub struct Secret([u8; SECRET_BYTES]);
+
+/// Nach dem Sperren steht nichts mehr im Speicher.
+impl Drop for Secret {
+    fn drop(&mut self) {
+        self.0.zeroize();
+    }
+}
 
 /// Ein mit dem App-Passwort verpacktes Geheimnis, so wie es auf der Platte liegt.
 #[derive(Serialize, Deserialize)]
@@ -58,9 +66,9 @@ fn checksum(secret: &[u8]) -> [u8; 2] {
 }
 
 fn password_key(password: &str, salt: &[u8], iterations: NonZeroU32) -> Result<LessSafeKey, String> {
-    let mut key = [0u8; 32];
-    pbkdf2::derive(pbkdf2::PBKDF2_HMAC_SHA256, iterations, salt, password.as_bytes(), &mut key);
-    UnboundKey::new(&AES_256_GCM, &key).map(LessSafeKey::new).map_err(|_| "Der Schlüssel ist ungültig".to_string())
+    let mut key = Zeroizing::new([0u8; 32]);
+    pbkdf2::derive(pbkdf2::PBKDF2_HMAC_SHA256, iterations, salt, password.as_bytes(), &mut *key);
+    UnboundKey::new(&AES_256_GCM, &*key).map(LessSafeKey::new).map_err(|_| "Der Schlüssel ist ungültig".to_string())
 }
 
 impl Secret {
@@ -99,18 +107,18 @@ impl Secret {
     }
 
     /// Schlüssel in der Form, die SQLCipher ohne weitere Ableitung übernimmt.
-    fn derive(&self, purpose: &str) -> [u8; 32] {
-        let mut key = [0u8; 32];
+    fn derive(&self, purpose: &str) -> Zeroizing<[u8; 32]> {
+        let mut key = Zeroizing::new([0u8; 32]);
         Salt::new(HKDF_SHA256, b"klarwert")
             .extract(&self.0)
             .expand(&[purpose.as_bytes()], HKDF_SHA256)
-            .and_then(|okm| okm.fill(&mut key))
+            .and_then(|okm| okm.fill(&mut *key))
             .expect("32 Byte sind für HKDF-SHA256 immer möglich");
         key
     }
 
     pub fn database_key(&self) -> String {
-        format!("x'{}'", to_hex(&self.derive("database")))
+        format!("x'{}'", to_hex(&*self.derive("database")))
     }
 
     /// Kennung, an der sich zwei Geheimnisse unterscheiden lassen, ohne sie zu verraten.
@@ -119,7 +127,7 @@ impl Secret {
     }
 
     fn vault_key(&self) -> Result<LessSafeKey, String> {
-        UnboundKey::new(&AES_256_GCM, &self.derive("vault")).map(LessSafeKey::new).map_err(|_| "Der Schlüssel ist ungültig".to_string())
+        UnboundKey::new(&AES_256_GCM, &*self.derive("vault")).map(LessSafeKey::new).map_err(|_| "Der Schlüssel ist ungültig".to_string())
     }
 
     /// Verschlüsselt einen Text für die Ablage neben der Datenbank.

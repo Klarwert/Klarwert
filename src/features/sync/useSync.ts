@@ -6,8 +6,8 @@ import { listBankConnections, type BankConnectionWithAccounts } from "@/db/repos
 import { showErrorToast } from "@/lib/errorToast";
 import { AppError } from "@/lib/errors";
 import { getSyncSchedule, runAutoSync, syncConnection, type InteractiveLogin, type SyncResult } from "@/lib/sync/engine";
-import { toSyncError, type SyncErrorCode } from "@/lib/sync/types";
-import { askForPin, askForTan, useSyncStore } from "@/stores/syncStore";
+import { needsPin, toSyncError, type SyncErrorCode } from "@/lib/sync/types";
+import { askForChoice, askForPin, askForTan, useSyncStore } from "@/stores/syncStore";
 
 export function useBankConnections() {
   return useQuery({ queryKey: ["bank-connections"], queryFn: listBankConnections });
@@ -51,7 +51,8 @@ export function useSyncActions() {
   const report = useCallback(
     (results: SyncResult[]) => {
       const failed = results.filter((r) => r.error);
-      for (const r of failed) showError(r.error);
+      // Eine abgelaufene Freigabe ist kein Fehler: Banner und Liste führen direkt zur neuen Anmeldung.
+      for (const r of failed) if (!r.error?.needsReconnect) showError(r.error);
       const count = results.reduce((sum, r) => sum + r.transactionsNew + r.depotTransactionsNew, 0);
       if (failed.length < results.length) toast.success(count > 0 ? t("result.new", { count }) : t("result.nothingNew"));
     },
@@ -70,16 +71,16 @@ export function useSyncActions() {
     [setRunning],
   );
 
-  /** Ruft Verbindungen nacheinander ab. comdirect fragt vorher nach der PIN. */
+  /** Ruft Verbindungen nacheinander ab, wo nötig nach der PIN. */
   const sync = useCallback(
     async (connections: BankConnectionWithAccounts[]) => {
       const results: SyncResult[] = [];
       for (const connection of connections) {
         let login: InteractiveLogin | null = null;
-        if (connection.provider === "comdirect") {
-          const pin = await askForPin();
+        if (needsPin(connection.provider)) {
+          const pin = await askForPin(connection.name);
           if (!pin) continue;
-          login = { pin, onTan: askForTan };
+          login = { pin, onTan: askForTan, onChoice: askForChoice };
         }
         const result = await run(connection.id, login);
         if (result) results.push(result);

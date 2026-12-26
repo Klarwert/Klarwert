@@ -8,9 +8,10 @@ import { Input } from "@/components/ui/input";
 import { ImportWizard } from "@/features/import/ImportWizard";
 import { useFeedbackStore } from "@/stores/feedbackStore";
 import { PROVIDERS, searchProviders, type Provider, type ProviderGroup, type Text } from "@/lib/providers/guides";
+import type { ConnectTarget } from "@/stores/syncStore";
 import type { AssetCreatePrefill } from "@/stores/uiStore";
 import { BrokerImportDialog } from "./BrokerImportDialog";
-import { ConnectDialog, type ConnectTarget } from "./ConnectDialog";
+import { ConnectDialog } from "./ConnectDialog";
 import { useSyncActions } from "./useSync";
 
 const GROUPS: { key: ProviderGroup; icon: LucideIcon }[] = [
@@ -116,7 +117,8 @@ export function AddAccountDialog({ open, providerId, onOpenChange, onCreateManua
       {job?.provider.file === "account" && (
         <ImportWizard
           assetId={null}
-          newAccount={{ name: job.provider.id === "other-bank" ? "" : job.provider.name, type: job.provider.group === "card" && job.provider.id !== "paypal" ? "kreditkarte" : "giro" }}
+          provider={job.provider.id === "other-bank" ? undefined : job.provider.name}
+          newAccount={{ name: null, type: job.provider.group === "card" && job.provider.id !== "paypal" ? "kreditkarte" : "giro" }}
           file={job.files[0]}
           onShowGuides={showGuides}
           onCompleted={() => void reload()}
@@ -228,7 +230,7 @@ function Guide({ provider, onBack, onConnect, onFiles, onCreateManually, onRepor
             </p>
           ))}
           <p className="text-sm text-subtle">{t(isDepot ? "guide.manualDepot" : "guide.manualAccount")}</p>
-          <Button className="w-full" variant={provider.group === "bank" ? "outline" : "default"} onClick={() => onCreateManually({ kind: "account", accountType: isDepot ? "depot" : "giro", name: provider.name })}>
+          <Button className="w-full" variant={provider.group === "bank" ? "outline" : "default"} onClick={() => onCreateManually({ kind: "account", accountType: isDepot ? "depot" : "giro", provider: ["other-bank", "other-broker"].includes(provider.id) ? "" : provider.name })}>
             {t(isDepot ? "guide.createDepot" : "guide.createAccount")}
           </Button>
         </div>

@@ -37,12 +37,16 @@ nötig:
 - **Dateien von selbst einlesen:** Wähl im selben Fenster bei „Neue Dateien von selbst einlesen“ den Ordner „Downloads“.
   Ab dann genügt es, den Kontoauszug bei der Bank herunterzuladen.
 - **Kurse:** Schalte sie auf der Seite **Depot** ein, dann bleiben sie nach demselben Zeitplan aktuell.
+- **Umbuchungen:** Trag unter Einstellungen → Haushalt ein, wie dein Name auf Kontoauszügen steht, und die IBANs deiner
+  Konten. Dann zählt Geld zwischen deinen eigenen Konten nicht als Ausgabe.
 - **Einmal korrigieren genügt:** Passt eine Kategorie nicht, ändere sie in der Buchung und wähl „Immer“.
 
 ### Schneller ans Ziel
 
 - **⌘K** (Mac) oder **Strg+K** öffnet die Suche: Seiten, Konten, Kategorien, Händler, Beträge.
 - Klick in ein Diagramm, um die Buchungen dahinter zu sehen. „Zurück“ bringt dich an dieselbe Stelle.
+- Klick auf einen Tag in der Vermögens- oder Depotkurve, oder zieh über einen Zeitraum: Klarwert erklärt, was sich geändert hat.
+- Auf der Übersicht ordnest du die Karten über **Anpassen** so an, wie du willst.
 - Das kleine **i** neben einem Begriff erklärt ihn.
 - **⌘B** oder **Strg+B** klappt die Seitenleiste auf die Symbole ein.
 - Die **Farbwelt** und die Akzentfarbe wählst du unter Einstellungen → Allgemein.
@@ -52,8 +56,8 @@ nötig:
 | Bank | Was du brauchst |
 |---|---|
 | DKB, C24, viele andere | einmalig etwa zehn Minuten für einen eigenen, kostenlosen Zugang bei Enable Banking |
-| comdirect | den kostenlosen API-Zugang aus dem Online-Banking, bei jedem Abruf eine TAN |
-| Scalable Capital | das Programm von Scalable, zu installieren im Terminal (macOS und Linux) |
+| comdirect | den kostenlosen Zugang unter „Verwaltung“ → „Entwicklerzugang“ im Online-Banking, bei jedem Abruf eine TAN |
+| Scalable Capital | das kleine Programm von Scalable, Installation und Anmeldung zeigt dir Klarwert |
 | alle anderen, auch Trade Republic | eine Export-Datei. Wo du sie findest, zeigt dir Klarwert Schritt für Schritt |
 
 Du möchtest nichts verbinden? Bei jeder Bank steht auch der Weg über eine Datei. Alle Auswertungen funktionieren genauso.
@@ -70,7 +74,7 @@ neuesten und aus jedem der letzten zwölf Monate eine. Unter Einstellungen → *
 - eine **Sicherung zurückholen**,
 - alles in **eine Datei** speichern (auf Wunsch mit Passwort) oder als Tabellen für Excel.
 
-Zugangsdaten für Bankverbindungen sind in keiner Sicherung enthalten. Auf einem neuen Rechner verbindest du deine Banken
+Zugangsdaten für Bankverbindungen lassen sich nach dem Eintragen nicht mehr anzeigen und sind in keiner Sicherung enthalten. Auf einem neuen Rechner verbindest du deine Banken
 deshalb neu.
 
 ### Klarwert mit einem Passwort sperren
@@ -118,6 +122,9 @@ Meldung.** Mit `--keep-documents` bleiben Sicherungen und Exporte erhalten.
   neuen Rechner klickst du beim ersten Start auf „Ich habe schon eine Sicherung“.
 - **Die Bankverbindung ist abgelaufen:** Banken verlangen alle paar Monate eine neue Anmeldung. Klick oben auf das
   Aktualisieren-Symbol und dann auf „Erneuern“.
+- **Nach der Anmeldung kommt kein Konto an:** Bei Enable Banking musst du jede Bank einmal mit deiner Anwendung verknüpfen.
+  Wie das geht, steht in Klarwert unter der Fehlermeldung.
+- **Umbuchungen zählen als Ausgabe:** Einstellungen → Haushalt, Namen und IBANs prüfen, dann **Jetzt prüfen**.
 - **comdirect lässt sich nicht abrufen:** Melde dich einmal normal auf der Website von comdirect an, danach hebst du die
   Sperre in Klarwert mit einem Klick auf.
 - **Der Kontoauszug wird nicht erkannt:** Klarwert fragt dich dann, was in welcher Spalte steht, und merkt sich das. Ein PDF geht

@@ -45,10 +45,10 @@ export const SETTINGS_REGISTRY = {
     schema: z.enum(["0", "1"]),
     default: "0",
   },
-  /** Zählt hoch, wenn Umbuchungen und Gespartes besser erkannt werden. Ältere Buchungen werden dann einmal neu geprüft. */
+  /** Stand von Erkennung und Händlerliste („2.4“). Ändert er sich, werden ältere Buchungen einmal neu geprüft. */
   detection_version: {
     key: "detection_version",
-    schema: z.enum(["0", "1"]),
+    schema: z.string().max(20),
     default: "0",
   },
   onboarding_done: {
@@ -156,7 +156,8 @@ export const SETTINGS_REGISTRY = {
   },
   quotes_privacy_accepted: {
     key: "quotes_privacy_accepted",
-    schema: z.enum(["0", "1"]),
+    // 1 = nur Yahoo, 2 = auch das Verzeichnis OpenFIGI
+    schema: z.enum(["0", "1", "2"]),
     default: "0",
   },
 
@@ -204,6 +205,12 @@ export const SETTINGS_REGISTRY = {
     schema: z.enum(["0", "1"]),
     default: "0",
   },
+  /** Eigene Reihenfolge der Karten auf der Übersicht */
+  dashboard_order: {
+    key: "dashboard_order",
+    schema: z.string().max(500),
+    default: "",
+  },
   dashboard_hidden_widgets: {
     key: "dashboard_hidden_widgets",
     schema: z.string(),
@@ -218,6 +225,18 @@ export const SETTINGS_REGISTRY = {
   /** Auswahl im Depot-Vergleich als JSON, siehe CompareTab.tsx */
   depot_compare: {
     key: "depot_compare",
+    schema: z.string(),
+    default: "",
+  },
+
+  /** Eingaben und gespeicherte Rechnungen als JSON, siehe calculatorMemory.ts */
+  calculator_inputs: {
+    key: "calculator_inputs",
+    schema: z.string(),
+    default: "",
+  },
+  calculator_scenarios: {
+    key: "calculator_scenarios",
     schema: z.string(),
     default: "",
   },

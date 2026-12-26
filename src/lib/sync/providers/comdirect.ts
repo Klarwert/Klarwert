@@ -3,9 +3,13 @@ import { z } from "zod";
 import { todayIso } from "@/lib/dates";
 import { getSetting, setSetting } from "@/db/repositories/settings";
 import { addDays } from "@/lib/portfolio/performance";
-import { httpRequest, parseJson, type HttpRequest, type HttpResponse } from "../native";
+import { httpRequest, parseJson, type HttpAuth, type HttpRequest, type HttpResponse } from "../native";
+import type { ComdirectAccess } from "../vault";
 import {
   SyncError,
+  type BankClient,
+  type TanHandler,
+  type WantedAccount,
   type SyncAccount,
   type SyncAccountData,
   type SyncCashTransaction,
@@ -31,23 +35,6 @@ export const MAX_OPEN_TANS = 3;
 const PUSH_POLL_MS = 3000;
 const PUSH_TIMEOUT_MS = 60_000;
 
-export interface ComdirectCredentials {
-  clientId: string;
-  clientSecret: string;
-  username: string;
-}
-
-export interface TanChallenge {
-  type: "push" | "photo" | "sms" | "app";
-  /** photoTAN: Bild als Base64-PNG, mobileTAN: Rufnummer */
-  challenge: string | null;
-}
-
-/** Liefert die eingegebene TAN, null bei Abbruch. Bei Push nur Anzeige, das Ergebnis zählt nicht. */
-export type TanHandler = (challenge: TanChallenge, signal: AbortSignal) => Promise<string | null>;
-
-const TokenSchema = z.object({ access_token: z.string(), refresh_token: z.string().nullish(), expires_in: z.number().nullish() });
-
 const TanInfoSchema = z.object({
   id: z.string(),
   typ: z.string(),
@@ -69,43 +56,36 @@ export async function resetOpenTans(): Promise<void> {
   await setSetting("comdirect_open_tans", "0");
 }
 
-export class ComdirectClient {
-  private token = "";
+export class ComdirectClient implements BankClient {
   private readonly sessionId = crypto.randomUUID().replace(/-/g, "");
   private requestCounter = Math.floor(Math.random() * 1_000_000);
 
-  private constructor(private readonly credentials: ComdirectCredentials) {}
+  private constructor() {}
 
-  /** Meldet an, bestätigt per TAN und liefert einen Zugang für die folgenden Abrufe. */
-  static async login(credentials: ComdirectCredentials, pin: string, onTan: TanHandler): Promise<ComdirectClient> {
+  /**
+   * Meldet an, bestätigt per TAN und liefert einen Zugang für die folgenden Abrufe.
+   * `access` prüft einen neuen Zugang, bevor er gespeichert ist. Sonst gilt der hinterlegte.
+   */
+  static async login(pin: string, onTan: TanHandler, access?: ComdirectAccess): Promise<ComdirectClient> {
     if (Number(await getSetting("comdirect_open_tans")) >= MAX_OPEN_TANS) throw new SyncError("tan_locked");
-    const client = new ComdirectClient(credentials);
+    const client = new ComdirectClient();
 
-    await client.requestToken({ grant_type: "password", username: credentials.username, password: pin });
+    await client.requestToken({ kind: "comdirectLogin", session: client.sessionId, pin, access });
     const sessions = parseShape(
       z.array(z.object({ identifier: z.string() })).min(1),
       parseJson(await client.api("GET", "/api/session/clients/user/v1/sessions")),
       "Sitzung",
     );
     await client.confirmSession(sessions[0].identifier, onTan);
-    await client.requestToken({ grant_type: "cd_secondary", token: client.token });
+    await client.requestToken({ kind: "comdirectConfirmed", session: client.sessionId });
     return client;
   }
 
-  private async requestToken(fields: Record<string, string>): Promise<void> {
-    const response = await httpRequest({
-      method: "POST",
-      url: `${BASE}/oauth/token`,
-      headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
-      body: new URLSearchParams({
-        client_id: this.credentials.clientId,
-        client_secret: this.credentials.clientSecret,
-        ...fields,
-      }).toString(),
-    });
+  /** Die Zugangsmarke behält der native Teil, hier kommt nur an, ob es geklappt hat. */
+  private async requestToken(auth: HttpAuth): Promise<void> {
+    const response = await httpRequest({ method: "POST", url: `${BASE}/oauth/token`, headers: { Accept: "application/json" }, auth });
     if (response.status === 400 || response.status === 401) throw new SyncError("invalid_credentials", `HTTP ${response.status}`);
     if (response.status !== 200) throw toError(response);
-    this.token = parseShape(TokenSchema, parseJson(response), "Anmeldung").access_token;
   }
 
   private async api(method: HttpRequest["method"], path: string, body?: unknown, headers: Record<string, string> = {}): Promise<HttpResponse> {
@@ -114,7 +94,6 @@ export class ComdirectClient {
       method,
       url: `${BASE}${path}`,
       headers: {
-        Authorization: `Bearer ${this.token}`,
         Accept: "application/json",
         "x-http-request-info": JSON.stringify({
           clientRequestId: { sessionId: this.sessionId, requestId: String(this.requestCounter).padStart(9, "0").slice(-9) },
@@ -123,6 +102,7 @@ export class ComdirectClient {
         ...headers,
       },
       body: body ? JSON.stringify(body) : undefined,
+      auth: { kind: "comdirect", session: this.sessionId },
     });
     if (response.status < 200 || response.status >= 300) throw toError(response);
     return response;
@@ -219,7 +199,7 @@ export class ComdirectClient {
     return [...cash, ...depots];
   }
 
-  async fetchAccounts(wanted: { externalId: string; kind: "cash" | "depot"; since: string | null }[]): Promise<SyncAccountData[]> {
+  async fetchAccounts(wanted: WantedAccount[]): Promise<SyncAccountData[]> {
     const today = todayIso();
     const balances = wanted.some((w) => w.kind === "cash") ? await this.balances() : [];
     const result: SyncAccountData[] = [];
@@ -260,7 +240,7 @@ export class ComdirectClient {
 
   /** Meldet den Zugang bei comdirect ab. Schlägt das fehl, läuft er nach zehn Minuten von selbst ab. */
   async logout(): Promise<void> {
-    await httpRequest({ method: "DELETE", url: `${BASE}/oauth/revoke`, headers: { Authorization: `Bearer ${this.token}` } }).catch(() => undefined);
+    await httpRequest({ method: "DELETE", url: `${BASE}/oauth/revoke`, auth: { kind: "comdirect", session: this.sessionId } }).catch(() => undefined);
   }
 }
 
@@ -351,7 +331,7 @@ export function mapComdirectTransaction(tx: z.infer<typeof TransactionSchema>): 
     counterparty: cleanText(other?.holderName) ?? purpose?.slice(0, 80) ?? type ?? "Unbekannt",
     counterpartyIban: other?.iban ?? null,
     purpose,
-    excludeFromStats: isSecurities && !isIncome,
+    depotKind: !isSecurities ? undefined : isIncome ? "dividend" : amountCents < 0 ? "buy" : "sell",
   };
 }
 

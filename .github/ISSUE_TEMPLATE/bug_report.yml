@@ -28,7 +28,7 @@ body:
     attributes:
       label: Version von Klarwert
       description: Steht unter Einstellungen → Daten & App.
-      placeholder: "0.2.0"
+      placeholder: "0.2.2"
   - type: textarea
     id: extra
     attributes:

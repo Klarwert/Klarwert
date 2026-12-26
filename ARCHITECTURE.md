@@ -175,11 +175,14 @@ Ohne Zutun des Nutzers fragt Klarwert nichts ab. Jeder Zugriff ist einzeln einzu
 | comdirect | comdirect | Anmeldung, dann Buchungen, Kontostand und Bestand zurück | aus |
 | Scalable Capital | über das installierte Programm von Scalable | Bestand, Buchungen und Guthaben zurück | aus |
 | Kurse | Yahoo Finance oder Alpaca | Kennungen und Namen der Wertpapiere, keine Stückzahlen oder Beträge | aus |
+| Kurssymbol suchen, wenn Yahoo keins kennt | OpenFIGI | nur die ISIN | aus, gehört zu „Kurse“ |
+| Bank direkt über FinTS | die Bank selbst | Anmeldung, dann Buchungen, Kontostand und Bestand zurück | noch nicht verfügbar ([ADR-012](docs/adr/012-fints.md)) |
 | App-Updates | GitHub Releases | nichts über den Nutzer | aus |
 | Community-Daten | GitHub | nichts über den Nutzer | aus, sonst auf Klick |
 
-Bankschnittstellen und Yahoo ruft der native Teil auf (`src-tauri/src/http.rs`). Er lässt nur die Adressen aus
-`src-tauri/src/http_rules.json` zu, die Oberfläche kann daran nichts ändern. Begründung und verworfene Wege:
+Bankschnittstellen und Kurse ruft der native Teil auf (`src-tauri/src/http.rs`). Er lässt nur die Adressen aus
+`src-tauri/src/http_rules.json` zu, die Oberfläche kann daran nichts ändern. Auch Schlüssel und Kennwörter setzt nur er ein
+(`auth.rs`), die Oberfläche kann sie hinterlegen, aber nicht auslesen. Begründung und verworfene Wege:
 [ADR-010](docs/adr/010-konten-synchronisierung.md).
 
 ### App-Updates

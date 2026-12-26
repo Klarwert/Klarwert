@@ -2,6 +2,7 @@ import { toUnitPriceCents } from "@/lib/money";
 import { z } from "zod";
 import type { AssetClass } from "@/db/types";
 import { httpRequest } from "@/lib/sync/native";
+import { euroSymbolsFor } from "./openFigi";
 import { QuoteError, type PriceProvider, type QuoteRequest, type QuoteSeries, type SecurityMatch } from "./types";
 
 /**
@@ -9,7 +10,7 @@ import { QuoteError, type PriceProvider, type QuoteRequest, type QuoteSeries, ty
  *
  * Die Suche nach einer ISIN liefert oft nur die Heimatbörse, für den MSCI World ETF z. B. London in
  * Dollar. Gesucht wird deshalb ein Listing in der gewünschten Währung: erst unter den ISIN-Treffern,
- * dann über den offiziellen Namen, wobei Name und Art exakt übereinstimmen müssen. Welche Währung
+ * dann im Verzeichnis OpenFIGI, zuletzt über den offiziellen Namen, wobei Name und Art exakt übereinstimmen müssen. Welche Währung
  * ein Listing wirklich hat, sagt erst der Kursabruf selbst.
  */
 
@@ -111,39 +112,60 @@ export function groupListings(listings: Listing[], currency: string): SecurityMa
   });
 }
 
-async function findCandidates({ isin, currency }: QuoteRequest): Promise<string[]> {
-  if (!isIsin(isin)) return [`${isin}-${currency}`, isin];
+/**
+ * Kurssymbole zu einer ISIN, die naheliegenden zuerst. Weitergesucht wird nur, wenn die bisherigen
+ * nichts taugen: Das Verzeichnis erfährt also nichts von Wertpapieren, die Yahoo selbst kennt.
+ */
+async function* findCandidates({ isin, currency }: QuoteRequest, useDirectory: boolean): AsyncGenerator<string> {
+  if (!isIsin(isin)) {
+    yield* [`${isin}-${currency}`, isin];
+    return;
+  }
   const direct = await search(isin);
   const home = direct[0];
-  if (!home) throw new QuoteError("not_found", "Yahoo kennt diese ISIN nicht");
-  const candidates = rankListings(direct, currency);
-  if (candidates.length === 0 && home.longname) {
-    const sameSecurity = (await search(home.longname)).filter((l) => l.longname === home.longname && l.quoteType === home.quoteType);
-    candidates.push(...rankListings(sameSecurity, currency));
-    if (candidates.length === 0) {
-      // Lange Fondsnamen findet die Suche nur über die ersten Wörter.
-      const short = await search(home.longname.split(/\s+/).slice(0, 4).join(" "));
-      candidates.push(...rankListings(short.filter((l) => l.longname === home.longname && l.quoteType === home.quoteType), currency));
-    }
+  yield* rankListings(direct, currency);
+  if (currency === "EUR" && useDirectory) yield* await euroSymbolsFor(isin);
+  if (!home?.longname) {
+    if (home) yield home.symbol;
+    return;
   }
-  return candidates.length > 0 ? candidates : [home.symbol];
+  const sameSecurity = async (query: string) =>
+    rankListings((await search(query)).filter((l) => l.longname === home.longname && l.quoteType === home.quoteType), currency);
+  yield* await sameSecurity(home.longname);
+  // Lange Fondsnamen findet die Suche nur über die ersten Wörter.
+  yield* await sameSecurity(home.longname.split(/\s+/).slice(0, 4).join(" "));
+  yield home.symbol;
 }
+
+const MAX_LISTINGS = 8;
 
 export class YahooFinanceProvider implements PriceProvider {
   readonly id = "yahoo" as const;
 
+  /** `useDirectory`: Findet Yahoo zu einer ISIN keinen Kurs in Euro, hilft das Verzeichnis OpenFIGI. */
+  constructor(private readonly useDirectory = false) {}
+
   async load(request: QuoteRequest, from: string): Promise<QuoteSeries> {
-    const candidates = request.symbol ? [request.symbol] : await findCandidates(request);
+    const candidates = request.symbol ? [request.symbol] : findCandidates(request, this.useDirectory);
+    const tried = new Set<string>();
     let other: string | null = null;
-    for (const symbol of candidates.slice(0, 4)) {
+    let thin: QuoteSeries | null = null;
+    for await (const symbol of candidates) {
+      if (tried.has(symbol)) continue;
+      if (tried.size >= MAX_LISTINGS) break;
+      tried.add(symbol);
       const series = await this.loadChart(symbol, from).catch((e: unknown) => {
         if (e instanceof QuoteError && e.reason === "not_found") return null;
         throw e;
       });
       if (!series || series.quotes.length === 0) continue;
-      if (series.currency === request.currency) return series;
-      other = series.currency;
+      if (series.currency !== request.currency) other = series.currency;
+      else if (series.quotes.length > 1) return series;
+      // Manche Börsen melden nur den letzten Kurs, ohne Verlauf. Das ist besser als nichts, mehr nicht.
+      else thin ??= series;
     }
+    if (thin) return thin;
+    if (tried.size === 0) throw new QuoteError("not_found", "Yahoo kennt diese ISIN nicht");
     throw new QuoteError("not_found", other ? `Nur Kurse in ${other} gefunden` : "Kein Kurs gefunden");
   }
 
@@ -152,6 +174,12 @@ export class YahooFinanceProvider implements PriceProvider {
     const matches = groupListings(listings, currency);
     // Manchmal kennt die Suche nur die Heimatbörse in fremder Währung. Der offizielle Name führt weiter.
     const home = listings[0]?.longname;
+    if (matches.length === 0 && isIsin(query) && currency === "EUR" && this.useDirectory) {
+      for (const symbol of (await euroSymbolsFor(query)).slice(0, 3)) {
+        matches.push(...groupListings((await search(symbol)).filter((l) => l.symbol === symbol), currency));
+        if (matches.length > 0) break;
+      }
+    }
     if (matches.length === 0 && home) matches.push(...groupListings(await search(home), currency));
     return isIsin(query) ? matches.slice(0, 1).map((m) => ({ ...m, isin: query })) : matches;
   }

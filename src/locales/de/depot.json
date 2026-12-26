@@ -87,7 +87,11 @@
     "gain": "Gewinn",
     "benchmark": "Vergleichswert",
     "noBenchmark": "Ohne Vergleich",
-    "otherBenchmark": "Anderes Wertpapier …"
+    "otherBenchmark": "Anderes Wertpapier …",
+    "clickHint": "Klick auf einen Tag oder zieh über einen Zeitraum, um zu sehen, was sich geändert hat.",
+    "changeNote": "Kurse {{prices}} · Käufe, Verkäufe und Überträge {{flows}}",
+    "changeBookings": "Buchungen",
+    "changePrices": "Kursbewegungen"
   },
   "breakdown": {
     "title": "Woher das Ergebnis kommt",
@@ -96,7 +100,8 @@
     "dividends": "Dividenden",
     "fees": "Gebühren",
     "taxes": "Steuern",
-    "net": "Nach Gebühren und Steuern"
+    "net": "Nach Gebühren und Steuern",
+    "period": "{{from}} bis {{to}}"
   },
   "allocation": {
     "title": "Aufteilung nach Anlageklasse",
@@ -209,11 +214,17 @@
     "chartSummary": "Kursverlauf von {{name}}",
     "bought": "Gekauft",
     "sold": "Verkauft",
-    "lastQuote": "Kurs von {{when}}."
+    "lastQuote": "Kurs von {{when}}.",
+    "noCost": "Zu diesem Wertpapier fehlt der Kaufpreis, deshalb zeigt Klarwert keinen Gewinn. Oft passiert das nach einem Depotübertrag: Lies die Buchungen des alten Depots ein, dann ergänzt Klarwert ihn.",
+    "symbol": "Kurssymbol",
+    "symbolPlaceholder": "z. B. SAP.DE",
+    "symbolHint": "Damit findet Klarwert den Kurs. Ändere es nur, wenn der Kurs fehlt oder nicht stimmt.",
+    "symbolSaved": "Kurs gefunden",
+    "symbolFailed": "Unter {{symbol}} gibt es keinen Kurs. Prüfe die Schreibweise."
   },
   "consent": {
     "title": "Kurse automatisch laden?",
-    "description": "Klarwert fragt dafür Yahoo Finance ab. Yahoo erfährt deine IP-Adresse, welche Wertpapiere du hältst und was du in die Wertpapiersuche eintippst, aber keine Stückzahlen und Beträge. Der Dienst ist kostenlos, sieht automatische Abrufe in seinen Nutzungsbedingungen aber nicht vor und kann ausfallen.",
+    "description": "Klarwert fragt dafür Yahoo Finance ab und schlägt fehlende Kurssymbole im offenen Verzeichnis OpenFIGI nach. Beide erfahren deine IP-Adresse und einzelne Wertpapiere, Yahoo auch, was du in die Wertpapiersuche eintippst. Stückzahlen und Beträge erfährt niemand. Der Abruf ist kostenlos, Yahoo sieht automatische Abrufe in seinen Nutzungsbedingungen aber nicht vor und kann ausfallen.",
     "enable": "Einschalten",
     "later": "Nicht jetzt"
   },
@@ -364,5 +375,13 @@
       "sharpe": "Rendite über 2 % Zinsen im Verhältnis zur Schwankung (Sharpe-Ratio). Über 1 ist gut."
     },
     "limitedDepot": "Der Vergleich beginnt am {{date}} mit deinem Depot. Blende es oben aus, um weiter zurückzublicken."
-  }
+  },
+  "missing": {
+    "title_one": "Für ein Wertpapier fehlt der Kurs",
+    "title_other": "Für {{count}} Wertpapiere fehlt der Kurs",
+    "directory": "Bis dahin zählen sie mit ihrem Kaufpreis. Yahoo findet sie nicht über die ISIN. Im offenen Verzeichnis OpenFIGI steht meist das passende Kurssymbol. Dorthin geht nur die ISIN, keine Stückzahl und kein Betrag.",
+    "manual": "Bis dahin zählen sie mit ihrem Kaufpreis. Klicke auf ein Wertpapier, um das Kurssymbol oder einen Kurs selbst einzutragen.",
+    "lookUp": "Kurssymbole nachschlagen"
+  },
+  "noCost": "Kaufpreis fehlt"
 }

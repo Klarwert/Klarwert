@@ -20,15 +20,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useAssets } from "@/hooks/useAssets";
 import { usePersons } from "@/hooks/usePersons";
 import { useSparzwecke } from "@/hooks/useSparzwecke";
 import { createAsset } from "@/db/repositories/assets";
 import { addValueHistoryEntry } from "@/db/repositories/valueHistory";
+import { suggestAccountName } from "@/lib/accountNames";
 import { parseAmountToCents } from "@/lib/money";
 import { todayIso } from "@/lib/dates";
 import type { AccountType, AssetKind, ValuableType } from "@/db/types";
 import type { AssetCreatePrefill } from "@/stores/uiStore";
 import { toast } from "sonner";
+import { useRescan } from "@/hooks/useRescan";
 import { showErrorToast } from "@/lib/errorToast";
 
 const ACCOUNT_TYPES: AccountType[] = ["giro", "tagesgeld", "kreditkarte", "depot", "darlehen"];
@@ -52,17 +55,21 @@ export function CreateAssetModal({ open, onOpenChange, onCreated, initial }: Cre
   const [kind, setKind] = useState<AssetKind>("account");
   const [accountType, setAccountType] = useState<AccountType>("giro");
   const [valuableType, setValuableType] = useState<ValuableType>("sonstiges");
-  const [name, setName] = useState(initial?.name ?? "");
+  const [ownName, setName] = useState<string | null>(initial?.name ?? null);
+  const { data: assets } = useAssets(true);
   const [iban, setIban] = useState(initial?.iban ?? "");
   const [ownerIds, setOwnerIds] = useState<number[]>([]);
   const [sparzweckId, setSparzweckId] = useState<number | null>(null);
   const [value, setValue] = useState("");
   const [valueDate, setValueDate] = useState(todayIso());
+  const { rescan } = useRescan();
   const [submitting, setSubmitting] = useState(false);
 
   const { data: persons } = usePersons();
   const { data: sparzwecke } = useSparzwecke();
 
+  // Ein Vorschlag wie „TR Depot“ oder „Giro“, der mit der Kontoart mitzieht, bis jemand selbst tippt.
+  const name = ownName ?? (kind === "account" ? suggestAccountName(initial?.provider ?? "", accountType, assets?.map((a) => a.name)) : "");
   const requiresOwnerChoice = (persons?.length ?? 0) > 1;
 
   useEffect(() => {
@@ -75,7 +82,7 @@ export function CreateAssetModal({ open, onOpenChange, onCreated, initial }: Cre
     if (open && initial) {
       setKind(initial.kind ?? "account");
       if (initial.accountType) setAccountType(initial.accountType);
-      setName(initial.name ?? "");
+      setName(initial.name ?? null);
       setIban(initial.iban ?? "");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -89,7 +96,7 @@ export function CreateAssetModal({ open, onOpenChange, onCreated, initial }: Cre
     setKind("account");
     setAccountType("giro");
     setValuableType("sonstiges");
-    setName("");
+    setName(null);
     setIban("");
     setOwnerIds([]);
     setSparzweckId(null);
@@ -122,7 +129,9 @@ export function CreateAssetModal({ open, onOpenChange, onCreated, initial }: Cre
         });
       }
 
-      toast.success(t("create.created", { name: name.trim() }));
+      // Mit der Kontonummer zeigt sich, welche älteren Überweisungen auf dieses Konto gingen.
+      if (kind === "account" && iban.trim()) await rescan(t("create.created", { name: name.trim() }));
+      else toast.success(t("create.created", { name: name.trim() }));
       onCreated(assetId, kind === "account" ? accountType : null);
       reset();
       onOpenChange(false);

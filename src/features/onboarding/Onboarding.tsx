@@ -95,6 +95,8 @@ export function Onboarding() {
             </div>
           </div>
 
+          <p className="-mt-1 text-xs text-subtle">{t("nameHint")}</p>
+
           {extraNames.map((extra, i) => (
             <div className="flex items-center gap-2" key={i}>
               <Input

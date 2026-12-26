@@ -1,6 +1,8 @@
+mod auth;
 mod backups;
 mod bank_login;
 mod database_file;
+mod fints;
 mod http;
 mod instance;
 mod keychain;
@@ -75,11 +77,18 @@ pub fn run() {
             removal::remove_klarwert,
             removal::show_klarwert_program,
             vault::set_api_credential,
-            vault::get_api_credential,
-            vault::vault_get,
-            vault::vault_set,
+            vault::vault_overview,
+            vault::vault_set_enable_banking,
+            vault::vault_set_comdirect,
+            vault::vault_set_session,
             vault::vault_delete,
             http::http_request,
+            fints::fints_banks,
+            fints::fints_open,
+            fints::fints_continue,
+            fints::fints_save,
+            fints::fints_forget,
+            fints::fints_close,
             scalable::scalable_cli,
             bank_login::open_bank_login
         ])

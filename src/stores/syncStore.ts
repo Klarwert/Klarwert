@@ -1,11 +1,26 @@
 import { create } from "zustand";
-import type { TanChallenge } from "@/lib/sync/providers/comdirect";
+import type { SyncProviderId } from "@/db/types";
+import type { FintsChoice } from "@/lib/sync/providers/fints";
+import type { TanChallenge } from "@/lib/sync/types";
 
 export type SyncPrompt =
-  | { kind: "pin"; resolve: (pin: string | null) => void }
+  | { kind: "pin"; bank: string; resolve: (pin: string | null) => void }
+  | { kind: "choice"; what: "method" | "medium"; choices: FintsChoice[]; resolve: (id: string | null) => void }
   | { kind: "tan"; challenge: TanChallenge; resolve: (tan: string | null) => void };
 
+export interface ConnectTarget {
+  provider: SyncProviderId;
+  /** Enable Banking: gewünschte Bank, null = aus der Liste wählen */
+  bankName: string | null;
+  /** Gesetzt, wenn eine abgelaufene Verbindung erneuert wird */
+  connectionId: number | null;
+}
+
 interface SyncState {
+  /** Verbindungen, die gerade neu angemeldet werden sollen, eine nach der anderen */
+  renewals: ConnectTarget[];
+  requestRenewals: (targets: ConnectTarget[]) => void;
+  finishRenewal: () => void;
   /** Verbindungen, die gerade abgerufen werden */
   running: number[];
   /** „Jetzt aktualisieren“ läuft */
@@ -17,6 +32,9 @@ interface SyncState {
 }
 
 export const useSyncStore = create<SyncState>((set) => ({
+  renewals: [],
+  requestRenewals: (renewals) => set({ renewals }),
+  finishRenewal: () => set((s) => ({ renewals: s.renewals.slice(1) })),
   running: [],
   updating: false,
   prompt: null,
@@ -38,6 +56,7 @@ function ask(build: (resolve: (answer: string | null) => void) => SyncPrompt, si
   });
 }
 
-export const askForPin = () => ask((resolve) => ({ kind: "pin", resolve }));
+export const askForPin = (bank: string) => ask((resolve) => ({ kind: "pin", bank, resolve }));
+export const askForChoice = (what: "method" | "medium", choices: FintsChoice[]) => ask((resolve) => ({ kind: "choice", what, choices, resolve }));
 export const askForTan = (challenge: TanChallenge, signal: AbortSignal) =>
   ask((resolve) => ({ kind: "tan", challenge, resolve }), signal);

@@ -4,6 +4,7 @@
 
 // Normalisierung kommt aus der zentralen Utility – importiert für lokale Nutzung und re-exportiert für Abwärtskompatibilität
 import type { MerchantAlias } from "@/db/types";
+import { payeeName } from "@/lib/payeeName";
 import { normalizeCounterparty } from "@/lib/stringNormalization";
 export { normalizeCounterparty } from "@/lib/stringNormalization";
 
@@ -51,7 +52,7 @@ export function extractMerchantFromPaymentProvider(tx: {
 
   // 2. Klarna im Counterparty-Feld (z.B. "Klarna / Zalando", "Klarna AB - Spotify")
   if (cpLower.includes("klarna")) {
-    const slashMatch = cp.match(/klarna(?:\s+ab|\s+bank)?\s*[-/:]\s*([^,*]+)/i);
+    const slashMatch = cp.match(/klarna(?:\s+ab|\s+bank)?\s*[-/:*]\s*([^,*]+)/i);
     if (slashMatch && slashMatch[1].trim().length > 1) {
       const extracted = slashMatch[1].trim();
       if (!PAYMENT_PROVIDER_BLOCKLIST.has(extracted.toLowerCase())) {
@@ -69,17 +70,19 @@ export function extractMerchantFromPaymentProvider(tx: {
     }
   }
 
-  // 4. PayPal und Klarna nennen den Händler meist erst im Verwendungszweck: „… Ihr Einkauf bei Zalando SE“
+  // 4. Viele nennen den Händler erst im Verwendungszweck: „Ihr Einkauf bei Zalando SE“, „Lidl sagt Danke“
   if (isPaymentProvider(cp)) {
-    const shop = tx.purpose?.match(/(?:einkauf|zahlung|bestellung) (?:bei|an)[ :]+([^,;/]{2,60})/i)?.[1].trim();
+    const shop = (tx.purpose?.match(/(?:einkauf|zahlung|bestellung) (?:bei|an)[ :]+([^,;/]{2,60}?)(?= vom \d|[,;/]|$)/i) ?? tx.purpose?.match(/^([^,;/\d]{2,40}?) sagt danke\b/i))?.[1].trim();
     if (shop && !PAYMENT_PROVIDER_BLOCKLIST.has(shop.toLowerCase())) return { merchantName: shop, extractedFrom: "purpose" };
   }
 
   return { merchantName: null, extractedFrom: null };
 }
 
+const PAYMENT_PROVIDERS = /\b(paypal|klarna|verifone|s\. ?payment solutions|payone|concardis|nexi germany|computop|telecash|unzer|worldline|secupay|vr payment|first data|elavon|evo payments)\b/i;
+
 /** Der Name sagt nur, wie bezahlt wurde, nicht wofür. */
-export const isPaymentProvider = (counterparty: string): boolean => /\b(paypal|klarna)\b/i.test(counterparty) || PAYMENT_PROVIDER_BLOCKLIST.has(normalizeCounterparty(counterparty));
+export const isPaymentProvider = (counterparty: string): boolean => PAYMENT_PROVIDERS.test(counterparty) || PAYMENT_PROVIDER_BLOCKLIST.has(normalizeCounterparty(counterparty));
 
 /** Satzzeichen zählen nicht: „H&M“, „H & M“ und „h-m“ sind dasselbe. */
 export const toWords = (normalized: string): string => normalized.replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -134,6 +137,8 @@ interface TargetText {
   raw: string;
   normalized: string;
   words: string;
+  /** Ohne Filialnummer und „sagt Danke“ */
+  core: string;
   trigrams: Set<string>;
 }
 
@@ -142,19 +147,36 @@ export interface MatchTarget {
   purpose: TargetText;
 }
 
+const SHOP_NOISE = /\b(sagt|dankt?e?|vielen dank|filiale|fil)\b|\b\d{2,}\b/g;
+
 /** Kein Verwendungszweck ist länger. Die Grenze hält auch ungünstige Suchmuster schnell. */
 const MAX_REGEX_INPUT = 500;
 
 export function prepareTarget(tx: { counterparty: string; purpose?: string | null }): MatchTarget {
   const text = (raw: string, name = raw): TargetText => {
     const normalized = normalizeCounterparty(name);
-    return { raw: raw.slice(0, MAX_REGEX_INPUT), normalized, words: toWords(normalized), trigrams: getTrigrams(normalized) };
+    return { raw: raw.slice(0, MAX_REGEX_INPUT), normalized, words: toWords(normalized), core: toWords(normalized.replace(SHOP_NOISE, " ")), trigrams: getTrigrams(normalized) };
   };
   return { counterparty: text(tx.counterparty, realCounterparty(tx)), purpose: text(tx.purpose ?? "") };
 }
 
+/** Kartenleser kleiner Läden: „SumUp Beispielcafe“ */
+const TERMINAL = /^(sumup|zettle|izettle|square)[ _*.]+(?=\S)/i;
+
 /** Bei PayPal und Co. der eigentliche Händler, soweit er dabeisteht. */
-export const realCounterparty = (tx: { counterparty: string; purpose?: string | null }) => extractMerchantFromPaymentProvider(tx).merchantName ?? tx.counterparty;
+export const realCounterparty = (tx: { counterparty: string; purpose?: string | null }) => extractMerchantFromPaymentProvider(tx).merchantName ?? payeeName(tx.counterparty).replace(TERMINAL, "");
+
+/** Ab hier ist es nicht mehr der Name: „sagt Danke“, Filial- und Kartennummern, Rechtsformen */
+const AFTER_NAME = /[\s,/]+(?:sagt|dankt|filiale|fil|gmbh|mbh|ag|se|kg|ohg|ug|e\.? ?k|co|ltd|inc|s\.? ?a\.? ?r\.? ?l|\S*\d{2,}\S*)(?![\p{L}]).*$/iu;
+
+/** Vorschlag für einen neuen Händler: „ROSSMANN 1234 MUENCHEN“ wird zu „Rossmann“. */
+export function suggestMerchantName(tx: { counterparty: string; purpose?: string | null }): string {
+  const full = realCounterparty(tx).trim();
+  const name = full.replace(AFTER_NAME, "").replace(/[\s,;:*/-]+$/, "").trim();
+  const short = name.length >= 2 ? name : full;
+  // Banken schreiben gern alles groß. Kurze Wörter bleiben so, das sind meist Abkürzungen („DB“, „HUK“).
+  return short === short.toUpperCase() ? short.replace(/\p{L}{4,}/gu, (word) => word[0] + word.slice(1).toLowerCase()) : short;
+}
 
 const textsOf = (pattern: PreparedPattern, target: MatchTarget) => (pattern.field === "any" ? [target.counterparty, target.purpose] : [target[pattern.field]]);
 
@@ -163,7 +185,7 @@ export function patternScore(pattern: PreparedPattern, target: MatchTarget, insi
   const texts = textsOf(pattern, target);
   switch (pattern.type) {
     case "name_exact":
-      return pattern.words !== "" && texts.some((text) => text.words === pattern.words) ? 0.95 : 0;
+      return pattern.words !== "" && texts.some((text) => text.words === pattern.words || text.core === pattern.words) ? 0.95 : 0;
     case "name_fuzzy":
       if (texts.some((text) => containsName(text.words, pattern.words, insideWords))) return 0.9;
       return texts.some((text) => (insideWords || !EVERYDAY_WORDS.has(text.words)) && isStartOfName(text.words, pattern.words)) ? START_OF_NAME_SCORE : 0;
@@ -172,6 +194,12 @@ export function patternScore(pattern: PreparedPattern, target: MatchTarget, insi
     default:
       return 0;
   }
+}
+
+/** Trifft eines der Muster eines eigenen Händlers diese Buchung? */
+export function matchesAny(patterns: PreparedPattern[], tx: { counterparty: string; purpose?: string | null }): boolean {
+  const target = prepareTarget(tx);
+  return patterns.some((pattern) => patternScore(pattern, target, true) > 0);
 }
 
 /** Tippfehler und Abkürzungen. Aufwendig, deshalb erst, wenn sonst nichts passt. `insideWords` wie bei `patternScore`. */

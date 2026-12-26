@@ -27,7 +27,9 @@ Konten, Depots und Ausgaben an einem Ort, **auf deinem eigenen Rechner**: kein K
 - **Vom Diagramm zur Buchung**: Jeder Balken und jeder Pfad im Geldfluss führt mit einem Klick zu den Buchungen dahinter und zurück
 - **Neue Kontoauszüge von selbst einlesen**, sobald sie im gewählten Ordner liegen
 - Umbuchungen zwischen eigenen Konten und Gespartes von selbst erkennen
-- Verträge und wiederkehrende Zahlungen erkennen, Preisänderungen verfolgen, an Kündigungsfristen erinnern
+- **Kurven, die sich erklären**: Klick auf einen Tag zeigt, ob Kurse, Käufe oder Einzahlungen den Wert verändert haben
+- **Übersicht frei anordnen**: Karten ziehen, verschieben, ausblenden
+- Verträge und wiederkehrende Zahlungen erkennen, getrennt nach Ausgaben und Einnahmen, Preisänderungen verfolgen, an Kündigungsfristen erinnern
 - Sparen nach Zweck (Rente/FIRE, Hauskauf, Kind, Urlaub, Notgroschen …) auswerten
 - Budgets mit Vorschlägen aus deinen bisherigen Ausgaben
 - Steuer-Vorbereitung: Belege nach Themen sortiert und summiert für die Steuererklärung
@@ -55,7 +57,7 @@ Alternativ direkt über [GitHub Releases](../../releases).
 | Scalable Capital | über das offizielle Programm von Scalable | automatisch |
 | Trade Republic und über 60 weitere | Export-Datei, die Anleitung steht in der App | beim Import |
 
-In der App: Pfeil oben rechts (**Neue Daten holen**) → Bank auswählen. Klarwert führt dich durch die Schritte. Wie oft es danach von selbst abruft, stellst du dort ein. War die App zu der Zeit geschlossen, holt sie es beim nächsten Öffnen nach. Zugangsdaten liegen verschlüsselt auf deinem Gerät, deine Banking-PIN speichert Klarwert nie.
+In der App: Pfeil oben rechts (**Neue Daten holen**) → Bank auswählen. Klarwert führt dich durch die Schritte. Wie oft es danach von selbst abruft, stellst du dort ein. War die App zu der Zeit geschlossen, holt sie es beim nächsten Öffnen nach. Zugangsdaten liegen verschlüsselt auf deinem Gerät und lassen sich nicht mehr auslesen, deine Banking-PIN speichert Klarwert nie.
 
 ## Tech-Stack
 

@@ -87,7 +87,11 @@
     "gain": "Gain",
     "benchmark": "Benchmark",
     "noBenchmark": "No benchmark",
-    "otherBenchmark": "Another security …"
+    "otherBenchmark": "Another security …",
+    "clickHint": "Click a day or drag across a period to see what changed.",
+    "changeNote": "Prices {{prices}} · buys, sells and transfers {{flows}}",
+    "changeBookings": "Bookings",
+    "changePrices": "Price moves"
   },
   "breakdown": {
     "title": "Where the result comes from",
@@ -96,7 +100,8 @@
     "dividends": "Dividends",
     "fees": "Fees",
     "taxes": "Taxes",
-    "net": "After fees and taxes"
+    "net": "After fees and taxes",
+    "period": "{{from}} to {{to}}"
   },
   "allocation": {
     "title": "Allocation by asset class",
@@ -209,11 +214,17 @@
     "chartSummary": "Price history of {{name}}",
     "bought": "Bought",
     "sold": "Sold",
-    "lastQuote": "Price from {{when}}."
+    "lastQuote": "Price from {{when}}.",
+    "noCost": "The purchase price is missing, so Klarwert shows no gain. This often happens after a portfolio transfer: import the bookings of the old portfolio and Klarwert fills it in.",
+    "symbol": "Ticker symbol",
+    "symbolPlaceholder": "e.g. SAP.DE",
+    "symbolHint": "Klarwert uses it to find the price. Only change it if the price is missing or wrong.",
+    "symbolSaved": "Price found",
+    "symbolFailed": "No price found for {{symbol}}. Check the spelling."
   },
   "consent": {
     "title": "Load prices automatically?",
-    "description": "Klarwert asks Yahoo Finance for this. Yahoo learns your IP address, which securities you hold and what you type into the security search, but no quantities or amounts. The service is free, but its terms do not provide for automated requests and it can fail.",
+    "description": "Klarwert asks Yahoo Finance for this and looks up missing price symbols in the open directory OpenFIGI. Both learn your IP address and individual securities, Yahoo also learns what you type into the security search. Nobody learns quantities or amounts. The service is free, but Yahoo’s terms do not provide for automated requests and it can fail.",
     "enable": "Turn on",
     "later": "Not now"
   },
@@ -364,5 +375,13 @@
       "sharpe": "Return above 2% interest relative to volatility (Sharpe ratio). Above 1 is good."
     },
     "limitedDepot": "The comparison starts on {{date}} with your portfolio. Hide it above to look further back."
-  }
+  },
+  "missing": {
+    "title_one": "One security has no price",
+    "title_other": "{{count}} securities have no price",
+    "directory": "Until then they count at their purchase price. Yahoo does not find them by ISIN. The open directory OpenFIGI usually lists the right price symbol. Only the ISIN is sent there, no quantity and no amount.",
+    "manual": "Until then they count at their purchase price. Click a security to enter its price symbol or a price yourself.",
+    "lookUp": "Look up price symbols"
+  },
+  "noCost": "No purchase price"
 }

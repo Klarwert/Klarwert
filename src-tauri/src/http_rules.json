@@ -22,5 +22,9 @@
   { "host": "api.comdirect.de", "method": "GET", "path": "/api/brokerage/v3/depots/*/transactions" },
 
   { "host": "query2.finance.yahoo.com", "method": "GET", "path": "/v1/finance/search" },
-  { "host": "query2.finance.yahoo.com", "method": "GET", "path": "/v8/finance/chart/*" }
+  { "host": "query2.finance.yahoo.com", "method": "GET", "path": "/v8/finance/chart/*" },
+
+  { "host": "data.alpaca.markets", "method": "GET", "path": "/v2/stocks/*/bars" },
+
+  { "host": "api.openfigi.com", "method": "POST", "path": "/v3/mapping" }
 ]

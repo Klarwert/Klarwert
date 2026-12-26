@@ -2,10 +2,15 @@ import { getDb } from "@/db/client";
 import { generateRuleForContract } from "@/db/repositories/contracts";
 import type { RecurringPayment } from "@/db/types";
 
-export async function listRecurringPayments(): Promise<RecurringPayment[]> {
+export type RecurringPaymentWithUsage = RecurringPayment & { count: number; last_payment_date: string | null };
+
+export async function listRecurringPayments(): Promise<RecurringPaymentWithUsage[]> {
   const db = await getDb();
-  return db.select<RecurringPayment[]>(
-    "select * from recurring_payments where is_deleted = 0 and is_dismissed = 0 order by detected_at desc",
+  return db.select<RecurringPaymentWithUsage[]>(
+    `select r.*, count(t.id) as count, max(t.booking_date) as last_payment_date
+     from recurring_payments r left join transactions t on t.recurring_payment_id = r.id and t.is_deleted = 0
+     where r.is_deleted = 0 and r.is_dismissed = 0 and r.typical_amount_cents != 0
+     group by r.id order by last_payment_date desc`,
   );
 }
 

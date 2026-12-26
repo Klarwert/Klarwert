@@ -1,72 +1,53 @@
 import { invoke } from "@tauri-apps/api/core";
-import { z } from "zod";
 
 /**
- * Zugangsdaten der Synchronisierung. Der native Teil (vault.rs) legt sie verschlüsselt in einer eigenen
- * Datei ab. Sie stehen nie in der Datenbank, in Backups oder in Logs.
+ * Zugangsdaten zu Banken und Kursanbietern. Sie liegen verschlüsselt beim nativen Teil (src-tauri/src/vault.rs),
+ * nie in der Datenbank, in Sicherungen oder in Protokollen.
+ *
+ * Von hier aus lassen sie sich hinterlegen und löschen, aber nicht mehr auslesen. Benutzt werden sie nur im
+ * nativen Teil, eine Anfrage nennt dafür bloß den Anbieter (`auth` in native.ts).
  */
 
-const VaultSchema = z.object({
-  enableBanking: z.object({ appId: z.string(), privateKeyPem: z.string(), redirectUrl: z.string() }).optional(),
-  comdirect: z.object({ clientId: z.string(), clientSecret: z.string(), username: z.string() }).optional(),
-  /** Verbindungs-ID -> Sitzung bei Enable Banking */
-  sessions: z.record(z.string(), z.string()).default({}),
-});
-
-export type Vault = z.infer<typeof VaultSchema>;
-
-let cache: Vault | null = null;
-let queue: Promise<unknown> = Promise.resolve();
-
-export async function readVault(): Promise<Vault> {
-  if (cache) return cache;
-  const raw = await invoke<string | null>("vault_get");
-  cache = raw ? parseVault(raw) : { sessions: {} };
-  return cache;
+export interface EnableBankingAccess {
+  appId: string;
+  privateKeyPem: string;
+  redirectUrl: string;
 }
 
-/** Unlesbar heißt nicht leer. Sonst würde die nächste Änderung alle Zugangsdaten überschreiben. */
-function parseVault(raw: string): Vault {
-  try {
-    return VaultSchema.parse(JSON.parse(raw));
-  } catch {
-    throw new Error("Die gespeicherten Zugangsdaten sind nicht lesbar. Entferne sie unter Einstellungen → „Verbundene Banken und Depots“ und melde dich neu an.");
-  }
+export interface ComdirectAccess {
+  clientId: string;
+  clientSecret: string;
+  username: string;
 }
 
-/** Änderungen laufen nacheinander, damit sich zwei gleichzeitige nicht überschreiben. */
-export async function updateVault(change: (vault: Vault) => Vault): Promise<void> {
-  const run = queue.then(async () => {
-    const next = change(await readVault());
-    await invoke("vault_set", { value: JSON.stringify(next) });
-    cache = next;
-  });
-  queue = run.catch(() => undefined);
-  await run;
+/** Was hinterlegt ist, ohne Schlüssel und Kennwörter */
+export interface VaultOverview {
+  enableBanking: { appId: string; redirectUrl: string } | null;
+  /** Letzte Stellen der Zugangsnummer, zum Wiedererkennen */
+  comdirect: { usernameEnd: string } | null;
+  /** Enable Banking: Kennung der Freigabe je Verbindung, ohne den Schlüssel nutzlos */
+  sessions: Record<string, string>;
+  alpaca: boolean;
 }
 
-export async function deleteVault(): Promise<void> {
-  await invoke("vault_delete");
-  cache = null;
-}
+export const getVaultOverview = (): Promise<VaultOverview> => invoke<VaultOverview>("vault_overview");
 
-/** Beim Löschen aller Daten: auch der Zugang zum Kursanbieter. */
+export const saveEnableBanking = (access: EnableBankingAccess): Promise<void> => invoke("vault_set_enable_banking", { access });
+
+/** `null` entfernt den Zugang. */
+export const saveComdirect = (access: ComdirectAccess | null): Promise<void> => invoke("vault_set_comdirect", { access });
+
+export const setSession = (connectionId: number, session: string | null): Promise<void> =>
+  invoke("vault_set_session", { connection: String(connectionId), session });
+
+/** Leere Werte entfernen den Zugang. */
+export const saveAlpaca = (key: string, secret: string): Promise<void> => invoke("set_api_credential", { key, secret });
+
+/** Löscht alle Bankzugänge. Der Zugang zum Kursanbieter bleibt. */
+export const deleteVault = (): Promise<void> => invoke("vault_delete");
+
+/** Für das vollständige Zurücksetzen */
 export async function deleteAllSecrets(): Promise<void> {
   await deleteVault();
-  const [key, secret] = await invoke<[string, string]>("get_api_credential");
-  if (key || secret) await invoke("set_api_credential", { key: "", secret: "" });
-}
-
-export async function setSession(connectionId: number, sessionId: string | null): Promise<void> {
-  await updateVault((vault) => {
-    const sessions = { ...vault.sessions };
-    if (sessionId) sessions[String(connectionId)] = sessionId;
-    else delete sessions[String(connectionId)];
-    return { ...vault, sessions };
-  });
-}
-
-/** Nur für Tests. */
-export function __resetVaultCache(): void {
-  cache = null;
+  if ((await getVaultOverview()).alpaca) await saveAlpaca("", "");
 }

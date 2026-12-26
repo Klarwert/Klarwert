@@ -39,8 +39,8 @@ function SaveImageMenu({ chart, period }: { chart: RefObject<HTMLDivElement | nu
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={t("uebersicht:flow.save")} title={t("uebersicht:flow.save")}>
-          <Download className="size-4" />
+        <Button variant="ghost" size="icon" className="size-7 text-subtle hover:text-ink" aria-label={t("uebersicht:flow.save")} title={t("uebersicht:flow.save")}>
+          <Download className="size-3.5" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
@@ -68,8 +68,8 @@ export function MoneyFlowCard({ sources, targets, centerLabel, period }: MoneyFl
         {hasData && (
           <div className="-mr-2 flex">
             <SaveImageMenu chart={small} period={period} />
-            <Button variant="ghost" size="icon" aria-label={t("flow.fullscreen")} title={t("flow.fullscreen")} onClick={() => setOpen(true)}>
-              <Maximize2 className="size-4" />
+            <Button variant="ghost" size="icon" className="size-7 text-subtle hover:text-ink" aria-label={t("flow.fullscreen")} title={t("flow.fullscreen")} onClick={() => setOpen(true)}>
+              <Maximize2 className="size-3.5" />
             </Button>
           </div>
         )}

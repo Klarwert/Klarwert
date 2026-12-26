@@ -65,7 +65,11 @@
     "name": "Name",
     "owner": "Inhaber",
     "defaultSavingsGoal": "Standard-Sparzweck",
-    "noSavingsGoal": "Kein Standard-Sparzweck"
+    "noSavingsGoal": "Kein Standard-Sparzweck",
+    "settlement": "Verrechnungskonto eines Depots",
+    "settlementHint": "Was hier eingezahlt wird, zählt als gespart. Käufe und Verkäufe zählen dann nicht noch einmal.",
+    "saved": "{{name}} gespeichert",
+    "ibanWrong": "Diese IBAN stimmt nicht. Prüfe sie auf Zahlendreher."
   },
   "updateValue": {
     "title": "Wert aktualisieren – {{name}}",
@@ -122,7 +126,9 @@
       "1y": "in einem Jahr",
       "5y": "in fünf Jahren",
       "since": "seit {{date}}"
-    }
+    },
+    "showAll": "Wieder das ganze Vermögen zeigen",
+    "clickHint": "Klick auf die Kurve oder zieh über einen Zeitraum, um zu sehen, was sich geändert hat."
   },
   "unconfirmedBalanceInfo": "Klarwert rechnet den Kontostand aus deinen Buchungen aus und braucht dafür einmal den echten Stand von deiner Bank. Danach stimmt auch dein Vermögen.",
   "setBalance": "Kontostand eintragen",
@@ -134,5 +140,35 @@
     "depots": "Depots",
     "valuables": "Sachwerte",
     "debt": "Schulden"
+  },
+  "shortType": {
+    "giro": "Giro",
+    "tagesgeld": "Tagesgeld",
+    "kreditkarte": "Kreditkarte",
+    "depot": "Depot",
+    "darlehen": "Darlehen",
+    "settlement": "Verrechnung"
+  },
+  "ownAccounts": {
+    "title": "Gehört dieses Konto dir?",
+    "text": "Diese Buchungen laufen auf deinen Namen, aber das Konto dahinter kennt Klarwert noch nicht. Ist es deins, zählen sie als Umbuchung statt als Ausgabe.",
+    "done": "Alles geklärt.",
+    "noPurpose": "Ohne Verwendungszweck",
+    "from": "von {{account}} überwiesen",
+    "to": "auf {{account}} eingegangen",
+    "showAll": "Alle {{count}} Buchungen ansehen",
+    "existing": "Ja, es ist …",
+    "create": "Ja, neues Konto anlegen",
+    "notMine": "Nicht meins",
+    "assigned": "Kontonummer bei {{name}} eingetragen"
+  },
+  "rescan": {
+    "transfers_one": "eine weitere Umbuchung erkannt",
+    "transfers_other": "{{count}} weitere Umbuchungen erkannt",
+    "contracts_one": "ein falscher Vertrag entfernt",
+    "contracts_other": "{{count}} falsche Verträge entfernt",
+    "ibans_one": "eine IBAN ergänzt",
+    "ibans_other": "{{count}} IBANs ergänzt",
+    "nothing": "Alle Buchungen geprüft, nichts Neues gefunden."
   }
 }

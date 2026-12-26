@@ -58,7 +58,14 @@
     "title": "Übersicht anpassen",
     "compare": "Vergleichen mit",
     "period": "Zeitraum davor",
-    "year": "Vorjahr"
+    "year": "Vorjahr",
+    "hint": "Zieh die Karten an ihren Platz oder blende sie aus.",
+    "hidden": "Ausgeblendet",
+    "reset": "Zurücksetzen",
+    "done": "Fertig",
+    "moveBefore": "{{title}} weiter nach vorn",
+    "moveAfter": "{{title}} weiter nach hinten",
+    "hide": "{{title}} ausblenden"
   },
   "outlook": {
     "title": "Noch verfügbar in diesem Monat",
@@ -99,7 +106,8 @@
     "files_other": "{{count}} Dateien warten auf ihr Konto",
     "cancelContract": "{{name}} bis {{date}} kündigen?",
     "bankLogin": "{{name}}: neu anmelden",
-    "bankTan": "{{name}} abrufen, dafür brauchst du eine TAN"
+    "bankTan": "{{name}} abrufen, dafür brauchst du eine TAN",
+    "fullName": "Trag deinen vollen Namen ein, damit Umbuchungen nicht als Ausgaben zählen"
   },
   "depot": {
     "title": "Dein Depot",

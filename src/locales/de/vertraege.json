@@ -9,19 +9,10 @@
     "yearly": "Jährlich",
     "irregular": "Unregelmäßig"
   },
-  "nextDue": "Nächste Fälligkeit",
   "category": "Kategorie",
   "edit": "Vertrag bearbeiten",
   "delete": "Vertrag löschen",
-  "manual": "Manuell angelegt",
-  "count": "{{count}} Verträge",
-  "fixedCosts": "{{amount}} im Monat",
   "search": "Suchen…",
-  "views": {
-    "contracts": "Aktive Verträge",
-    "archive": "Archiv",
-    "recurring": "Wiederkehrende Zahlungen"
-  },
   "status": {
     "detected": "Neu erkannt",
     "confirmed": "Bestätigt",
@@ -31,12 +22,9 @@
     "suggested_ended": "Mögl. beendet"
   },
   "previousAmount": "vorher {{amount}}",
-  "noActive": "Keine aktiven Verträge gefunden.",
-  "noArchive": "Keine archivierten Verträge gefunden.",
-  "noRecurring": "Keine weiteren wiederkehrenden Zahlungen.",
-  "dismiss": "Trennen",
-  "upgrade": "Zu Vertrag hochstufen",
-  "upgraded": "Zu Vertrag hochgestuft",
+  "dismiss": "Ausblenden",
+  "upgrade": "Als Vertrag führen",
+  "upgraded": "Wird jetzt als Vertrag geführt",
   "drawer": {
     "name": "Name",
     "amount": "Betrag ({{currency}})",
@@ -71,7 +59,41 @@
     "nameRequired": "Bitte einen Namen angeben."
   },
   "namePlaceholder": "z. B. Netflix",
-  "info": "Verträge laufen weiter, bis du sie kündigst, zum Beispiel Miete, Handy oder Netflix. Klarwert erkennt sie an regelmäßigen, gleichen Beträgen.\n\nWiederkehrende Zahlungen kommen immer wieder, sind aber kein Vertrag oder schwanken im Betrag, zum Beispiel Tanken.",
+  "info": "Ausgaben: läuft weiter, bis du kündigst, zum Beispiel Miete, Handy oder Netflix.\n\nEinnahmen: kommt regelmäßig, zum Beispiel Gehalt oder Kindergeld.\n\nUnregelmäßig: gleicher Betrag, aber ohne festen Rhythmus.",
   "nextPayment": "nächste Abbuchung {{date}}",
-  "cancelBy": "Kündigen bis {{date}}"
+  "cancelBy": "Kündigen bis {{date}}",
+  "views": {
+    "expenses": "Ausgaben",
+    "income": "Einnahmen",
+    "irregular": "Unregelmäßig",
+    "archive": "Archiv"
+  },
+  "monthlyExpenses": "{{amount}} Ausgaben im Monat",
+  "monthlyIncome": "{{amount}} Einnahmen im Monat",
+  "total": {
+    "expenses": "Feste Ausgaben im Monat",
+    "income": "Feste Einnahmen im Monat"
+  },
+  "perMonth": "{{amount}} im Monat",
+  "perYear": "{{amount}} im Jahr",
+  "each": "ungefähr je Buchung",
+  "nextIncome": "nächster Eingang {{date}}",
+  "lastPayment": "zuletzt {{date}}",
+  "usage_one": "Einmal, am {{date}}",
+  "usage_other": "{{count}} Mal, zuletzt {{date}}",
+  "empty": {
+    "expenses": "Noch keine laufenden Verträge. Klarwert erkennt sie von selbst, sobald sich gleiche Beträge regelmäßig wiederholen.",
+    "income": "Noch keine regelmäßigen Einnahmen wie Gehalt, Miete oder Kindergeld erkannt.",
+    "irregular": "Keine Zahlungen, die sich ohne festen Rhythmus wiederholen.",
+    "archive": "Beendete Verträge landen hier."
+  },
+  "recurring": {
+    "text": "Kommt öfter vor, aber ohne festen Rhythmus.",
+    "hidden": "{{name}} ausgeblendet"
+  },
+  "ownMoney": {
+    "show_one": "Einen Sparplan oder Dauerauftrag an dich selbst zeigen",
+    "show_other": "{{count}} Sparpläne und Daueraufträge an dich selbst zeigen",
+    "info": "Dieses Geld gibst du nicht aus, es liegt danach nur woanders. Deshalb zählt es nicht zu den Verträgen."
+  }
 }

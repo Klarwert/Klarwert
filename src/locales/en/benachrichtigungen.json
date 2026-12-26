@@ -11,13 +11,14 @@
     "importFailed": "Import failed ({{asset}}, {{filename}}): {{error}}",
     "importFailedUnknownError": "unknown error",
     "priceChange": "Price change for {{name}}: {{from}} → {{to}}",
-    "contractEnded": "Contract ended: {{name}}",
+    "contractEnded": "{{name}}: no booking for months. The contract is now in the archive.",
     "sparzweckReached": "Savings goal reached: {{name}} ({{amount}} of {{target}})",
     "contractsDetected_one": "One new contract found",
     "contractsDetected_other": "{{count}} new contracts found",
     "transfersDetected_one": "One possible transfer",
     "transfersDetected_other": "{{count}} possible transfers",
-    "nameHint": "Payment to {{name}}: is this one of your own accounts? Then add its IBAN."
+    "ownAccounts_one": "An account in the name of {{name}} is not in Klarwert yet",
+    "ownAccounts_other": "{{count}} accounts in your name are not in Klarwert yet"
   },
   "osNotificationTitle": "Klarwert Notice"
 }

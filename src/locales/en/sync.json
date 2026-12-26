@@ -37,10 +37,11 @@
     "doneCount_one": "One transaction imported.",
     "doneCount_other": "{{count}} transactions imported.",
     "doneAuto": "From now on Klarwert fetches new transactions by itself.",
-    "doneManual": "comdirect asks for a TAN every time. Klarwert reminds you when it is time again.",
+    "doneManual": "{{name}} asks for PIN and TAN on every update. Klarwert reminds you when it is time again.",
     "savedWithError": "The connection is saved, but the first update failed.",
     "close": "Done",
-    "otherBank": "Bank"
+    "otherBank": "Bank",
+    "renewed": "Signed in again."
   },
   "mapping": {
     "intro": "Your bank shared these accounts. Klarwert creates them or continues an existing account.",
@@ -60,7 +61,7 @@
   "prompt": {
     "continue": "Continue",
     "pin": {
-      "title": "comdirect PIN",
+      "title": "PIN for {{bank}}",
       "description": "Klarwert does not store the PIN. You then confirm the update with a TAN.",
       "label": "PIN"
     },
@@ -72,32 +73,46 @@
     "photo": {
       "title": "Scan the photoTAN",
       "description": "Scan the image with the photoTAN app and enter the TAN it shows.",
-      "label": "TAN",
       "imageAlt": "photoTAN image"
     },
     "sms": {
       "title": "Enter the mobileTAN",
-      "description": "comdirect sent you a TAN by text message.",
-      "label": "TAN"
+      "description": "comdirect sent you a TAN by text message."
     },
     "app": {
       "title": "Enter the TAN",
       "description": "Enter the TAN from your TAN method.",
       "label": "TAN"
+    },
+    "bankTan": {
+      "title": "Enter TAN",
+      "description": "Enter the TAN from your TAN method."
+    },
+    "bankApp": {
+      "title": "Approve in your bank's app",
+      "description": "Open your bank's app and approve the access. Klarwert then continues by itself."
+    },
+    "method": {
+      "title": "Which TAN method?",
+      "description": "Klarwert remembers your choice."
+    },
+    "medium": {
+      "title": "Which device?",
+      "description": "Several devices are registered with your bank for this method."
     }
   },
   "enableBanking": {
     "setup": {
-      "intro": "The connection uses Enable Banking, an EU-supervised account access service. It passes your transactions from the bank to Klarwert. You need your own access there once. It is free for your own accounts and then works for all banks.",
-      "step1": "Register with Enable Banking and create an application under “API applications” in the “Production” environment.",
+      "intro": "The connection runs through Enable Banking, an EU-regulated account access service. It passes your transactions from the bank on to Klarwert. You set up the access once, which takes about ten minutes. It is free for your own accounts and then works for all banks.",
       "open": "Open Enable Banking",
-      "step2": "Enter this address there as the redirect URL:",
-      "step3": "Save the key file (.pem) and activate the application with “Activate by linking accounts”. You sign in to your bank once for that.",
-      "step4": "Choose the key file here:",
       "chooseFile": "Choose file",
       "appId": "Application ID (shown with the application)",
-      "storage": "The key is stored encrypted on this device. It is not part of backups.",
-      "check": "Check access"
+      "storage": "The key is stored encrypted on this device. After that nobody can read it back, not even you. It is not part of backups.",
+      "check": "Check access",
+      "signIn": "Sign in to Enable Banking",
+      "signInText": "Enter your email address. You will receive a link, there is no password. After that the “API applications” page with the form opens.",
+      "form": "Fill in the form",
+      "keyFile": "Choose the key file here"
     },
     "login": {
       "loadingBanks": "Loading banks…",
@@ -113,27 +128,91 @@
       "pasteLabel": "Address of the last page",
       "pasteHint": "After signing in, the browser shows an error page. That is expected: copy its full address from the address bar and paste it here.",
       "finish": "Continue",
-      "redoSetup": "Set up access again"
+      "redoSetup": "Set up access again",
+      "hint": {
+        "c24": "C24 asks for your phone number and your PIN. Then confirm the sign-in in the C24 app."
+      },
+      "renewText": "Banks require a new sign-in every few months. Your accounts, transactions and categories stay as they are.",
+      "retry": "Linked, sign in to {{bank}} again"
+    },
+    "form": {
+      "environment": "Click “Production”. “Sandbox” is preselected, which does not give access to real accounts.",
+      "key": "Leave “Generate in the browser (using SubtleCrypto) and export private key” selected.",
+      "descriptionValue": "View my own accounts in Klarwert",
+      "email": "Your own email address.",
+      "register": "Finally, click this button. If the cookie notice covers it, confirm or close it first. Your browser then downloads a file ending in .pem. This is your key, do not share it.",
+      "optional": "The last four fields may say “(optional)”. For “Production”, Enable Banking usually asks for them anyway. They are not checked as long as you only link your own accounts."
+    },
+    "link": {
+      "title": "Unlock {{bank}} at Enable Banking",
+      "yourBank": "your bank",
+      "open": "Open the “API applications” page at Enable Banking. Your “Klarwert” application is listed there, marked “Inactive” at first.",
+      "choose": "Click “Activate by linking accounts”, or “Link accounts” if the application is already active. Choose “Germany”, then {{bank}}, then “personal” and click “Link”.",
+      "login": "Sign in to {{bank}} and share every account you want to see in Klarwert.",
+      "every": "You need to do this once per bank. Enable Banking only returns accounts that are linked here.",
+      "reminder": "{{bank}} has to be unlocked at Enable Banking first, otherwise no accounts arrive.",
+      "how": "How it works"
     }
   },
   "comdirect": {
-    "intro": "comdirect provides the API credentials for free: search for “comdirect API” under “Verwaltung” in online banking and activate the access.",
-    "clientId": "OAuth client ID",
-    "clientSecret": "OAuth client secret",
+    "intro": "A one-time setup of about two minutes. Access is free.",
+    "clientId": "Client ID",
+    "clientSecret": "Client secret",
     "username": "Access number (Zugangsnummer)",
     "pin": "PIN",
     "pinHint": "Klarwert does not store the PIN and asks for it on every update.",
     "connect": "Sign in",
-    "unlock": "I have signed in at comdirect, remove the block"
+    "unlock": "I have signed in at comdirect, remove the block",
+    "activate": {
+      "title": "Activate developer access at comdirect",
+      "web": "Sign in to comdirect in your browser. The setting is not available in the app.",
+      "path": "Open “Verwaltung” (administration), then “Entwicklerzugang” (developer access).",
+      "toggle": "Activate it. comdirect then shows your API credentials.",
+      "open": "Open comdirect"
+    },
+    "copy": {
+      "title": "Copy the two API credentials here",
+      "hint": "Copy them completely and without spaces. Klarwert stores them encrypted on this device and does not show them again."
+    },
+    "login": {
+      "title": "Sign in with your online banking"
+    },
+    "changeAccess": "Change API credentials",
+    "known": "Access number •••{{end}}. Just enter your PIN."
   },
   "scalable": {
-    "intro": "Scalable offers its own program for this. Klarwert only uses it to read holdings, transactions and cash.",
-    "step1": "1. Install the program in the terminal (macOS and Linux with Homebrew):",
-    "step2": "2. In Scalable, turn on “Agentic Investing” under Profile → Security.",
-    "step3": "3. Sign in from the terminal, read-only:",
+    "intro": "Scalable offers its own small program for this, the “Scalable CLI”. Klarwert only uses it to read holdings, transactions and cash.",
     "check": "Check connection",
     "writable": "The program is signed in without read protection. Klarwert still only reads, but other programs on this device could place orders with it. Better: sign in again with the command above.",
-    "continueAnyway": "Connect anyway"
+    "continueAnyway": "Connect anyway",
+    "renewIntro": "The sign-in of the Scalable program is only valid for a while. Sign in once more, your data in Klarwert stays.",
+    "showAll": "Show all steps",
+    "allow": {
+      "title": "Allow access at Scalable",
+      "web": "Sign in to Scalable in your browser. The phone app does not have this setting.",
+      "path": "Open “Profile”, then “Security”, then “Agentic Investing”.",
+      "toggle": "Switch on “Scalable CLI”. Leave “Scalable MCP” off, Klarwert does not need it.",
+      "confirm": "Tick the box at the bottom (“I understand the associated security risks”).",
+      "open": "Open Scalable in the browser"
+    },
+    "install": {
+      "title": "Install the program",
+      "mac": "On Scalable’s page, under “Assets”, download the file ending in “macos-universal2.pkg” and open it. The installer does the rest.",
+      "windows": "On Scalable’s page, under “Assets”, download the file ending in “windows-x86_64-gnu.zip” and extract it. Then press Windows+R, enter %LOCALAPPDATA%\\Microsoft\\WindowsApps and move scalable-cli.exe into that folder.",
+      "linux": "On Scalable’s page, under “Assets”, download the matching archive (“linux-x86_64” or “linux-aarch64”), extract it and move the file sc to ~/.local/bin or /usr/local/bin.",
+      "open": "Open Scalable downloads"
+    },
+    "brew": {
+      "title": "Prefer Homebrew in the terminal?",
+      "first": "If Homebrew is missing, the terminal says “command not found: brew”. In that case, install it first with the command on"
+    },
+    "login": {
+      "title": "Sign in via the terminal, read-only",
+      "mac": "Open Terminal (⌘ + space, type “Terminal”, Enter), paste this command and press Enter:",
+      "windows": "Open “Terminal” from the start menu, paste this command and press Enter:",
+      "linux": "Open a terminal, paste this command and press Enter:",
+      "after": "Your browser then opens. Sign in to Scalable there and confirm on your phone. Back in Klarwert, click “Check connection”."
+    }
   },
   "list": {
     "empty": "No bank connected yet.",
@@ -168,7 +247,10 @@
     "addTitle": "Another account",
     "addHint": "Connect it, read a file or create it by hand.",
     "credentials": "Credentials",
-    "credentialsHint": "Stored encrypted on this device, never in backups. Klarwert never saves your banking PIN."
+    "credentialsHint": "Encrypted on this device, never in backups. An app password also protects them from other programs.",
+    "credentialsLocked": "Encrypted on this device and only opened with your app password. They are not part of backups.",
+    "credentialsInfo": "Stored keys can only be used and deleted, never shown again. Klarwert can only read with them, transfers and orders are permanently blocked. Klarwert never saves your banking PIN.",
+    "protect": "Set app password"
   },
   "result": {
     "new_one": "One new transaction.",
@@ -186,13 +268,15 @@
     "invalid_credentials": "The provider rejected the credentials. Check them and try again, but no more than twice: too many failed attempts lock the access.",
     "invalid_key": "Enable Banking does not accept this key. Check that the file and the application ID belong to the same application.",
     "app_inactive": "Your Enable Banking application is not activated yet. Click “Activate by linking accounts” there and link your bank.",
-    "no_accounts": "The provider returned no accounts. Select at least one account when signing in.",
+    "no_accounts": "At least one account is missing from this consent. Sign in again and select all accounts.",
     "login_cancelled": "The sign-in was cancelled.",
     "login_failed": "The sign-in did not work. Try again.",
     "tan_timeout": "The approval did not arrive in time. Try again and confirm within a minute.",
     "tan_locked": "Three TAN requests went unanswered. comdirect locks your online banking after the fifth, so Klarwert stops here. Sign in at comdirect once as usual, then remove the block.",
-    "not_installed": "The Scalable program was not found. Install it with the commands above and try again.",
-    "unexpected": "The provider gave an unexpected answer. Try again. If it keeps happening, the message below helps when reporting it to Klarwert."
+    "not_installed": "The Scalable program was not found. Install it as described in step 2 and try again.",
+    "unexpected": "The provider gave an unexpected answer. Try again. If it keeps happening, the message below helps when reporting it to Klarwert.",
+    "accounts_not_linked": "Signing in worked, but Enable Banking does not release the accounts yet. Link them to your application there first, as described below.",
+    "not_registered": "The bank does not accept Klarwert on this route yet."
   },
   "guide": {
     "introAuto": "Klarwert fetches new transactions by itself.",
@@ -242,7 +326,8 @@
       "unknown": "“{{file}}” has no columns for date, ISIN and shares, so Klarwert cannot make sense of it.",
       "empty": "The file contains no purchases, sales or dividends."
     },
-    "shares": "{{shares}} shares"
+    "shares": "{{shares}} shares",
+    "cashName": "Name of the cash account"
   },
   "schedule": {
     "label": "Schedule",
@@ -255,5 +340,28 @@
     "next": "Next time: {{at}}.",
     "catchUp": "If Klarwert was closed or offline, it catches up the next time you open it.",
     "offHint": "Click the arrows at the top right whenever you want new transactions and prices."
+  },
+  "banner": {
+    "expired": "The consent for {{name}} has expired. After signing in again, Klarwert catches up on everything.",
+    "soon_one": "The consent for {{name}} expires tomorrow.",
+    "soon_other": "The consent for {{name}} expires in {{count}} days.",
+    "several": "These consents need a new sign-in: {{names}}.",
+    "later": "Remind me later"
+  },
+  "renew": {
+    "enable_banking": "Your bank’s consent has expired. Sign in once more and it continues.",
+    "scalable": "The sign-in of the Scalable program has expired. One command in the terminal is enough.",
+    "comdirect": "The credentials are missing on this device. Enter them once more.",
+    "fints": "The access is missing on this device. Sign in again once."
+  },
+  "fints": {
+    "offer": "You can also sign in directly with {{bank}}. No service in between, but you enter PIN and TAN on every update.",
+    "choose": "Sign in directly",
+    "intro": "Klarwert talks to {{bank}} directly via FinTS, like other finance programs do. It can only read.",
+    "user": "User name",
+    "userHint": "The same as in your bank's online banking.",
+    "pin": "PIN or password",
+    "pinHint": "Klarwert does not store the PIN and asks for it on every update.",
+    "connect": "Sign in"
   }
 }

@@ -1,6 +1,6 @@
 [package]
 name = "klarwert"
-version = "0.2.1"
+version = "0.2.2"
 description = "Lokale Finanz-App ohne Cloud"
 authors = ["Klarwert"]
 edition = "2021"
@@ -30,6 +30,8 @@ reqwest = { version = "0.13", default-features = false, features = ["rustls-no-p
 rustls = { version = "0.23", default-features = false, features = ["ring"] }
 # Schlüssel ableiten und verpacken. Schon über rustls dabei.
 ring = "0.17"
+base64 = "0.22"
+zeroize = "1"
 # Datenbank verschlüsseln, Sicherungen prüfen. Schon über tauri-plugin-sql dabei.
 sqlx = { version = "0.8", default-features = false, features = ["sqlite", "runtime-tokio"] }
 dirs = "6"

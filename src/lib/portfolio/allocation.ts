@@ -7,15 +7,13 @@ interface AllocationAsset {
   kind: "account" | "valuable";
   account_type: AccountType | null;
   valuable_type: ValuableType | null;
+  is_settlement?: 0 | 1;
 }
 
-export interface WealthAllocation {
-  groups: { group: WealthGroup; cents: number }[];
-  /** Kredite und überzogene Konten, als positiver Betrag */
-  debtCents: number;
-}
+/** Kredite und überzogene Konten. Ein Verrechnungskonto steht nach einem Kauf oft kurz im Minus, das ist keine Schuld. */
+export const isDebt = (asset: AllocationAsset, cents: number) => asset.account_type === "darlehen" || (cents < 0 && !asset.is_settlement);
 
-function groupOf(asset: AllocationAsset): WealthGroup {
+export function groupOf(asset: AllocationAsset): WealthGroup {
   if (asset.kind === "valuable") {
     if (asset.valuable_type === "bargeld") return "cash";
     return asset.valuable_type === "bausparvertrag" ? "savings" : "other";
@@ -33,7 +31,7 @@ export function groupAccounts<T extends AllocationAsset>(assets: T[], balances: 
   const balance = (asset: T) => balances.get(asset.id) ?? 0;
   for (const asset of assets) {
     const kind = groupOf(asset);
-    const group = balance(asset) < 0 || asset.account_type === "darlehen" ? "debt" : asset.account_type === "depot" ? "depots" : kind === "cash" || kind === "savings" ? kind : "valuables";
+    const group = isDebt(asset, balance(asset)) ? "debt" : asset.account_type === "depot" ? "depots" : kind === "cash" || kind === "savings" ? kind : "valuables";
     groups.get(group)?.push(asset);
   }
   return [...groups]
@@ -43,26 +41,4 @@ export function groupAccounts<T extends AllocationAsset>(assets: T[], balances: 
       assets: members.sort((a, b) => Math.abs(balance(b)) - Math.abs(balance(a))),
       cents: members.reduce((sum, asset) => sum + balance(asset), 0),
     }));
-}
-
-/** Worin steckt das Vermögen? Depots werden nach Anlageklassen aufgeteilt, Schulden getrennt gezählt. */
-export function computeWealthAllocation(
-  assets: AllocationAsset[],
-  balances: Map<number, number>,
-  depotClasses: { assetClass: AssetClass; cents: number }[],
-): WealthAllocation {
-  const sums = new Map<WealthGroup, number>();
-  let debtCents = 0;
-  const add = (group: WealthGroup, cents: number) => sums.set(group, (sums.get(group) ?? 0) + cents);
-  for (const asset of assets) {
-    if (asset.account_type === "depot") continue;
-    const cents = balances.get(asset.id) ?? 0;
-    if (cents < 0) debtCents -= cents;
-    else add(groupOf(asset), cents);
-  }
-  for (const c of depotClasses) add(c.assetClass, c.cents);
-  return {
-    groups: [...sums].filter(([, cents]) => cents > 0).map(([group, cents]) => ({ group, cents })).sort((a, b) => b.cents - a.cents),
-    debtCents,
-  };
 }

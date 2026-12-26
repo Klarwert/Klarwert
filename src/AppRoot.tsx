@@ -92,13 +92,17 @@ function CodeFirst({ children }: { children: ReactNode }) {
   return noted === undefined ? <WaitingScreen forKey={false} /> : <RecoveryCodeScreen onDone={() => undefined} />;
 }
 
-/** Nach einem Update einmalig: Die bessere Erkennung gilt auch für Buchungen, die schon da sind. */
+/** Zählt mit jeder besseren Erkennung hoch, dann werden ältere Buchungen einmal neu geprüft. */
+const DETECTION_VERSION = "2";
+
+/** Nach einem Update einmalig: Bessere Erkennung und neue mitgelieferte Händler gelten auch für Buchungen, die schon da sind. */
 async function improveOlderTransactions(): Promise<void> {
   try {
-    if ((await getSetting("detection_version")) === "1") return;
+    const version = `${DETECTION_VERSION}.${await getSetting("merchant_list_version")}`;
+    if ((await getSetting("detection_version")) === version) return;
     await rescanTransfersAndSavings();
     await reevaluateAllRuleBasedTransactions();
-    await setSetting("detection_version", "1");
+    await setSetting("detection_version", version);
     await queryClient.invalidateQueries();
   } catch (e) {
     console.warn("[Umbuchungen] Prüfung älterer Buchungen fehlgeschlagen", e);

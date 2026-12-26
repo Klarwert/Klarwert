@@ -15,12 +15,12 @@
     },
     "birthYear": "Year of birth",
     "aliases": "Also known as",
-    "aliasHint": "If the name looks different on bank statements, for example “Vogel, A.”, add that spelling here. Klarwert then recognises transfers to yourself.",
+    "aliasHint": "Add every spelling that appears on bank statements, such as “Vogel, Anna” or a maiden name. Klarwert then recognises transfers to yourself.\n\nThe number shows how many bookings contain the name.",
     "remove": "Person removed",
     "ownerMatrix": "Who owns which account?",
     "showHidden": "Show hidden accounts too",
     "aliasRemove": "Remove alias {{alias}}",
-    "aliasPlaceholder": "+ Name variant",
+    "aliasPlaceholder": "+ First and last name",
     "addBtn": "Another person",
     "added": "Person added",
     "addError": "Error adding person: {{error}}",
@@ -34,7 +34,14 @@
     "roleLabel": "Adult or child",
     "removeTitle": "Remove {{name}}?",
     "removeText": "Accounts and transactions stay. They then belong to the remaining people only.",
-    "removeConfirm": "Remove"
+    "removeConfirm": "Remove",
+    "aliasTooShort": "Please enter first and last name. A single word would match too many others.",
+    "aliasAdded": "{{alias}} added",
+    "suggestions": "Also the same person?",
+    "matches_zero": "Not found in any booking yet. The name may be spelled differently on your statement.",
+    "matches_one": "Recognised in one booking",
+    "matches_other": "Recognised in {{count}} bookings",
+    "fullNameMissing": "Also add first and last name here, as shown on your statement. Otherwise Klarwert takes transfers to yourself for spending."
   },
   "settingsCategories": {
     "notifications": "Notifications",
@@ -243,20 +250,21 @@
     "providerLabel": "Data provider",
     "apiKeyLabel": "API Key ID",
     "apiSecretLabel": "API Secret Key",
-    "apiKeyStorageNote": "Both keys are stored encrypted on this device, never in backups.",
+    "apiKeyStorageNote": "Both keys are stored encrypted on this device, never in backups. They cannot be shown again.",
     "saveSettings": "Save access",
     "providers": {
       "yahoo": {
         "label": "Yahoo Finance",
         "description": "Free, no sign-up. Yahoo offers no official interface for this and its terms do not provide for automated requests. Loading can fail.",
-        "privacyNote": "Yahoo learns your IP address and which securities you hold, but no quantities, amounts or account data."
+        "privacyNote": "Yahoo learns your IP address and which securities you hold, but no quantities, amounts or account data. If Yahoo has no euro price for an ISIN, Klarwert looks up the price symbol in the open directory OpenFIGI. Only the ISIN is sent there."
       },
       "alpaca": {
         "label": "Alpaca Markets",
         "description": "US prices in dollars. Needs a free Alpaca account and only makes sense if your currency is the US dollar.",
         "privacyNote": "Alpaca learns your IP address and which securities you hold, but no quantities, amounts or account data."
       }
-    }
+    },
+    "apiKeySaved": "Access is set up. To change it, enter both keys again."
   },
   "updateChecker": {
     "autoCheckLabel": "Look for updates automatically",
@@ -307,5 +315,21 @@
     "openFile": "Open file",
     "openHint": "You see what is in the file before it replaces anything.",
     "csvHint": "Each table as its own file, readable in Excel and Numbers. The files are not encrypted."
+  },
+  "transfers": {
+    "title": "Recognise transfers",
+    "text": "Moving money between your own accounts is not spending. Klarwert recognises it most reliably by the IBAN.",
+    "candidates_one": "An account in your name is not in Klarwert yet",
+    "candidates_other": "{{count}} accounts in your name are not in Klarwert yet",
+    "show": "View",
+    "ibanPlaceholder": "Enter IBAN",
+    "ibanWrong": "This IBAN is not valid. Check it for swapped digits.",
+    "ibanSaved": "IBAN saved for {{name}}",
+    "ibanRemoved": "IBAN removed from {{name}}",
+    "checking": "Checking bookings",
+    "rescan": "Check all bookings again",
+    "rescanHint": "This happens automatically after every change to names or IBANs.",
+    "rescanButton": "Check now",
+    "rescanDone": "Bookings checked"
   }
 }

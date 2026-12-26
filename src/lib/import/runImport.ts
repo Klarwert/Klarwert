@@ -1,9 +1,8 @@
 import { ImportError } from "@/lib/errors";
 import { getDb, runInTransaction } from "@/db/client";
 import type Database from "@tauri-apps/plugin-sql";
-import { runPipelineForTransactions } from "@/lib/pipeline";
+import { learnIbans, runPipelineForTransactions } from "@/lib/pipeline";
 import { detectRecurringPatterns } from "@/lib/contractDetection";
-import { detectOwnAccountSuggestions } from "@/lib/ownAccountDetection";
 import { normalizeFingerprint } from "@/db/repositories/transactions";
 import { createImportRecord } from "@/db/repositories/imports";
 import { addValueHistoryEntry, getAnchor } from "@/db/repositories/valueHistory";
@@ -468,8 +467,8 @@ export async function finalizeAccountImport(
 }> {
   onProgress?.("pipeline", 0, 1);
   const pipelineResult = await runPipelineForTransactions(newlyInsertedIds, db);
+  await learnIbans(db);
   await detectRecurringPatterns(assetId, db);
-  await detectOwnAccountSuggestions(db);
   onProgress?.("pipeline", 1, 1);
 
   let balanceUnconfirmed = false;

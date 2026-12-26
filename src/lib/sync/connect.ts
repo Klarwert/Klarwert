@@ -1,5 +1,7 @@
 import { runInTransaction } from "@/db/client";
 import type { AccountType, Asset, SyncProviderId } from "@/db/types";
+import { shortProviderName, suggestAccountName, type NameableType } from "@/lib/accountNames";
+import { saveOwnIban } from "@/lib/ownIban";
 import { createAsset, listAssets } from "@/db/repositories/assets";
 import {
   createBankConnection,
@@ -9,10 +11,10 @@ import {
   renewBankConnection,
   saveConnectionAccounts,
 } from "@/db/repositories/bankConnections";
-import type { ComdirectClient } from "./providers/comdirect";
 import { EnableBankingClient } from "./providers/enableBanking";
-import type { SyncAccount } from "./types";
-import { readVault, setSession, updateVault } from "./vault";
+import { forgetFints } from "./providers/fints";
+import type { BankClient, SyncAccount } from "./types";
+import { getVaultOverview, saveComdirect, setSession } from "./vault";
 
 /** Ergebnis der Anmeldung bei einem Anbieter, bevor der Nutzer seine Konten zuordnet. */
 export interface PendingConnection {
@@ -24,8 +26,8 @@ export interface PendingConnection {
   accounts: SyncAccount[];
   /** Enable Banking: Sitzung, kommt in die verschlüsselte Datei mit den Zugangsdaten */
   sessionId?: string;
-  /** comdirect: noch angemeldeter Zugang für den ersten Abruf */
-  client?: ComdirectClient;
+  /** comdirect und FinTS: noch angemeldeter Zugang für den ersten Abruf */
+  client?: BankClient;
 }
 
 export type AccountChoice =
@@ -42,6 +44,8 @@ export interface AccountOptions {
   choices: Record<string, AccountChoice>;
   /** Klarwert-Konten, die sich zuordnen lassen: noch nicht mit einer anderen Verbindung verknüpft */
   available: Asset[];
+  /** Beim Erneuern: Jedes Konto ist schon zugeordnet, es gibt nichts zu fragen. */
+  complete: boolean;
 }
 
 /** Schlägt je Bankkonto eine Zuordnung vor: gleiche IBAN gewinnt, sonst wird ein neues Konto angelegt. */
@@ -52,6 +56,7 @@ export async function suggestChoices(pending: PendingConnection, connectionId: n
   );
   const known = connectionId === null ? [] : ((await getBankConnection(connectionId))?.accounts ?? []);
 
+  const taken = (await listAssets(true)).map((a) => a.name);
   const choices: Record<string, AccountChoice> = {};
   for (const account of pending.accounts) {
     if (!isSupportedCurrency(account)) {
@@ -66,10 +71,22 @@ export async function suggestChoices(pending: PendingConnection, connectionId: n
     } else if (sameIban) {
       choices[account.externalId] = { mode: "existing", assetId: sameIban.id };
     } else {
-      choices[account.externalId] = { mode: "new", name: account.name, accountType: guessAccountType(account) };
+      const name = suggestName(pending, account, taken);
+      taken.push(name);
+      choices[account.externalId] = { mode: "new", name, accountType: guessAccountType(account) };
     }
   }
-  return { choices, available };
+  const complete = known.length > 0 && pending.accounts.every((a) => known.some((k) => k.external_id === a.externalId));
+  return { choices, available, complete };
+}
+
+/** „C24 Giro“. Mehrere gleiche Konten behalten den Namen der Bank, damit man sie unterscheiden kann. */
+export function suggestName(pending: PendingConnection, account: SyncAccount, taken: string[], type: AccountType = guessAccountType(account)): string {
+  const same = pending.accounts.filter((a) => a.kind === account.kind && guessAccountType(a) === guessAccountType(account));
+  const distinct = same.length > 1 && new Set(same.map((a) => a.name)).size === same.length;
+  if (distinct) return `${shortProviderName(pending.name)} ${account.name}`.slice(0, 60);
+  const label: NameableType = pending.provider === "scalable" && account.kind === "cash" ? "settlement" : type;
+  return suggestAccountName(pending.name, label, taken);
 }
 
 function guessAccountType(account: SyncAccount): AccountType {
@@ -95,13 +112,18 @@ export async function saveConnection(
     for (const account of pending.accounts) {
       const choice = isSupportedCurrency(account) ? (choices[account.externalId] ?? { mode: "skip" }) : { mode: "skip" as const };
       let assetId: number | null = null;
-      if (choice.mode === "existing") assetId = choice.assetId;
+      if (choice.mode === "existing") {
+        assetId = choice.assetId;
+        // An der eigenen IBAN erkennt Klarwert Umbuchungen am sichersten.
+        await saveOwnIban(db, assetId, account.iban);
+      }
       if (choice.mode === "new") {
         assetId = await createAsset({
           name: choice.name.trim() || account.name,
           kind: "account",
           account_type: account.kind === "depot" ? "depot" : choice.accountType,
           iban: account.iban,
+          is_settlement: pending.provider === "scalable" && account.kind === "cash",
           owner_ids: ownerIds,
         });
       }
@@ -118,6 +140,7 @@ export async function saveConnection(
     return target;
   });
   if (pending.sessionId) await setSession(id, pending.sessionId);
+  await pending.client?.remember?.(id);
   return id;
 }
 
@@ -125,15 +148,14 @@ export async function saveConnection(
 export async function disconnect(connectionId: number): Promise<void> {
   const connection = await getBankConnection(connectionId);
   if (!connection) return;
-  const vault = await readVault();
+  const vault = await getVaultOverview();
   const session = vault.sessions[String(connectionId)];
   if (connection.provider === "enable_banking" && vault.enableBanking && session) {
     // Die Freigabe bei der Bank läuft sonst weiter. Schlägt das fehl, läuft sie zum Enddatum aus.
-    await new EnableBankingClient(vault.enableBanking).endSession(session).catch(() => undefined);
+    await new EnableBankingClient().endSession(session).catch(() => undefined);
   }
   await deleteBankConnection(connectionId);
   await setSession(connectionId, null);
-  if (connection.provider === "comdirect") {
-    await updateVault(({ comdirect: _removed, ...rest }) => rest);
-  }
+  if (connection.provider === "comdirect") await saveComdirect(null);
+  if (connection.provider === "fints") await forgetFints(connectionId);
 }

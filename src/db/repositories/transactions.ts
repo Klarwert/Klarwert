@@ -25,12 +25,19 @@ export interface TransactionScope {
   /** Seit diesem Zeitpunkt (UTC) in Klarwert */
   addedSince?: string;
   contractId?: number;
+  recurringPaymentId?: number;
   accountId?: number;
+  tagId?: number;
+  /** Buchungstag von und bis, jeweils einschließlich */
+  from?: string;
+  to?: string;
   ownerId?: number;
   /** Freitext aus der Schnellsuche, sucht wie das Suchfeld */
   text?: string;
   /** Genau dieser Empfänger, Groß- und Kleinschreibung egal */
   counterparty?: string;
+  /** Kontonummer der Gegenseite, ohne Leerzeichen */
+  counterpartyIban?: string;
 }
 
 export interface TransactionFilter {
@@ -51,6 +58,8 @@ export interface TransactionFilter {
   reviewed?: Tristate;
   excludedFromStats?: Tristate;
   uncategorized?: Tristate;
+  /** Käufe, Dividenden und Einzahlungen auf dem Verrechnungskonto */
+  depot?: Tristate;
   quickUnkategorisiert?: boolean;
   quickUngeprueft?: boolean;
   quickTransfers?: boolean;
@@ -130,6 +139,7 @@ function buildWhere(filter: TransactionFilter): { where: string; params: unknown
   for (const [clause, value] of [
     ["t.sparzweck_id = ", scope.savingPurposeId],
     ["t.contract_id = ", scope.contractId],
+    ["t.recurring_payment_id = ", scope.recurringPaymentId],
     ["t.asset_id = ", scope.accountId],
     ["t.created_at >= ", scope.addedSince],
   ] as const) {
@@ -141,15 +151,28 @@ function buildWhere(filter: TransactionFilter): { where: string; params: unknown
     clauses.push(`t.asset_id in (select asset_id from asset_owners where person_id = $${i++})`);
     params.push(scope.ownerId);
   }
+  if (scope.from !== undefined) {
+    clauses.push(`t.booking_date >= $${i++}`);
+    params.push(scope.from);
+  }
+  if (scope.to !== undefined) {
+    clauses.push(`t.booking_date <= $${i++}`);
+    params.push(scope.to);
+  }
   if (scope.counterparty !== undefined) {
     clauses.push(`lower(t.counterparty) = lower($${i++})`);
     params.push(scope.counterparty);
   }
-  if (filter.tagId) {
+  if (scope.counterpartyIban !== undefined) {
+    clauses.push(`replace(upper(json_extract(t.extra_fields_json, '$.recipient_iban')), ' ', '') = $${i++}`);
+    params.push(scope.counterpartyIban);
+  }
+  for (const tagId of [filter.tagId, scope.tagId]) {
+    if (!tagId) continue;
     clauses.push(
       `t.id in (select transaction_id from transaction_tags where tag_id = $${i++})`,
     );
-    params.push(filter.tagId);
+    params.push(tagId);
   }
   if (filter.sparzweckId) {
     clauses.push(`t.sparzweck_id = $${i++}`);
@@ -184,6 +207,9 @@ function buildWhere(filter: TransactionFilter): { where: string; params: unknown
   } else if (filter.uncategorized === "without") {
     clauses.push("t.category_id is not null");
   }
+
+  if (filter.depot === "only") clauses.push("t.depot_kind is not null");
+  else if (filter.depot === "without") clauses.push("t.depot_kind is null");
 
   if (filter.quickUnkategorisiert) clauses.push("t.category_id is null");
   if (filter.quickUngeprueft) clauses.push("t.is_reviewed = 0");
@@ -253,7 +279,7 @@ export async function getTransaction(id: number): Promise<TransactionWithTags | 
   return { ...rows[0], tag_ids: tagRows.map((r) => r.tag_id) };
 }
 
-function normalizeFingerprint(date: string, amountCents: number, counterparty: string): string {
+export function normalizeFingerprint(date: string, amountCents: number, counterparty: string): string {
   return `${date}|${amountCents}|${counterparty.trim().toLowerCase().replace(/\s+/g, " ")}`;
 }
 
@@ -511,5 +537,4 @@ export async function dismissTransferPair(id: number): Promise<void> {
   });
 }
 
-export { normalizeFingerprint };
 export type { TransactionSource };

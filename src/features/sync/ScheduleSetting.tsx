@@ -1,13 +1,15 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { formatTime } from "@/lib/dates";
 import { saveSyncSchedule } from "@/lib/sync/engine";
 import { nextSlot, SYNC_INTERVALS, type SyncInterval, type SyncSchedule } from "@/lib/sync/schedule";
 import { useSyncSchedule } from "./useSync";
 
 /** Montag zuerst */
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 0];
+/** Halbstündlich reicht. Das Zeitfeld des Systems richtet sich nicht nach der Sprache der App. */
+const TIMES = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
 /** Der 4. Januar 1970 war ein Sonntag. */
 const weekdayName = (day: number, language: string) => new Intl.DateTimeFormat(language, { weekday: "long" }).format(new Date(1970, 0, 4 + day));
 
@@ -22,7 +24,7 @@ export function ScheduleSetting() {
     void saveSyncSchedule({ ...schedule, ...next }).then(() => queryClient.invalidateQueries({ queryKey: ["sync-schedule"] }));
 
   const next = nextSlot(schedule, new Date());
-  const nextText = next && new Intl.DateTimeFormat(i18n.language, { weekday: "long", hour: "2-digit", minute: "2-digit" }).format(next);
+  const nextText = next && `${weekdayName(next.getDay(), i18n.language)}, ${formatTime(next)}`;
 
   return (
     <div className="space-y-2">
@@ -55,7 +57,18 @@ export function ScheduleSetting() {
           </Select>
         )}
         {(schedule.interval === "daily" || schedule.interval === "weekly") && (
-          <Input type="time" className="w-[104px]" aria-label={t("schedule.time")} value={schedule.time} onChange={(e) => e.target.value && change({ time: e.target.value })} />
+          <Select value={schedule.time} onValueChange={(time) => change({ time })}>
+            <SelectTrigger className="w-[116px]" aria-label={t("schedule.time")}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="max-h-72">
+              {[...new Set([...TIMES, schedule.time])].sort().map((time) => (
+                <SelectItem key={time} value={time}>
+                  {formatTime(new Date(`2000-01-01T${time}:00`))}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         )}
       </div>
       <p className="text-xs leading-relaxed text-subtle">

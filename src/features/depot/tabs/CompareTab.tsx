@@ -213,6 +213,7 @@ function CompareChart({ dates, rows, nameOf, colorOf }: Names & { dates: string[
   return (
     <LineChart
       labels={axis}
+      dates={shown}
       titles={shown.map((d) => formatDate(d, dateFormat))}
       series={rows.map((r) => ({ name: nameOf(r.key), color: colorOf(r.key), values: thin(r.values) }))}
       label={t("compare.summary", { list: rows.map((r) => `${nameOf(r.key)} ${percent(r.total)}`).join(", ") })}

@@ -19,7 +19,7 @@ const root = resolve(import.meta.dirname, "..");
 const rules = JSON.parse(readFileSync(resolve(root, "src-tauri/src/http_rules.json"), "utf8"));
 
 /** Übersteht einen Neustart von Vite im selben Prozess, sonst sperrt die alte Verbindung die neue aus. */
-const state = (globalThis.__klarwertDevWeb ??= { database: null, vault: null, alpaca: ["", ""], owner: null, lastUse: 0 });
+const state = (globalThis.__klarwertDevWeb ??= { database: null, vault: {}, alpaca: false, owner: null, lastUse: 0 });
 state.protection ??= { password: null, locked: false };
 state.ownBackupFolder ??= null;
 
@@ -203,11 +203,23 @@ const commands = {
   },
   "plugin:fs|read_file": ({ path }) => [...readFileSync(devPath(path))],
   http_request: httpRequest,
-  vault_get: () => (ensureUnlocked(), state.vault),
-  vault_set: ({ value }) => void (state.vault = value),
-  vault_delete: () => void (state.vault = null),
-  get_api_credential: () => (ensureUnlocked(), state.alpaca),
-  set_api_credential: ({ key, secret }) => void (state.alpaca = [key, secret]),
+  // Wie im nativen Teil lassen sich Schlüssel hinterlegen, aber nicht mehr auslesen.
+  vault_overview: () => {
+    ensureUnlocked();
+    const { enableBanking, comdirect, sessions = {} } = state.vault;
+    return {
+      enableBanking: enableBanking ? { appId: enableBanking.appId, redirectUrl: enableBanking.redirectUrl } : null,
+      comdirect: comdirect ? { usernameEnd: comdirect.username.slice(-3) } : null,
+      sessions,
+      alpaca: state.alpaca,
+    };
+  },
+  vault_set_enable_banking: ({ access }) => void (state.vault = { ...state.vault, enableBanking: access }),
+  vault_set_comdirect: ({ access }) => void (state.vault = { ...state.vault, comdirect: access }),
+  vault_set_session: ({ connection, session }) => void (state.vault = { ...state.vault, sessions: { ...state.vault.sessions, [connection]: session ?? undefined } }),
+  vault_delete: () => void (state.vault = {}),
+  set_api_credential: ({ key, secret }) => void (state.alpaca = Boolean(key && secret)),
+  fints_banks: () => [],
 };
 
 /** Läuft im Browser vor der App und ersetzt die Tauri-Schnittstelle. */

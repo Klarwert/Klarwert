@@ -42,6 +42,16 @@ export async function setAssetClass(isin: string, assetClass: AssetClass): Promi
   );
 }
 
+/** Von Hand gewähltes Kurssymbol. Leer: Klarwert sucht beim nächsten Abruf wieder selbst. */
+export async function setSymbol(isin: string, symbol: string, currency: string): Promise<void> {
+  const db = await getDb();
+  await db.execute(
+    `insert into securities (isin, symbol, symbol_currency) values ($1, $2, $3)
+     on conflict (isin) do update set symbol = excluded.symbol, symbol_currency = excluded.symbol_currency, updated_at = datetime('now')`,
+    [isin, symbol || null, symbol ? currency : null],
+  );
+}
+
 /** Ausschüttungen je Stück in der Währung der App, aufsteigend nach Datum. */
 export async function fetchSecurityDividends(isins: string[]): Promise<Map<string, PricePoint[]>> {
   const map = new Map<string, PricePoint[]>();

@@ -1,4 +1,4 @@
-import type { AccountType } from "@/db/types";
+import type { AccountType, DepotKind } from "@/db/types";
 import { daysBetween } from "@/lib/portfolio/performance";
 import { normalizeCounterparty } from "@/lib/stringNormalization";
 
@@ -11,6 +11,8 @@ export interface OwnAccount {
   /** Normalisierte IBAN oder andere Kontokennung */
   identifier: string | null;
   default_sparzweck_id: number | null;
+  /** Verrechnungskonto eines Depots */
+  is_settlement?: 0 | 1;
 }
 
 export interface TransferSide {
@@ -19,6 +21,7 @@ export interface TransferSide {
   purpose: string | null;
   /** IBAN der Gegenseite, falls die Bank sie mitliefert */
   counterpartyIban: string | null;
+  depot_kind?: DepotKind | null;
   account: OwnAccount;
 }
 
@@ -37,18 +40,69 @@ const GENERIC_NAME = new Set(["konto", "giro", "girokonto", "tagesgeld", "tagesg
 
 const words = (text: string) => normalizeCounterparty(text).split(/[^a-z0-9]+/).filter(Boolean);
 
-/** Nur volle Namen zählen: „M. Mustermann“ könnte auch die Schwester sein. */
+/** Nur volle Namen zählen: „M. Mustermann“ könnte auch die Schwester sein. Genau so eingetragen gilt es. */
 export function isOwnName(counterparty: string, ownNames: string[]): boolean {
   const present = words(counterparty);
   return ownNames.some((name) => {
     const own = words(name);
-    if (own.length < 2 || own.some((w) => w.length < 2)) return false;
+    if (own.length < 2) return false;
+    if (own.some((w) => w.length < 2)) return own.join(" ") === present.join(" ");
     return own.every((w) => present.includes(w)) && present.length <= own.length + 4;
   });
 }
 
+/** Ein einzelnes Wort wie „Max“ träfe zu viele andere. */
+export const isFullName = (name: string) => words(name).length >= 2;
+
+export interface NameCount {
+  name: string;
+  count: number;
+}
+
+export const countOwnName = (name: string, counterparties: NameCount[]) =>
+  counterparties.reduce((sum, c) => (isOwnName(c.name, [name]) ? sum + c.count : sum), 0);
+
+const COMPANY = /\b(gmbh|mbh|ag|kg|ug|ohg|se|ek|ev|inc|ltd|shop|store|verein|stiftung|praxis|bank)\b|\d/;
+const MAX_NAME_WORDS = 4;
+
+/** Schreibweisen vom Kontoauszug, die zum Vornamen passen, aber noch nicht eingetragen sind. */
+export function suggestOwnNames(personName: string, known: string[], counterparties: NameCount[]): NameCount[] {
+  const [firstName] = words(personName);
+  if (!firstName || firstName.length < 3) return [];
+  const found = new Map<string, NameCount>();
+  for (const { name, count } of counterparties) {
+    const parts = words(name);
+    if (parts.length < 2 || parts.length > MAX_NAME_WORDS || !parts.includes(firstName) || COMPANY.test(parts.join(" ")) || isOwnName(name, known)) continue;
+    const key = [...parts].sort().join(" ");
+    const entry = found.get(key);
+    found.set(key, { name: entry && entry.count > count ? entry.name : name.trim(), count: (entry?.count ?? 0) + count });
+  }
+  return [...found.values()].filter((f) => f.count >= 2).sort((a, b) => b.count - a.count).slice(0, 4);
+}
+
+/** Kürzel im Kontonamen und der Name, unter dem der Broker auf dem Kontoauszug der Bank steht. */
+const BROKER_ALIASES: [RegExp, RegExp][] = [
+  [/\b(tr|trade republic)\b/, /\btrade republic\b/],
+  [/\bscalable\b/, /\b(scalable|baader bank)\b/],
+  [/\b(zero|finanzen)\b/, /\bfinanzen\b/],
+  [/\b(ibkr|interactive)\b/, /\binteractive brokers\b/],
+];
+
+/** Nennt die Buchung den Broker, zu dem dieses Verrechnungskonto oder Depot gehört? */
+function namesBrokerOf(counterparty: string, account: OwnAccount): boolean {
+  if (account.is_settlement !== 1 && account.account_type !== "depot") return false;
+  const text = normalizeCounterparty(counterparty);
+  const known = BROKER_ALIASES.find(([name]) => name.test(normalizeCounterparty(account.name)));
+  return known ? known[1].test(text) : BROKERS.test(text);
+}
+
+const CASH_MOVEMENT = /\b(einzahlung|auszahlung|deposit|withdrawal|incoming transfer|outgoing transfer)\b/;
+
 function pointsToOwnAccount(side: TransferSide, other: OwnAccount, ownNames: string[]): boolean {
   const text = `${side.counterparty} ${side.purpose ?? ""}`;
+  if (side.depot_kind === "deposit" || side.depot_kind === "withdrawal" || namesBrokerOf(side.counterparty, other)) return true;
+  // Auf ein Verrechnungskonto zahlt nur sein Inhaber ein.
+  if (side.account.is_settlement === 1 && CASH_MOVEMENT.test(normalizeCounterparty(text))) return true;
   if (isOwnName(side.counterparty, ownNames) || TRANSFER_WORDS.test(normalizeCounterparty(text))) return true;
   const present = new Set(words(text));
   return words(other.name).some((w) => w.length >= 3 && !GENERIC_NAME.has(w) && present.has(w));
@@ -72,7 +126,9 @@ export function judgeTransfer(a: TransferSide, b: TransferSide, ownNames: string
   return gap <= WEAK_GAP_DAYS ? "weak" : "no";
 }
 
-export const isSavingAccount = (type: AccountType | null | undefined) => type === "tagesgeld" || type === "depot";
+/** Geld auf Tagesgeld, Depot und dem Verrechnungskonto eines Depots gilt als gespart. */
+export const isSavingAccount = (account: { account_type: string | null; is_settlement?: number } | null | undefined) =>
+  account?.account_type === "tagesgeld" || account?.account_type === "depot" || account?.is_settlement === 1;
 
 export type InvestmentKind = "wertpapieranlage" | "bausparen" | "private_rentenversicherung";
 

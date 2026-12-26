@@ -1,6 +1,7 @@
 import type { AssetClass, DepotPosition, Security } from "@/db/types";
 import { buildHoldings, buildTrades, normalizeSplits, parseShares, shareDelta, SHARE_EPSILON, sortLedger, type LedgerTx, type Trade } from "./ledger";
 import { BENCHMARKS } from "./benchmarks";
+import type { PortfolioHistory } from "./change";
 import {
   addDays,
   computePerformance,
@@ -34,6 +35,8 @@ export interface ReportPosition {
   shares: number;
   costCents: number;
   valueCents: number;
+  /** Kennung beim Kursanbieter */
+  symbol: string | null;
   /** null = kein Kurs bekannt, der Wert entspricht dann dem Einstand */
   priceCents: number | null;
   priceDate: string | null;
@@ -60,11 +63,37 @@ export interface ReturnBreakdown {
   netCents: number;
 }
 
+/** Eine Buchung mit dem Betrag, den sie zu einer Zeile der Aufstellung beiträgt */
+export interface BreakdownItem {
+  tx: LedgerTx;
+  cents: number;
+}
+
+export type BreakdownKey = "dividends" | "fees" | "taxes";
+
+const BREAKDOWN_CENTS: Record<BreakdownKey, (tx: LedgerTx) => number> = {
+  dividends: (tx) => (tx.type === "dividend" ? tx.amountCents + tx.taxCents : 0),
+  fees: (tx) => (tx.type === "fee" ? Math.abs(tx.amountCents) : tx.feeCents),
+  // Steuern auf Zinsen gehören zum Verrechnungskonto, nicht zu den Wertpapieren.
+  taxes: (tx) => (tx.type === "tax" ? (tx.isin ? -tx.amountCents : 0) : tx.type === "interest" ? 0 : tx.taxCents),
+};
+
+/** Aus welchen Buchungen sich Dividenden, Gebühren oder Steuern zusammensetzen, neueste zuerst. */
+export function breakdownItems(transactions: LedgerTx[], key: BreakdownKey, from: string, to: string): BreakdownItem[] {
+  return transactions
+    .filter((tx) => tx.date >= from && tx.date <= to)
+    .map((tx) => ({ tx, cents: BREAKDOWN_CENTS[key](tx) }))
+    .filter((item) => item.cents !== 0)
+    .reverse();
+}
+
 export interface PortfolioReport {
   from: string;
   to: string;
   days: number;
   performance: PerformanceResult;
+  /** Grundlage der Berechnung, um einzelne Tage zu erklären */
+  history: PortfolioHistory;
   breakdown: ReturnBreakdown;
   positions: ReportPosition[];
   classes: { assetClass: AssetClass; cents: number }[];
@@ -106,15 +135,9 @@ const realizedUntil = (txs: LedgerTx[], date: string) =>
   buildHoldings(txs.filter((t) => t.date <= date)).reduce((sum, h) => sum + h.realizedGainCents, 0);
 
 function buildBreakdown(txs: LedgerTx[], performance: PerformanceResult, from: string, to: string): ReturnBreakdown {
-  let fees = 0;
-  let taxes = 0;
-  for (const tx of txs) {
-    if (tx.date < from || tx.date > to) continue;
-    fees += tx.type === "fee" ? Math.abs(tx.amountCents) : tx.feeCents;
-    // Steuern auf Zinsen gehören zum Verrechnungskonto, nicht zu den Wertpapieren.
-    if (tx.type === "tax") taxes += tx.isin ? -tx.amountCents : 0;
-    else if (tx.type !== "interest") taxes += tx.taxCents;
-  }
+  const sum = (key: BreakdownKey) => breakdownItems(txs, key, from, to).reduce((total, item) => total + item.cents, 0);
+  const fees = sum("fees");
+  const taxes = sum("taxes");
   return {
     priceGainCents: performance.gainCents - performance.dividendsCents + fees,
     realizedCents: Math.round(realizedUntil(txs, to) - realizedUntil(txs, addDays(from, -1))),
@@ -126,6 +149,12 @@ function buildBreakdown(txs: LedgerTx[], performance: PerformanceResult, from: s
 }
 
 function buildPositions(input: ReportInput): ReportPosition[] {
+  // Nach einem Übertrag nennt das neue Depot oft keinen Kaufpreis. In den Buchungen des alten steht er noch.
+  const holdings = new Map(buildHoldings(input.transactions).map((h) => [`${h.assetId}:${h.isin}`, h]));
+  const purchasePrice = (p: DepotPosition) => {
+    const holding = holdings.get(`${p.asset_id}:${p.isin}`);
+    return p.purchase_price_cents === 0 && holding && !holding.incomplete && holding.shares > SHARE_EPSILON ? holding.costCents / holding.shares : p.purchase_price_cents;
+  };
   const byIsin = new Map<string, ReportPosition>();
   for (const p of input.positions) {
     const shares = parseShares(p.shares_amount);
@@ -141,6 +170,7 @@ function buildPositions(input: ReportInput): ReportPosition[] {
       shares: 0,
       costCents: 0,
       valueCents: 0,
+      symbol: input.securities.get(p.isin)?.symbol ?? null,
       priceCents: last ? last.cents : null,
       priceDate: last ? last.date : null,
       quotedAt: quotedAt?.slice(0, 10) === last?.date ? (quotedAt ?? null) : null,
@@ -152,8 +182,8 @@ function buildPositions(input: ReportInput): ReportPosition[] {
       assetIds: [],
     };
     entry.shares += shares;
-    entry.costCents += shares * p.purchase_price_cents;
-    entry.valueCents += shares * (last ? last.cents : p.purchase_price_cents);
+    entry.costCents += shares * purchasePrice(p);
+    entry.valueCents += shares * (last ? last.cents : purchasePrice(p));
     entry.assetIds.push(p.asset_id);
     byIsin.set(p.isin, entry);
   }
@@ -208,7 +238,7 @@ export function buildReport(input: ReportInput): PortfolioReport {
   const to = input.today;
   const transactions = sortLedger(input.transactions).filter((t) => t.date <= to);
   const from = periodStart(input.period, to, firstDay(input));
-  const performance = computePerformance({
+  const history: PortfolioHistory = {
     transactions,
     positions: input.positions.map((p) => ({
       assetId: p.asset_id,
@@ -217,10 +247,8 @@ export function buildReport(input: ReportInput): PortfolioReport {
       purchasePriceCents: p.purchase_price_cents,
     })),
     prices: input.prices,
-    from,
-    to,
-    benchmark: input.benchmark,
-  });
+  };
+  const performance = computePerformance({ ...history, from, to, benchmark: input.benchmark });
 
   const positions = buildPositions(input);
   const classes = new Map<AssetClass, number>();
@@ -231,6 +259,7 @@ export function buildReport(input: ReportInput): PortfolioReport {
     to,
     days: daysBetween(from, to),
     performance,
+    history,
     breakdown: buildBreakdown(transactions, performance, from, to),
     positions,
     classes: [...classes].map(([assetClass, cents]) => ({ assetClass, cents })).sort((a, b) => b.cents - a.cents),

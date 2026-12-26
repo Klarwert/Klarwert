@@ -3,14 +3,18 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import i18n from "@/i18n";
+import { loadCalculatorMemory } from "@/lib/calculatorMemory";
 import { RechnerPage } from "./RechnerPage";
 import { pickInputs } from "./useInputs";
 
 vi.mock("@/hooks/usePersons", () => ({ usePersons: () => ({ data: [] }) }));
 
-/** Node bringt ein eigenes, hier leeres localStorage mit. */
-const memory = new Map<string, string>();
-vi.stubGlobal("localStorage", { getItem: (k: string) => memory.get(k) ?? null, setItem: (k: string, v: string) => void memory.set(k, v) });
+const saved = vi.hoisted(() => new Map<string, string>());
+vi.mock("@/db/repositories/settings", () => ({ setSetting: (key: string, value: string) => Promise.resolve(void saved.set(key, value)) }));
+
+/** Speicher der Oberfläche, wie ihn 0.2.1 benutzt hat */
+const old = new Map<string, string>();
+vi.stubGlobal("localStorage", { getItem: (k: string) => old.get(k) ?? null, removeItem: (k: string) => void old.delete(k) });
 
 vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
 
@@ -18,7 +22,9 @@ const page = () => render(<QueryClientProvider client={new QueryClient()}><Toolt
 
 describe("Rechner", () => {
   beforeEach(async () => {
-    memory.clear();
+    old.clear();
+    saved.clear();
+    await loadCalculatorMemory({ calculator_inputs: "", calculator_scenarios: "" });
     await i18n.changeLanguage("de");
   });
 
@@ -45,8 +51,11 @@ describe("Rechner", () => {
     expect(screen.getByText(/Kaufen bringt .* mehr/)).toBeTruthy();
   });
 
-  it("übersteht leere Felder und alte Speicherstände", () => {
-    localStorage.setItem("klarwert_rechner_persistent_inputs", JSON.stringify({ activeTab: "vermietung", rentalPrice: "", propCapitalTax: "26.375", rentalRent: 5 }));
+  it("übersteht leere Felder und holt alte Speicherstände in die Datenbank", async () => {
+    old.set("klarwert_rechner_persistent_inputs", JSON.stringify({ activeTab: "vermietung", rentalPrice: "", propCapitalTax: "26.375", rentalRent: 5 }));
+    await loadCalculatorMemory({ calculator_inputs: "", calculator_scenarios: "" });
+    expect(old.size).toBe(0);
+    expect(saved.get("calculator_inputs")).toContain("vermietung");
     page();
     expect(screen.getByText(/Trage Kaufpreis und Miete ein/)).toBeTruthy();
     expect(pickInputs({ zinTaxRate: "0", text: "a" }, { zinTaxRate: "26.375", text: false })).toEqual({ zinTaxRate: "26,38", text: "a" });

@@ -30,7 +30,7 @@ describe("Trade-Republic-Export", () => {
       ["sell", 0.223214, 458, 100, 0],
       ["dividend", 0, 2178, 0, 780],
     ]);
-    expect(result.cash.map((t) => t.excludeFromStats)).toEqual([true, true, false]);
+    expect(result.cash.map((t) => t.depotKind)).toEqual(["buy", "sell", "dividend"]);
     expect(result.cashTotalCents).toBe(-669 + 458 + 2178);
     expect(result.unknown).toEqual([]);
   });

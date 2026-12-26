@@ -4,7 +4,8 @@ import { resetDatabase } from "@/db/migrate";
 import { createAsset } from "@/db/repositories/assets";
 import { listImportFiles } from "@/db/repositories/importFiles";
 import { setSetting } from "@/db/repositories/settings";
-import { importAndRecord, isValidIban } from "@/lib/import/autoImport";
+import { importAndRecord } from "@/lib/import/autoImport";
+import { isValidIban } from "@/lib/ownIban";
 import { scanImportFolder } from "@/lib/import/importFolder";
 import { createSqliteTestDatabase } from "@/test/sqliteTestDb";
 

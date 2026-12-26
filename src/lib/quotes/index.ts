@@ -1,10 +1,10 @@
-import { invoke } from "@tauri-apps/api/core";
 import { getDb } from "@/db/client";
 import { saveAutoPrices } from "@/db/repositories/depot";
 import { listSecurities, saveDetectedSecurity, saveSecurityDividends } from "@/db/repositories/securities";
 import { getAllSettings, getSetting, setSetting } from "@/db/repositories/settings";
 import { todayIso } from "@/lib/dates";
 import { addDays } from "@/lib/portfolio/performance";
+import { getVaultOverview, saveAlpaca } from "@/lib/sync/vault";
 import { AlpacaProvider } from "./AlpacaProvider";
 import { QuoteError, type PriceProvider, type PriceProviderId, type QuoteFailure, type SecurityMatch } from "./types";
 import { YahooFinanceProvider } from "./YahooFinanceProvider";
@@ -22,11 +22,8 @@ export interface QuoteSettings {
   enabled: boolean;
   providerId: PriceProviderId;
   privacyAccepted: boolean;
-}
-
-export interface AlpacaCredentials {
-  key: string;
-  secret: string;
+  /** Der Abruf darf fehlende Kürzel bei OpenFIGI nachschlagen. Ältere Zustimmungen kannten nur Yahoo. */
+  directoryAccepted: boolean;
 }
 
 export async function getQuoteSettings(): Promise<QuoteSettings> {
@@ -34,35 +31,31 @@ export async function getQuoteSettings(): Promise<QuoteSettings> {
   return {
     enabled: all.quotes_enabled === "1",
     providerId: (all.quotes_provider as PriceProviderId | undefined) ?? "yahoo",
-    privacyAccepted: all.quotes_privacy_accepted === "1",
+    privacyAccepted: all.quotes_privacy_accepted !== "0",
+    directoryAccepted: all.quotes_privacy_accepted === "2",
   };
 }
 
 export async function saveQuoteSettings(settings: QuoteSettings): Promise<void> {
   await setSetting("quotes_enabled", settings.enabled ? "1" : "0");
   await setSetting("quotes_provider", settings.providerId);
-  await setSetting("quotes_privacy_accepted", settings.privacyAccepted ? "1" : "0");
+  await setSetting("quotes_privacy_accepted", settings.directoryAccepted ? "2" : settings.privacyAccepted ? "1" : "0");
 }
 
-/** Liegt verschlüsselt beim nativen Teil und wird nur gelesen, wenn Alpaca auch gewählt ist. */
-export async function getAlpacaCredentials(): Promise<AlpacaCredentials> {
-  const [key, secret] = await invoke<[string, string]>("get_api_credential");
-  if (key && secret) return { key, secret };
-
+/** Ist ein Zugang zu Alpaca hinterlegt? Auslesen lässt er sich nicht mehr. */
+export async function hasAlpacaAccess(): Promise<boolean> {
   // Ganz alte Versionen hatten die Zugangsdaten in der Datenbank.
   const db = await getDb();
   const old = await db.select<{ key: string; value: string }[]>(
     "select key, value from settings where key in ('quotes_alpaca_key', 'quotes_alpaca_secret')",
   );
-  const value = (name: string) => old.find((o) => o.key === name)?.value ?? "";
-  const moved = { key: value("quotes_alpaca_key"), secret: value("quotes_alpaca_secret") };
-  if (moved.key && moved.secret) await saveAlpacaCredentials(moved);
-  if (old.length > 0) await db.execute("delete from settings where key in ('quotes_alpaca_key', 'quotes_alpaca_secret')");
-  return moved;
-}
-
-export async function saveAlpacaCredentials(credentials: AlpacaCredentials): Promise<void> {
-  await invoke("set_api_credential", { key: credentials.key, secret: credentials.secret });
+  if (old.length > 0) {
+    const value = (name: string) => old.find((o) => o.key === name)?.value ?? "";
+    const [key, secret] = [value("quotes_alpaca_key"), value("quotes_alpaca_secret")];
+    if (key && secret && !(await getVaultOverview()).alpaca) await saveAlpaca(key, secret);
+    await db.execute("delete from settings where key in ('quotes_alpaca_key', 'quotes_alpaca_secret')");
+  }
+  return (await getVaultOverview()).alpaca;
 }
 
 // --- Abruf --------------------------------------------------------------------
@@ -142,8 +135,8 @@ async function findTargets(benchmark: string): Promise<Target[]> {
 }
 
 async function createAlpaca(): Promise<AlpacaProvider> {
-  const { key, secret } = await getAlpacaCredentials();
-  return new AlpacaProvider(key, secret);
+  if (!(await hasAlpacaAccess())) throw new QuoteError("unavailable", "Kein Zugang zu Alpaca hinterlegt");
+  return new AlpacaProvider();
 }
 
 let running: Promise<PriceRefreshResult> | null = null;
@@ -162,14 +155,14 @@ async function loadPrices(force: boolean): Promise<PriceRefreshResult> {
   const last = Date.parse(await getSetting("quotes_last_refresh")) || 0;
   if (!force && Date.now() - last < REFRESH_INTERVAL_MS) return { status: "recent", updated: 0, failed: [] };
 
-  const result = await loadTargets(await createProvider(settings.providerId), await findTargets(await getSetting("portfolio_benchmark")));
+  const result = await loadTargets(await createProvider(settings), await findTargets(await getSetting("portfolio_benchmark")));
   if (result.updated > 0 || result.failed.every((f) => f.reason === "not_found")) {
     await setSetting("quotes_last_refresh", new Date().toISOString());
   }
   return result;
 }
 
-const createProvider = async (id: PriceProviderId): Promise<PriceProvider> => (id === "alpaca" ? createAlpaca() : new YahooFinanceProvider());
+const createProvider = async (settings: QuoteSettings): Promise<PriceProvider> => (settings.providerId === "alpaca" ? createAlpaca() : new YahooFinanceProvider(settings.directoryAccepted));
 
 async function loadTargets(provider: PriceProvider, queue: Target[]): Promise<PriceRefreshResult> {
   const currency = await getSetting("currency");
@@ -225,7 +218,7 @@ export async function ensurePrices(securities: { isin: string; name: string }[],
   }
   if (queue.length === 0) return { status: "recent", updated: 0, failed: [] };
   const wanted = queue.map((t) => t.isin);
-  const result = await loadTargets(await createProvider(settings.providerId), queue);
+  const result = await loadTargets(await createProvider(settings), queue);
   for (const isin of wanted) if (!result.failed.some((f) => f.isin === isin)) fetchedAt.set(isin, Date.now());
   return result;
 }
@@ -234,5 +227,5 @@ export async function ensurePrices(securities: { isin: string; name: string }[],
 export async function searchSecurities(query: string): Promise<SecurityMatch[]> {
   const settings = await getQuoteSettings();
   if (!settings.enabled || settings.providerId !== "yahoo") return [];
-  return new YahooFinanceProvider().search(query.trim(), await getSetting("currency"));
+  return new YahooFinanceProvider(settings.directoryAccepted).search(query.trim(), await getSetting("currency"));
 }

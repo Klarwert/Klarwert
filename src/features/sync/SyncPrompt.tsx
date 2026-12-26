@@ -7,16 +7,44 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useSyncStore, type SyncPrompt as Prompt } from "@/stores/syncStore";
 
-/** Fragt PIN und TAN für comdirect ab. Beides bleibt nur im Arbeitsspeicher. */
+type InputPrompt = Exclude<Prompt, { kind: "choice" }>;
+
+/** Fragt PIN, TAN und TAN-Verfahren ab. PIN und TAN bleiben nur im Arbeitsspeicher. */
 export function SyncPrompt() {
   const prompt = useSyncStore((s) => s.prompt);
-  return prompt ? <PromptDialog key={prompt.kind === "pin" ? "pin" : prompt.challenge.type} prompt={prompt} /> : null;
+  if (!prompt) return null;
+  if (prompt.kind === "choice") return <ChoiceDialog prompt={prompt} />;
+  return <InputDialog key={prompt.kind === "pin" ? "pin" : prompt.challenge.type} prompt={prompt} />;
 }
 
-function PromptDialog({ prompt }: { prompt: Prompt }) {
+function ChoiceDialog({ prompt }: { prompt: Extract<Prompt, { kind: "choice" }> }) {
+  const { t } = useTranslation("sync");
+  return (
+    <Dialog open onOpenChange={(open) => !open && prompt.resolve(null)}>
+      <DialogContent className="max-w-[420px]">
+        <DialogHeader>
+          <DialogTitle>{t(`prompt.${prompt.what}.title`)}</DialogTitle>
+          <DialogDescription>{t(`prompt.${prompt.what}.description`)}</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-2">
+          {prompt.choices.map((choice) => (
+            <Button key={choice.id} type="button" variant="outline" className="w-full justify-start" onClick={() => prompt.resolve(choice.id)}>
+              {choice.name}
+            </Button>
+          ))}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function InputDialog({ prompt }: { prompt: InputPrompt }) {
   const { t } = useTranslation(["sync", "app"]);
   const [value, setValue] = useState("");
-  const text = prompt.kind === "pin" ? "pin" : prompt.challenge.type;
+  const challenge = prompt.kind === "tan" ? prompt.challenge : null;
+  const inApp = challenge?.type === "push" || challenge?.type === "bankApp";
+  const image = challenge?.type === "photo" || challenge?.type === "bankTan" ? challenge.challenge : null;
+  const type = challenge?.type ?? "pin";
 
   return (
     <Dialog open onOpenChange={(open) => !open && prompt.resolve(null)}>
@@ -29,26 +57,20 @@ function PromptDialog({ prompt }: { prompt: Prompt }) {
           }}
         >
           <DialogHeader>
-            <DialogTitle>{t(`prompt.${text}.title`)}</DialogTitle>
-            <DialogDescription>{t(`prompt.${text}.description`)}</DialogDescription>
+            <DialogTitle>{prompt.kind === "pin" ? t("prompt.pin.title", { bank: prompt.bank }) : t(`prompt.${prompt.challenge.type}.title`)}</DialogTitle>
+            <DialogDescription className="whitespace-pre-line">{challenge?.text || t(`prompt.${type}.description`)}</DialogDescription>
           </DialogHeader>
 
-          {prompt.kind === "tan" && prompt.challenge.type === "photo" && prompt.challenge.challenge && (
-            <img
-              src={`data:image/png;base64,${prompt.challenge.challenge}`}
-              alt={t("prompt.photo.imageAlt")}
-              className="mx-auto size-56 rounded-control bg-white p-2"
-            />
-          )}
+          {image && <img src={`data:image/png;base64,${image}`} alt={t("prompt.photo.imageAlt")} className="mx-auto size-56 rounded-control bg-white p-2" />}
 
-          {text === "push" ? (
+          {inApp ? (
             <div className="flex items-center justify-center gap-2 py-4 text-sm text-subtle" role="status">
               <Loader2 className="size-4 animate-spin" />
               {t("prompt.push.waiting")}
             </div>
           ) : (
             <div className="space-y-1.5">
-              <Label htmlFor="sync-prompt">{t(`prompt.${text}.label`)}</Label>
+              <Label htmlFor="sync-prompt">{t(prompt.kind === "pin" ? "prompt.pin.label" : "prompt.app.label")}</Label>
               <Input
                 id="sync-prompt"
                 type={prompt.kind === "pin" ? "password" : "text"}
@@ -64,7 +86,7 @@ function PromptDialog({ prompt }: { prompt: Prompt }) {
             <Button type="button" variant="ghost" onClick={() => prompt.resolve(null)}>
               {t("app:common.cancel")}
             </Button>
-            {text !== "push" && (
+            {!inApp && (
               <Button type="submit" disabled={!value.trim()}>
                 {t("prompt.continue")}
               </Button>

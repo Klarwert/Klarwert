@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { Lock, Trash2, Plus, ChevronDown } from "lucide-react";
+import { Lock, Trash2, Plus, ChevronDown, Store } from "lucide-react";
 import { InfoTooltip } from "@/components/InfoTooltip";
 import { Segmented } from "@/components/ui/segmented";
 import { CategorySelect } from "@/components/CategorySelect";
@@ -26,6 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useTranslation } from "react-i18next";
+import { MerchantEditorModal } from "@/features/kategorien/components/MerchantEditorModal";
 import { RuleEditorModal } from "@/features/kategorien/components/RuleEditorModal";
 import { useTags } from "@/hooks/useTags";
 import { useSparzwecke } from "@/hooks/useSparzwecke";
@@ -108,6 +109,7 @@ export function TransactionDrawer({ transaction, onOpenChange, onSaved }: Transa
   const activeCollections = (allCollections ?? []).filter((c: any) => c.is_deleted === 0 && c.status === "active");
   const [newTagName, setNewTagName] = useState("");
   const [ruleEditorOpen, setRuleEditorOpen] = useState(false);
+  const [merchantEditorOpen, setMerchantEditorOpen] = useState(false);
   const [learnDialogState, setLearnDialogState] = useState<{
     original: TransactionWithTags;
     newCategoryId: number;
@@ -160,6 +162,8 @@ export function TransactionDrawer({ transaction, onOpenChange, onSaved }: Transa
 
   if (!transaction) return null;
   const isImported = transaction.source === "import";
+  // Umbuchungen und Depotbuchungen haben keinen Händler, bei „PayPal“ allein wäre es der falsche.
+  const merchantPossible = !!transaction.merchant_id || (kind === "normal" && !transaction.depot_kind && canLearnFrom(transaction));
 
   let extraFields: Record<string, string> = {};
   if (transaction.extra_fields_json) {
@@ -542,17 +546,22 @@ export function TransactionDrawer({ transaction, onOpenChange, onSaved }: Transa
             </div>
           </div>
 
-          <div className="pt-2">
-            <Button
-              variant="outline"
-              className="w-full"
-              onClick={() => setRuleEditorOpen(true)}
-            >
+          <div className="space-y-2 pt-2">
+            {merchantPossible && (
+              <Button variant="outline" className="w-full" onClick={() => setMerchantEditorOpen(true)}>
+                <Store />
+                <span className="truncate">{transaction.merchant_id ? t("drawer.editMerchant", { name: merchantLabel(transaction.merchant_id) }) : t("drawer.createMerchant")}</span>
+              </Button>
+            )}
+            <Button variant="outline" className="w-full" onClick={() => setRuleEditorOpen(true)}>
               {t("drawer.categorization.rule")} {t("app:common.create").toLowerCase()}
             </Button>
           </div>
         </div>
 
+        {merchantEditorOpen && (
+          <MerchantEditorModal merchantId={transaction.merchant_id ?? null} from={transaction} defaultCategoryId={categoryId} onClose={() => setMerchantEditorOpen(false)} />
+        )}
         <RuleEditorModal
           open={ruleEditorOpen}
           rule={null}

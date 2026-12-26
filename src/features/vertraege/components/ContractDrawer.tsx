@@ -181,7 +181,7 @@ export function ContractDrawer({ contract, onOpenChange, onChanged }: ContractDr
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {STATUS_KEYS.filter((s) => isNew ? s === "confirmed" || s === "ended" : s !== "detected").map((s) => (
+                {STATUS_KEYS.filter((s) => s === "confirmed" || s === "ended" || (!isNew && (s === "paused" || s === contract?.status))).map((s) => (
                   <SelectItem key={s} value={s}>
                     {t(`status.${s}`)}
                   </SelectItem>

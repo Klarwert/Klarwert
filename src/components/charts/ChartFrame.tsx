@@ -1,8 +1,8 @@
-import { useState, type KeyboardEvent, type ReactNode } from "react";
+import { useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useElementWidth } from "@/hooks/useElementWidth";
 import { cn } from "@/lib/utils";
 import { chartColor, type ChartColor } from "./colors";
-import { labelStep, niceTicks } from "./scale";
+import { labelStep, LONG_SPAN_DAYS, monthTicks, niceTicks, spanDays } from "./scale";
 
 export interface Geometry {
   x: (index: number) => number;
@@ -40,6 +40,12 @@ interface ChartFrameProps {
   tooltip: (index: number) => TooltipRow[];
   /** Klick oder Eingabetaste auf einem Datenpunkt. side ist die Lage innerhalb des Feldes von 0 bis 1, per Tastatur null. */
   onSelect?: (index: number, side: number | null) => void;
+  /** Zeitachse: Bei langen Zeiträumen steht die Beschriftung dann genau am Monatsanfang. */
+  dates?: string[];
+  /** Klick (from = to) oder Ziehen über einen Zeitraum */
+  onRange?: (from: number, to: number) => void;
+  /** Hervorgehobener Bereich */
+  selection?: [number, number] | null;
   children: (geometry: Geometry) => ReactNode;
 }
 
@@ -48,6 +54,11 @@ const AXIS_HEIGHT = 26;
 /** Der Punkt am Ende der Linie soll nicht angeschnitten werden. */
 const DOT_SPACE = 6;
 const QUIET_LABEL_WIDTH = 110;
+const MONTH_LABEL_WIDTH = 66;
+/** So weit muss eine Beschriftung vom Rand entfernt sein, damit sie nicht abgeschnitten wird. */
+const LABEL_EDGE = 24;
+/** Weniger ist ein Klick mit unruhiger Hand. */
+const MIN_DRAG = 6;
 
 export function Legend({ items }: { items: { name: string; color: ChartColor }[] }) {
   return (
@@ -80,9 +91,10 @@ export function TooltipCard({ title, rows }: { title: string; rows: TooltipRow[]
 }
 
 /** Achsen, Fadenkreuz und Tooltip für Linien- und Balkendiagramme. Bedienbar mit Maus und Pfeiltasten. */
-export function ChartFrame({ labels, titles, values, height, centered = false, zeroBased = false, quiet = false, legend, label, formatAxis, tooltip, onSelect, children }: ChartFrameProps) {
+export function ChartFrame({ labels, titles, values, height, centered = false, zeroBased = false, quiet = false, legend, label, formatAxis, tooltip, onSelect, dates, onRange, selection, children }: ChartFrameProps) {
   const { ref, width } = useElementWidth<HTMLDivElement>();
   const [active, setActive] = useState<number | null>(null);
+  const [drag, setDrag] = useState<{ index: number; clientX: number } | null>(null);
 
   const min = values.length > 0 ? Math.min(...bounds(values, zeroBased)) : 0;
   const max = values.length > 0 ? Math.max(...bounds(values, zeroBased)) : 1;
@@ -102,17 +114,22 @@ export function ChartFrame({ labels, titles, values, height, centered = false, z
   const every = labelStep(labels, right - left);
   // Nicht am Rand beginnen: Die erste Beschriftung ragte sonst in die zweite.
   const labelStart = every > 1 ? Math.floor(every / 2) : 0;
+  const byMonth = !quiet && dates !== undefined && spanDays(dates) > LONG_SPAN_DAYS;
   const labelled = quiet
     ? spread(count, Math.floor(width / QUIET_LABEL_WIDTH))
-    : labels
+    : byMonth
+      ? monthTicks(dates, Math.floor((right - left) / MONTH_LABEL_WIDTH)).filter((i) => i * band >= LABEL_EDGE)
+      : labels
         .map((_, i) => i)
         .filter((i) => i % every === labelStart)
         // Bei Tageswerten fallen zwei Stellen leicht in denselben Monat.
         .filter((i, n, all) => n === 0 || labels[i] !== labels[all[n - 1]]);
   /** Am Rand nach innen ausgerichtet, sonst wäre die Beschriftung abgeschnitten. */
-  const anchor = (i: number) => (centered || (every > 1 && !quiet) ? "middle" : i === 0 ? "start" : i === count - 1 ? "end" : "middle");
+  const anchor = (i: number) => (centered || byMonth || (every > 1 && !quiet) ? "middle" : i === 0 ? "start" : i === count - 1 ? "end" : "middle");
   // Ein kürzeres Diagramm darf keinen Datenpunkt markieren, den es nicht mehr gibt.
   const shown = active !== null && active < count ? active : null;
+
+  const marked: [number, number] | null | undefined = drag && shown !== null ? [Math.min(drag.index, shown), Math.max(drag.index, shown)] : selection;
 
   function locate(event: { clientX: number; currentTarget: SVGSVGElement }): { index: number; side: number } {
     const position = (event.clientX - event.currentTarget.getBoundingClientRect().left - left) / band;
@@ -120,10 +137,20 @@ export function ChartFrame({ labels, titles, values, height, centered = false, z
     return { index, side: position - index + (centered ? 0 : 0.5) };
   }
 
+  function finishDrag(event: PointerEvent<SVGSVGElement>) {
+    if (!drag) return;
+    const end = Math.abs(event.clientX - drag.clientX) < MIN_DRAG ? drag.index : locate(event).index;
+    setDrag(null);
+    onRange?.(Math.min(drag.index, end), Math.max(drag.index, end));
+  }
+
   function handleKey(event: KeyboardEvent) {
     const direction = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
     if (event.key === "Escape") setActive(null);
-    if (event.key === "Enter" && shown !== null) onSelect?.(shown, null);
+    if (event.key === "Enter" && shown !== null) {
+      onSelect?.(shown, null);
+      onRange?.(shown, shown);
+    }
     if (!direction) return;
     event.preventDefault();
     setActive((current) => Math.min(count - 1, Math.max(0, (current ?? count - 1) + (current === null ? 0 : direction))));
@@ -140,16 +167,26 @@ export function ChartFrame({ labels, titles, values, height, centered = false, z
             role="img"
             aria-label={label}
             tabIndex={0}
-            className={cn("block touch-pan-y rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40", onSelect && "cursor-pointer")}
+            className={cn("block touch-pan-y rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/40", (onSelect || onRange) && "cursor-pointer select-none")}
             onPointerMove={(event) => setActive(locate(event).index)}
             onClick={(event) => {
               const { index, side } = locate(event);
               onSelect?.(index, side);
             }}
+            onPointerDown={(event) => {
+              if (!onRange || event.button !== 0) return;
+              setDrag({ index: locate(event).index, clientX: event.clientX });
+              event.currentTarget.setPointerCapture(event.pointerId);
+            }}
+            onPointerUp={finishDrag}
+            onPointerCancel={() => setDrag(null)}
             onPointerLeave={() => setActive(null)}
             onBlur={() => setActive(null)}
             onKeyDown={handleKey}
           >
+            {marked && (
+              <rect x={x(marked[0]) - 1} y={TOP} width={x(marked[1]) - x(marked[0]) + 2} height={bottom - TOP} rx={2} fill="rgb(var(--brand))" opacity={marked[0] === marked[1] ? 0.6 : 0.14} />
+            )}
             {ticks.map((tick, i) => (
               <g key={tick}>
                 <line x1={left} x2={right} y1={y(tick)} y2={y(tick)} stroke="rgb(var(--line))" strokeWidth={1} strokeDasharray={tick === 0 ? undefined : "2 4"} />

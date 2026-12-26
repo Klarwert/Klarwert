@@ -2,7 +2,7 @@ import { runInTransaction } from "@/db/client";
 import { getSetting, setSetting } from "@/db/repositories/settings";
 
 /** Hochzählen, wenn sich die Listen hier ändern. Dann übernimmt der nächste Start sie einmal. */
-const VERSION = "3";
+const VERSION = "4";
 
 /**
  * Bekannte Händler, die jede Installation mitbringt, je Kategorie (`template_key`): Name und weitere
@@ -123,7 +123,7 @@ const MERCHANTS: Record<string, string[]> = {
     "Sixt", "=TIER|tier mobility", "=Lime|lime ride", "=VOI|voi technology", "nextbike", "cambio CarSharing", "stadtmobil", "teilAuto",
     "BVG|berliner verkehrsbetriebe", "HVV|hamburger hochbahn", "MVG|muenchner verkehrsgesellschaft", "MVV", "VBB", "RMV|rhein-main-verkehrsverbund", "VRR", "VRS",
     "KVB|koelner verkehrs-betriebe", "Rheinbahn", "VVS", "SSB|stuttgarter strassenbahnen", "VGN", "VGF", "üstra", "LVB", "DVB|dresdner verkehrsbetriebe",
-    "Deutschlandticket", "Rhein-Neckar-Verkehr|rnv", "VRN", "VVO", "Mitteldeutscher Verkehrsverbund", "HEAG mobilo", "DSW21", "BOGESTRA", "Ruhrbahn", "moBiel",
+    "Deutschlandticket", "MOPLA|mopla solutions", "Rhein-Neckar-Verkehr|rnv", "VRN", "VVO", "Mitteldeutscher Verkehrsverbund", "HEAG mobilo", "DSW21", "BOGESTRA", "Ruhrbahn", "moBiel",
     "Karlsruher Verkehrsverbund|kvv", "Bremer Straßenbahn|bsag", "metronom Eisenbahn", "MOIA", "Europcar", "=Hertz|hertz autovermietung",
     "=Avis|avis autovermietung|avis budget", "Enterprise Rent-A-Car|enterprise autovermietung", "Buchbinder Rent-a-Car", "STARCAR", "billiger-mietwagen.de",
     "BlaBlaCar", "=Dott|emtransit", "Swapfiets", "Call a Bike", "Donkey Republic", "Getaround", "Flinkster", "Jelbi", "Wiener Linien",

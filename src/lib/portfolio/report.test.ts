@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { DepotPosition, Security } from "@/db/types";
-import { computeWealthAllocation } from "./allocation";
+import { explainChange } from "./change";
 import type { LedgerTx } from "./ledger";
-import { annualized, buildReport, type ReportInput } from "./report";
+import { annualized, breakdownItems, buildReport, type ReportInput } from "./report";
 
 const position = (assetId: number, isin: string, shares: string, purchase: number) =>
   ({ id: assetId, asset_id: assetId, isin, name: isin, shares_amount: shares, purchase_price_cents: purchase }) as DepotPosition;
@@ -64,19 +64,68 @@ it("rechnet Renditen erst ab einem Jahr auf ein Jahr um", () => {
   expect(annualized(0.21, 730)).toBeCloseTo(0.1, 3);
 });
 
-describe("computeWealthAllocation", () => {
-  const asset = (id: number, account_type: string | null, valuable_type: string | null = null) =>
-    ({ id, kind: account_type ? "account" : "valuable", account_type, valuable_type }) as Parameters<typeof computeWealthAllocation>[0][number];
+describe("Depotübertrag", () => {
+  // Ausgang am 13., Eingang erst am 15.: dazwischen gehören die Stücke keinem Depot, dir aber schon.
+  const moved: ReportInput = {
+    ...base,
+    today: "2026-07-20",
+    positions: [position(2, "ETF", "10", 0)],
+    prices: new Map([["ETF", [{ date: "2026-01-02", cents: 10_000 }, { date: "2026-07-14", cents: 11_000 }]]]),
+    transactions: [
+      tx("2026-01-02", "buy", 10, -101_000, { feeCents: 1_000 }),
+      tx("2026-07-13", "transfer_out", 10, 100_000),
+      tx("2026-07-15", "transfer_in", 10, 0, { assetId: 2 }),
+    ],
+  };
 
-  it("teilt Depots nach Anlageklassen auf und zählt Schulden getrennt", () => {
-    const result = computeWealthAllocation(
-      [asset(1, "giro"), asset(2, "tagesgeld"), asset(3, "depot"), asset(4, "kreditkarte"), asset(5, null, "bargeld")],
-      new Map([[1, 1_000], [2, 5_000], [3, 99_999], [4, -300], [5, 50]]),
-      [{ assetClass: "etf", cents: 8_000 }],
-    );
-    expect(result).toEqual({
-      groups: [{ group: "etf", cents: 8_000 }, { group: "savings", cents: 5_000 }, { group: "cash", cents: 1_050 }],
-      debtCents: 300,
-    });
+  it("lässt den Wert nicht einbrechen und zählt nicht als Ein- oder Auszahlung", () => {
+    const { points, gainCents } = buildReport(moved).performance;
+    const on = (date: string) => points.find((p) => p.date === date);
+    expect(on("2026-07-13")).toMatchObject({ valueCents: 100_000, investedCents: 101_000 });
+    expect(on("2026-07-14")).toMatchObject({ valueCents: 110_000, investedCents: 101_000 });
+    expect(on("2026-07-16")).toMatchObject({ valueCents: 110_000, investedCents: 101_000 });
+    expect(gainCents).toBe(9_000);
+  });
+
+  it("nimmt Kaufpreis und Kaufdatum mit ins neue Depot", () => {
+    expect(buildReport(moved).positions[0]).toMatchObject({ costCents: 101_000, valueCents: 110_000, gainCents: 9_000 });
+  });
+
+  it("einzeln betrachtet verlässt das Papier das alte Depot", () => {
+    const old = buildReport({ ...moved, positions: [], transactions: moved.transactions.filter((t) => t.assetId === 1) });
+    expect(old.performance.endValueCents).toBe(0);
+  });
+});
+
+describe("Nachvollziehen", () => {
+  const input: ReportInput = {
+    ...base,
+    today: "2026-03-10",
+    positions: [position(1, "ETF", "12", 10_000), position(1, "AKTIE", "2", 5_000)],
+    prices: new Map([
+      ["ETF", [{ date: "2026-01-02", cents: 10_000 }, { date: "2026-02-02", cents: 11_000 }, { date: "2026-03-02", cents: 12_000 }]],
+      ["AKTIE", [{ date: "2026-01-02", cents: 5_000 }, { date: "2026-02-02", cents: 4_000 }]],
+    ]),
+    transactions: [
+      tx("2026-01-02", "buy", 10, -100_000),
+      tx("2026-01-02", "buy", 2, -10_000, { isin: "AKTIE", name: "AKTIE" }),
+      tx("2026-02-02", "buy", 2, -22_100, { feeCents: 100 }),
+      tx("2026-03-05", "fee", 0, -250, { isin: null }),
+    ],
+  };
+
+  it("teilt die Änderung eines Tages in Kurse und Buchungen auf", () => {
+    const { history } = buildReport(input);
+    const change = explainChange(history, "2026-02-02", "2026-02-02", () => undefined);
+    expect(change).toMatchObject({ valueChangeCents: 30_000, priceCents: 8_000, flowCents: 22_000 });
+    expect(change.securities.map((s) => [s.isin, s.priceCents])).toEqual([["ETF", 10_000], ["AKTIE", -2_000]]);
+    expect(change.bookings).toHaveLength(1);
+  });
+
+  it("nennt zu den Gebühren jede einzelne Buchung", () => {
+    const { breakdown, history, from, to } = buildReport(input);
+    const items = breakdownItems(history.transactions, "fees", from, to);
+    expect(items.map((i) => [i.tx.date, i.cents])).toEqual([["2026-03-05", 250], ["2026-02-02", 100]]);
+    expect(breakdown.feesCents).toBe(350);
   });
 });

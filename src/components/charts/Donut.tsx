@@ -18,8 +18,9 @@ const LENGTH = 2 * Math.PI * RADIUS;
 const GAP = 3;
 
 /** Aufteilung eines Ganzen. Name, Betrag und Anteil stehen daneben, die Farbe ist nie die einzige Information. */
-export function Donut({ items, centerLabel, className }: { items: DonutItem[]; centerLabel: string; className?: string }) {
-  const [active, setActive] = useState<string | null>(null);
+export function Donut({ items, centerLabel, className, selected = null }: { items: DonutItem[]; centerLabel: string; className?: string; /** Danach ist gerade gefiltert */ selected?: string | null }) {
+  const [hovered, setActive] = useState<string | null>(null);
+  const active = hovered ?? selected;
   const total = items.reduce((sum, i) => sum + Math.max(0, i.cents), 0);
   if (total <= 0) return null;
 
@@ -79,7 +80,7 @@ export function Donut({ items, centerLabel, className }: { items: DonutItem[]; c
           return (
             <li key={arc.key} onPointerEnter={() => setActive(arc.key)} onPointerLeave={() => setActive(null)}>
               {arc.onClick ? (
-                <button type="button" className={cn(style, "hover:bg-fill")} onClick={arc.onClick}>
+                <button type="button" aria-pressed={selected === null ? undefined : selected === arc.key} className={cn(style, "hover:bg-fill")} onClick={arc.onClick}>
                   {content}
                 </button>
               ) : (

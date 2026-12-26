@@ -11,13 +11,13 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { showErrorToast } from "@/lib/errorToast";
 import {
-  getAlpacaCredentials,
   getQuoteSettings,
-  saveAlpacaCredentials,
+  hasAlpacaAccess,
   saveQuoteSettings,
   type PriceProviderId,
   type QuoteSettings as Settings,
 } from "@/lib/quotes";
+import { saveAlpaca } from "@/lib/sync/vault";
 
 const PROVIDERS = ["yahoo", "alpaca"] as const satisfies PriceProviderId[];
 
@@ -76,7 +76,7 @@ export function QuoteSettings() {
         description={t(`quoteSettings.providers.${provider}.privacyNote`)}
         confirmLabel={t("quoteSettings.acceptAndEnable")}
         cancelLabel={t("quoteSettings.cancel")}
-        onConfirm={() => void save({ enabled: true, privacyAccepted: true })}
+        onConfirm={() => void save({ enabled: true, privacyAccepted: true, directoryAccepted: provider === "yahoo" })}
       />
     </SettingsGroup>
   );
@@ -86,20 +86,18 @@ function AlpacaForm() {
   const { t } = useTranslation("profil");
   const [key, setKey] = useState("");
   const [secret, setSecret] = useState("");
+  const [saved, setSaved] = useState(false);
 
   useEffect(() => {
-    getAlpacaCredentials().then(
-      (saved) => {
-        setKey(saved.key);
-        setSecret(saved.secret);
-      },
-      (e: unknown) => showErrorToast(e instanceof Error ? e : String(e)),
-    );
+    hasAlpacaAccess().then(setSaved, (e: unknown) => showErrorToast(e instanceof Error ? e : String(e)));
   }, []);
 
   async function handleSave() {
     try {
-      await saveAlpacaCredentials({ key: key.trim(), secret: secret.trim() });
+      await saveAlpaca(key.trim(), secret.trim());
+      setKey("");
+      setSecret("");
+      setSaved(true);
       toast.success(t("quoteSettings.settingsSavedToast"));
     } catch (e) {
       showErrorToast(e instanceof Error ? e : String(e));
@@ -108,6 +106,7 @@ function AlpacaForm() {
 
   return (
     <div className="max-w-sm space-y-3 py-4">
+      {saved && <p className="text-sm text-ink">{t("quoteSettings.apiKeySaved")}</p>}
       <div className="space-y-1.5">
         <Label htmlFor="alpaca-key">{t("quoteSettings.apiKeyLabel")}</Label>
         <Input id="alpaca-key" value={key} autoComplete="off" onChange={(e) => setKey(e.target.value)} />

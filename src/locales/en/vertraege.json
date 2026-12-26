@@ -9,19 +9,10 @@
     "yearly": "Yearly",
     "irregular": "Irregular"
   },
-  "nextDue": "Next due",
   "category": "Category",
   "edit": "Edit contract",
   "delete": "Delete contract",
-  "manual": "Manually added",
-  "count": "{{count}} contracts",
-  "fixedCosts": "{{amount}} per month",
   "search": "Search…",
-  "views": {
-    "contracts": "Active contracts",
-    "archive": "Archive",
-    "recurring": "Recurring payments"
-  },
   "status": {
     "detected": "Newly detected",
     "confirmed": "Confirmed",
@@ -31,12 +22,9 @@
     "suggested_ended": "Possibly ended"
   },
   "previousAmount": "previously {{amount}}",
-  "noActive": "No active contracts found.",
-  "noArchive": "No archived contracts found.",
-  "noRecurring": "No further recurring payments.",
-  "dismiss": "Dismiss",
-  "upgrade": "Upgrade to contract",
-  "upgraded": "Upgraded to contract",
+  "dismiss": "Hide",
+  "upgrade": "Treat as contract",
+  "upgraded": "Now treated as a contract",
   "drawer": {
     "name": "Name",
     "amount": "Amount ({{currency}})",
@@ -71,7 +59,41 @@
     "nameRequired": "Please enter a name."
   },
   "namePlaceholder": "e.g. Netflix",
-  "info": "Contracts keep running until you cancel them, such as rent, mobile phone or Netflix. Klarwert recognises them by regular, equal amounts.\n\nRecurring payments come again and again but are not a contract or vary in amount, such as fuel.",
+  "info": "Expenses: keep running until you cancel, such as rent, phone or Netflix.\n\nIncome: arrives regularly, such as salary or child benefit.\n\nIrregular: same amount but no fixed rhythm.",
   "nextPayment": "next payment {{date}}",
-  "cancelBy": "Cancel by {{date}}"
+  "cancelBy": "Cancel by {{date}}",
+  "views": {
+    "expenses": "Expenses",
+    "income": "Income",
+    "irregular": "Irregular",
+    "archive": "Archive"
+  },
+  "monthlyExpenses": "{{amount}} expenses per month",
+  "monthlyIncome": "{{amount}} income per month",
+  "total": {
+    "expenses": "Fixed expenses per month",
+    "income": "Regular income per month"
+  },
+  "perMonth": "{{amount}} per month",
+  "perYear": "{{amount}} per year",
+  "each": "roughly per booking",
+  "nextIncome": "next income {{date}}",
+  "lastPayment": "last {{date}}",
+  "usage_one": "Once, on {{date}}",
+  "usage_other": "{{count}} times, last {{date}}",
+  "empty": {
+    "expenses": "No running contracts yet. Klarwert detects them once equal amounts repeat regularly.",
+    "income": "No regular income such as salary, rent or child benefit detected yet.",
+    "irregular": "No payments that repeat without a fixed rhythm.",
+    "archive": "Ended contracts end up here."
+  },
+  "recurring": {
+    "text": "Occurs repeatedly, but without a fixed rhythm.",
+    "hidden": "{{name}} hidden"
+  },
+  "ownMoney": {
+    "show_one": "Show one savings plan or standing order to yourself",
+    "show_other": "Show {{count}} savings plans and standing orders to yourself",
+    "info": "This money is not spent, it just moves elsewhere. That is why it does not count as a contract."
+  }
 }

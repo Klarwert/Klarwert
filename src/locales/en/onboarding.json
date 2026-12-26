@@ -11,5 +11,6 @@
   "exploreDemoHint": "Creates a sample household. You can delete it under Settings → Data & app.",
   "error": "That did not work: {{error}}",
   "defaultName": "Me",
-  "restore": "I already have a backup"
+  "restore": "I already have a backup",
+  "nameHint": "Ideally first and last name as on your bank statement, so Klarwert recognises transfers to yourself."
 }

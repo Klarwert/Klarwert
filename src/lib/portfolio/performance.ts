@@ -1,4 +1,4 @@
-import { normalizeSplits, shareDelta, SHARE_EPSILON, sortLedger, type LedgerTx } from "./ledger";
+import { normalizeSplits, pairTransfers, shareDelta, SHARE_EPSILON, sortLedger, type LedgerTx } from "./ledger";
 
 /**
  * Renditeberechnung für Wertpapiere.
@@ -123,24 +123,17 @@ export function xirr(flows: CashFlow[]): number | null {
   return (low + high) / 2;
 }
 
-/** Ein Übertrag zwischen zwei betrachteten Depots ist weder Zu- noch Abfluss. */
+/** Ein Übertrag zwischen zwei betrachteten Depots ist weder Zu- noch Abfluss, auch wenn die Stücke tagelang unterwegs sind. */
 function withoutInternalTransfers(txs: LedgerTx[]): LedgerTx[] {
-  const incoming = txs.filter((t) => t.type === "transfer_in");
-  if (incoming.length === 0) return txs;
-  const internal = new Set<LedgerTx>();
-  for (const out of txs) {
-    if (out.type !== "transfer_out") continue;
-    const match = incoming.find(
-      (t) => !internal.has(t) && t.isin === out.isin && t.date === out.date && t.assetId !== out.assetId && Math.abs(t.shares - out.shares) < SHARE_EPSILON,
-    );
-    if (match) internal.add(match).add(out);
-  }
+  const pairs = pairTransfers(txs);
+  const internal = new Set([...pairs.keys(), ...pairs.values()]);
   return internal.size > 0 ? txs.filter((t) => !internal.has(t)) : txs;
 }
 
 export function computePerformance(input: PerformanceInput): PerformanceResult {
   const { from, to } = input;
-  const ledger = withoutInternalTransfers(normalizeSplits(sortLedger(input.transactions)).filter((t) => t.date <= to));
+  // Auch spätere Buchungen zählen: Der Bestand von heute wird über sie zurückgerollt.
+  const ledger = withoutInternalTransfers(normalizeSplits(sortLedger(input.transactions)));
 
   // Heutigen Bestand über die Buchungen zurückrollen. So stimmt der Verlauf auch dann, wenn ältere
   // Käufe fehlen: der Rest gilt als schon vorher vorhanden.

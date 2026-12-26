@@ -5,13 +5,6 @@ import { Plus, Settings2 } from "lucide-react";
 import { BigNumber } from "@/components/BigNumber";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
 import { Segmented } from "@/components/ui/segmented";
 import { BarChart } from "@/components/charts/BarChart";
@@ -26,6 +19,7 @@ import { getPeriodRange, shiftPeriod, type PeriodType } from "@/lib/periods";
 import { formatDate, timestampToIsoDate } from "@/lib/dates";
 import { translateCategoryName } from "@/hooks/useCategories";
 import { formatAxisAmount, formatEur, formatEurSigned, formatPercent } from "@/lib/money";
+import { mergeOrder, moveTo } from "@/lib/dashboardOrder";
 import { nextDueDate } from "@/lib/monthOutlook";
 import type { ChartColor } from "@/components/charts/colors";
 import type { TransactionScope } from "@/db/repositories/transactions";
@@ -37,6 +31,7 @@ import { MoneyFlowCard } from "./MoneyFlowCard";
 import { NetWorthCard } from "./NetWorthCard";
 import { NewsCard } from "./NewsCard";
 import { OutlookCard } from "./OutlookCard";
+import { WidgetGrid } from "./WidgetGrid";
 import {
   getCashflowSeries,
   getDashboardFreshness,
@@ -51,6 +46,7 @@ import {
 
 import { useTranslation } from "react-i18next";
 
+/** Alle Karten in der üblichen Reihenfolge */
 const WIDGETS = [
   "net_worth",
   "outlook",
@@ -58,9 +54,9 @@ const WIDGETS = [
   "news",
   "kpis",
   "money_flow",
-  "collection_focus",
   "category_expenses",
   "cashflow",
+  "collection_focus",
   "saving_by_purpose",
   "person_comparison",
   "planned_contracts",
@@ -68,9 +64,28 @@ const WIDGETS = [
 
 type WidgetKey = (typeof WIDGETS)[number];
 
+const LAYOUT: Record<WidgetKey, { size: "full" | "half" | "third"; period?: boolean }> = {
+  net_worth: { size: "full" },
+  outlook: { size: "third" },
+  depot: { size: "third" },
+  news: { size: "third" },
+  kpis: { size: "full", period: true },
+  money_flow: { size: "full", period: true },
+  category_expenses: { size: "half", period: true },
+  cashflow: { size: "half", period: true },
+  collection_focus: { size: "half" },
+  saving_by_purpose: { size: "half", period: true },
+  person_comparison: { size: "half", period: true },
+  planned_contracts: { size: "half" },
+};
+
+const DEFAULT_LAYOUT: { order: WidgetKey[]; hidden: string[] } = { order: [...WIDGETS], hidden: [] };
+
+const COMPARE_KEY = "uebersicht_vergleich";
+
 /** Mehr Kategorien wären im Ring nicht mehr zu unterscheiden, der Rest steht unter „Sonstige“. */
 const MAX_CATEGORIES = 7;
-const MAX_SOURCES = 4;
+const MAX_SOURCES = 6;
 
 type OpenTransactions = (label: string, scope: TransactionScope, period?: { type: PeriodType; anchorIso: string } | null) => void;
 
@@ -169,14 +184,13 @@ export function UebersichtPage() {
   const type = usePeriodStore((s) => s.scopes.uebersicht.type);
   const anchorIso = usePeriodStore((s) => s.scopes.uebersicht.anchorIso);
   const dateDisplayFormat = useSettingsStore((s) => s.dateDisplayFormat);
-  const [comparisonMode, setComparisonMode] = useState<"prev_period" | "prev_year">("prev_period");
+  const [comparisonMode, setComparisonMode] = useState<"prev_period" | "prev_year">(() => (localStorage.getItem(COMPARE_KEY) === "prev_year" ? "prev_year" : "prev_period"));
   const [cashflowCount, setCashflowCount] = useState<number>(6);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const { data: hiddenWidgets, refetch: reloadHiddenWidgets } = useQuery({
-    queryKey: ["dashboard-hidden-widgets"],
-    queryFn: async () => new Set((await getSetting("dashboard_hidden_widgets")).split(",")),
+  const [editing, setEditing] = useState(false);
+  const { data: layout = DEFAULT_LAYOUT, refetch: reloadLayout } = useQuery({
+    queryKey: ["dashboard-layout"],
+    queryFn: async () => ({ order: mergeOrder(await getSetting("dashboard_order"), WIDGETS), hidden: (await getSetting("dashboard_hidden_widgets")).split(",") }),
   });
-  const visibleWidgets = useMemo(() => new Set(WIDGETS.filter((key) => !hiddenWidgets?.has(key))), [hiddenWidgets]);
   const { data: assets } = useAssets(false);
   const shownAssets = useMemo(
     () =>
@@ -208,11 +222,8 @@ export function UebersichtPage() {
   });
   const { data: categoryIncome } = useQuery({
     queryKey: ["dashboard-category-expenses", filter, "income"],
-    // Steckt alles unter „Einnahmen“, sagt erst die Unterkategorie (Gehalt, Kindergeld …) etwas aus.
-    queryFn: async () => {
-      const main = await getCategoryTotals(filter, "income");
-      return main.length > 1 ? { totals: main, exact: false } : { totals: await getCategoryTotals(filter, "income", "sub"), exact: true };
-    },
+    // Fast alles steckt unter „Einnahmen“, erst die Unterkategorie (Gehalt, Kapitaleinkommen …) sagt etwas aus.
+    queryFn: () => getCategoryTotals(filter, "income", "sub"),
   });
   const { data: cashflow } = useQuery({
     queryKey: ["dashboard-cashflow", selectedAccountId, selectedPersonId, cashflowPeriods],
@@ -248,7 +259,7 @@ export function UebersichtPage() {
     [openTransactions, type, anchorIso],
   );
   const expenseItems = useMemo<DonutItem[]>(() => categoryItems(categoryExpenses, "expense", MAX_CATEGORIES, t, show), [categoryExpenses, t, show]);
-  const incomeItems = useMemo<FlowItem[]>(() => categoryItems(categoryIncome?.totals, "income", MAX_SOURCES, t, show, categoryIncome?.exact), [categoryIncome, t, show]);
+  const incomeItems = useMemo<FlowItem[]>(() => categoryItems(categoryIncome, "income", MAX_SOURCES, t, show, true), [categoryIncome, t, show]);
   const openIncome = () => show(t("uebersicht:income"), { flow: "income" });
   const openExpenses = () => show(t("uebersicht:expenses"), { flow: "expense" });
   const openSaved = () => show(t("uebersicht:saved"), { flow: "saving" });
@@ -260,11 +271,12 @@ export function UebersichtPage() {
 
   const compLabel = comparisonMode === "prev_year" ? t("uebersicht:trend.vsLastYear") : t(`uebersicht:trend.previous.${type}`);
 
-  async function toggleWidget(key: WidgetKey) {
-    const hidden = WIDGETS.filter((w) => (w === key ? visibleWidgets.has(w) : !visibleWidgets.has(w)));
-    await setSetting("dashboard_hidden_widgets", hidden.join(","));
-    await reloadHiddenWidgets();
+  async function saveLayout(order: readonly WidgetKey[], hidden: readonly string[]) {
+    await setSetting("dashboard_order", order.join(","));
+    await setSetting("dashboard_hidden_widgets", hidden.filter(Boolean).join(","));
+    await reloadLayout();
   }
+  const toggleWidget = (key: WidgetKey) => saveLayout(layout.order, layout.hidden.includes(key) ? layout.hidden.filter((k) => k !== key) : [...layout.hidden, key]);
 
   if (assets?.length === 0) {
     return (
@@ -281,285 +293,280 @@ export function UebersichtPage() {
     );
   }
 
+  const contents: Record<WidgetKey, ReactNode> = {
+    net_worth: shownAssets.length > 0 && <NetWorthCard assets={shownAssets} />,
+    outlook: <OutlookCard />,
+    depot: <DepotCard assets={shownAssets} />,
+    news: <NewsCard />,
+    kpis: (
+      <div className="card grid grid-cols-1 divide-y divide-border md:grid-cols-3 md:divide-x md:divide-y-0">
+        <Kpi
+          label={t("uebersicht:income")}
+          value={formatEur(kpis?.incomeCents ?? 0)}
+          change={deltaDetailed(kpis?.incomeCents ?? 0, kpis?.previousIncomeCents ?? 0, compLabel, t("uebersicht:trend.unchanged"))}
+          onClick={openIncome}
+        />
+        <Kpi
+          label={t("uebersicht:expenses")}
+          value={formatEur(kpis?.expensesCents ?? 0)}
+          change={deltaDetailed(kpis?.expensesCents ?? 0, kpis?.previousExpensesCents ?? 0, compLabel, t("uebersicht:trend.unchanged"))}
+          onClick={openExpenses}
+        />
+        <Kpi
+          label={t("uebersicht:saved")}
+          value={formatEur(kpis?.savingCents ?? 0)}
+          change={
+            kpis && kpis.incomeCents > 0
+              ? t("uebersicht:savingRate", { rate: percent(kpis.savingRate) })
+              : deltaDetailed(kpis?.savingCents ?? 0, kpis?.previousSavingCents ?? 0, compLabel, t("uebersicht:trend.unchanged"))
+          }
+          onClick={openSaved}
+        />
+      </div>
+    ),
+    money_flow: (
+      <MoneyFlowCard
+        sources={[
+          ...incomeItems,
+          { key: "refunds", label: t("uebersicht:refunds"), cents: refundCents, color: "other" },
+          { key: "withdrawn", label: t("uebersicht:fromSavings"), cents: -(kpis?.savingCents ?? 0), color: "positive", onClick: openSaved },
+          { key: "reserves", label: t("uebersicht:fromReserves"), cents: -leftCents, color: "negative" },
+        ]}
+        targets={[
+          ...expenseItems,
+          { key: "saved", label: t("uebersicht:saved"), cents: kpis?.savingCents ?? 0, color: "positive", onClick: openSaved },
+          { key: "left", label: t("uebersicht:leftOver"), cents: leftCents, color: "subtle" },
+        ]}
+        centerLabel={leftCents < 0 ? t("uebersicht:flowTotal") : t("uebersicht:income")}
+        period={period.label}
+      />
+    ),
+    category_expenses: (
+      <Widget
+        title={t("uebersicht:widgets.category_expenses")}
+      >
+        {expenseItems.length > 0 ? (
+          <Donut items={expenseItems} centerLabel={t("uebersicht:expenses")} />
+        ) : (
+          <p className="text-sm text-subtle">{t("uebersicht:noExpenses")}</p>
+        )}
+      </Widget>
+    ),
+    cashflow: (
+      <Widget
+        title={t("uebersicht:widgets.cashflow")}
+        action={
+          <Segmented
+            label={t("uebersicht:cashflowPeriods")}
+            value={cashflowCount}
+            options={[3, 6, 12, 24].map((count) => ({ value: count, label: String(count) }))}
+            onChange={setCashflowCount}
+          />
+        }
+      >
+        {cashflow && (
+          <>
+            <p className="mb-3 text-sm text-subtle">
+              {t("uebersicht:netCashflow")}: <span className="num font-medium text-ink">{formatEurSigned(totalNetCashflow)}</span>
+            </p>
+            <BarChart
+              labels={cashflow.map((p) => (type === "month" ? shortMonth(p.from, i18n.language) : p.label))}
+              titles={cashflow.map((p) => p.label)}
+              series={[
+                { name: t("uebersicht:income"), color: 3, values: cashflow.map((p) => p.incomeCents) },
+                { name: t("uebersicht:expenses"), color: 2, values: cashflow.map((p) => p.expensesCents) },
+              ]}
+              extraRows={(i) => [
+                { name: t("uebersicht:netCashflow"), value: formatEurSigned(cashflow[i].incomeCents - cashflow[i].expensesCents), strong: true },
+              ]}
+              label={t("uebersicht:widgets.cashflow")}
+              height={250}
+              onSelect={(i, series) => {
+                const flow = series === null ? undefined : (["income", "expense"] as const)[series];
+                const label = flow === undefined ? t("uebersicht:widgets.cashflow") : t(flow === "income" ? "uebersicht:income" : "uebersicht:expenses");
+                show(label, { flow }, { type, anchorIso: cashflow[i].from });
+              }}
+              format={formatEur}
+              formatAxis={formatAxisAmount}
+            />
+          </>
+        )}
+      </Widget>
+    ),
+    collection_focus: focusCollection && (
+      <Widget
+        title={t("uebersicht:widgets.collection_focus")}
+        action={
+          <Button variant="ghost" size="sm" onClick={() => navigate("sammlungen")}>
+            {t("uebersicht:open")}
+          </Button>
+        }
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <div className="text-base font-semibold text-ink">{focusCollection.name}</div>
+            <p className="text-sm text-subtle">{focusCollection.count} {t("uebersicht:transactions")}</p>
+          </div>
+          <div className="num text-right font-semibold text-ink">
+            {formatEur(focusCollection.sumCents)}
+          </div>
+        </div>
+        {focusCollection.isGoal && focusCollection.targetCents && (
+          <Progress
+            className="mt-4 bg-fill"
+            value={Math.min(100, Math.abs(focusCollection.sumCents) / focusCollection.targetCents * 100)}
+          />
+        )}
+      </Widget>
+    ),
+    saving_by_purpose: (
+      <Widget title={t("uebersicht:widgets.saving_by_purpose")}>
+        <div className="space-y-3">
+          {(savingByPurpose ?? []).length === 0 && (
+            <p className="text-sm text-subtle">{t("uebersicht:noSavings")}</p>
+          )}
+          {(savingByPurpose ?? []).map((item) => {
+            const value = item.targetCents ? Math.min(100, (item.cents / item.targetCents) * 100) : 100;
+            return (
+              <button
+                key={item.sparzweckId ?? "none"}
+                type="button"
+                className="row-link block"
+                onClick={() => show(`${t("uebersicht:saved")} · ${item.name}`, { flow: "saving", savingPurposeId: item.sparzweckId })}
+              >
+                <div className="mb-1 flex items-center justify-between gap-3 text-sm">
+                  <span className="truncate text-ink">{item.name}</span>
+                  <span className="num shrink-0 text-subtle">{formatEur(item.cents)}</span>
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-fill">
+                  <div
+                    className="h-full rounded-full"
+                    style={{ width: `${value}%`, backgroundColor: item.color }}
+                  />
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </Widget>
+    ),
+    person_comparison: (personComparison?.length ?? 0) > 1 && (
+      <Widget title={t("uebersicht:widgets.person_comparison")}>
+        <div className="space-y-2">
+          {(personComparison ?? []).length === 0 && (
+            <p className="text-sm text-subtle">{t("uebersicht:noExpenses")}</p>
+          )}
+          {(personComparison ?? []).map((person) => (
+            <button
+              key={person.personId}
+              type="button"
+              className="row-link flex items-center justify-between gap-3"
+              onClick={() => show(`${t("uebersicht:expenses")} · ${person.name}`, { flow: "expense", ownerId: person.personId })}
+            >
+              <span className="truncate text-sm text-ink">{person.name}</span>
+              <span className="num text-sm font-medium text-ink">{formatEur(person.cents)}</span>
+            </button>
+          ))}
+        </div>
+      </Widget>
+    ),
+    planned_contracts: (
+      <Widget
+        title={t("uebersicht:widgets.planned_contracts")}
+        action={
+          <Button variant="ghost" size="sm" onClick={() => navigate("vertraege")}>
+            {t("uebersicht:contracts")}
+          </Button>
+        }
+      >
+        <div className="space-y-2">
+          {(plannedContracts ?? []).length === 0 && (
+            <p className="text-sm text-subtle">{t("uebersicht:noPlanned")}</p>
+          )}
+          {(plannedContracts ?? []).map((contract) => {
+            const dueDate = nextDueDate(contract.lastPaymentDate, contract.interval);
+            return (
+              <button
+                key={contract.id}
+                type="button"
+                className="row-link flex items-center justify-between gap-3 text-left"
+                onClick={() => show(contract.name, { contractId: contract.id }, null)}
+              >
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-medium text-ink">{contract.name}</div>
+                  <div className="truncate text-xs text-subtle">
+                    {contract.categoryName
+                      ? translateCategoryName({ name: contract.categoryName, template_key: contract.categoryTemplateKey })
+                      : t("uebersicht:noCategory")}
+                    {dueDate ? ` · ${formatDate(dueDate, dateDisplayFormat)}` : ""}
+                  </div>
+                </div>
+                <span className="num shrink-0 text-sm font-semibold text-ink">
+                  {formatEur(contract.amountCents)}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </Widget>
+    ),
+  };
+  const widgetOf = (key: WidgetKey) => ({ key, title: t(`uebersicht:widgets.${key}`), content: contents[key], ...LAYOUT[key] });
+
   return (
     <div className="space-y-6">
       <PageHeader
-        title={t("uebersicht:title")}
-        details={[
-          freshness?.oldestLastImportAt && t("uebersicht:freshness.dataUntil", { date: formatDate(freshness.oldestLastImportAt.slice(0, 10), dateDisplayFormat) }),
-          freshness?.latestImportAt && t("uebersicht:freshness.lastImport", { date: formatDate(timestampToIsoDate(freshness.latestImportAt), dateDisplayFormat) }),
-        ]}
+        title={t(editing ? "uebersicht:customize.title" : "uebersicht:title")}
+        details={
+          editing
+            ? [t("uebersicht:customize.hint")]
+            : [
+                freshness?.oldestLastImportAt && t("uebersicht:freshness.dataUntil", { date: formatDate(freshness.oldestLastImportAt.slice(0, 10), dateDisplayFormat) }),
+                freshness?.latestImportAt && t("uebersicht:freshness.lastImport", { date: formatDate(timestampToIsoDate(freshness.latestImportAt), dateDisplayFormat) }),
+              ]
+        }
       >
-          <Button variant="ghost" onClick={() => setSettingsOpen(true)}>
+        {editing ? (
+          <>
+            <Button variant="ghost" onClick={() => void saveLayout(WIDGETS, [])}>
+              {t("uebersicht:customize.reset")}
+            </Button>
+            <Button onClick={() => setEditing(false)}>{t("uebersicht:customize.done")}</Button>
+          </>
+        ) : (
+          <Button variant="ghost" onClick={() => setEditing(true)}>
             <Settings2 />
             {t("uebersicht:customize.button")}
           </Button>
+        )}
       </PageHeader>
 
-      {visibleWidgets.has("net_worth") && shownAssets.length > 0 && <NetWorthCard assets={shownAssets} />}
-
-      {/* Bleibt eine Karte allein in ihrer Zeile, füllt sie sie aus. */}
-      <div className="flex flex-wrap gap-4 empty:hidden [&>*]:min-w-0 [&>*]:grow [&>*]:basis-[280px]">
-        {visibleWidgets.has("outlook") && <OutlookCard />}
-        {visibleWidgets.has("depot") && <DepotCard assets={shownAssets} />}
-        {visibleWidgets.has("news") && <NewsCard />}
-      </div>
-
-      <PeriodSwitcher scope="uebersicht" />
-
-      {visibleWidgets.has("kpis") && (
-        <div className="card grid grid-cols-1 divide-y divide-border md:grid-cols-3 md:divide-x md:divide-y-0">
-          <Kpi
-            label={t("uebersicht:income")}
-            value={formatEur(kpis?.incomeCents ?? 0)}
-            change={deltaDetailed(kpis?.incomeCents ?? 0, kpis?.previousIncomeCents ?? 0, compLabel, t("uebersicht:trend.unchanged"))}
-            onClick={openIncome}
-          />
-          <Kpi
-            label={t("uebersicht:expenses")}
-            value={formatEur(kpis?.expensesCents ?? 0)}
-            change={deltaDetailed(kpis?.expensesCents ?? 0, kpis?.previousExpensesCents ?? 0, compLabel, t("uebersicht:trend.unchanged"))}
-            onClick={openExpenses}
-          />
-          <Kpi
-            label={t("uebersicht:saved")}
-            value={formatEur(kpis?.savingCents ?? 0)}
-            change={
-              kpis && kpis.incomeCents > 0
-                ? t("uebersicht:savingRate", { rate: percent(kpis.savingRate) })
-                : deltaDetailed(kpis?.savingCents ?? 0, kpis?.previousSavingCents ?? 0, compLabel, t("uebersicht:trend.unchanged"))
-            }
-            onClick={openSaved}
-          />
-        </div>
-      )}
-
-      {visibleWidgets.has("money_flow") && (
-        <MoneyFlowCard
-          sources={[
-            ...incomeItems,
-            { key: "refunds", label: t("uebersicht:refunds"), cents: refundCents, color: "other" },
-            { key: "withdrawn", label: t("uebersicht:fromSavings"), cents: -(kpis?.savingCents ?? 0), color: "positive", onClick: openSaved },
-            { key: "reserves", label: t("uebersicht:fromReserves"), cents: -leftCents, color: "negative" },
-          ]}
-          targets={[
-            ...expenseItems,
-            { key: "saved", label: t("uebersicht:saved"), cents: kpis?.savingCents ?? 0, color: "positive", onClick: openSaved },
-            { key: "left", label: t("uebersicht:leftOver"), cents: leftCents, color: "subtle" },
-          ]}
-          centerLabel={leftCents < 0 ? t("uebersicht:flowTotal") : t("uebersicht:income")}
-          period={period.label}
-        />
-      )}
-
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.15fr)_minmax(320px,0.85fr)]">
-        <div className="space-y-4">
-          {visibleWidgets.has("category_expenses") && (
-            <Widget
-              title={t("uebersicht:widgets.category_expenses")}
-            >
-              {expenseItems.length > 0 ? (
-                <Donut items={expenseItems} centerLabel={t("uebersicht:expenses")} />
-              ) : (
-                <p className="text-sm text-subtle">{t("uebersicht:noExpenses")}</p>
-              )}
-            </Widget>
-          )}
-
-          {visibleWidgets.has("cashflow") && (
-            <Widget
-              title={t("uebersicht:widgets.cashflow")}
-              action={
-                <Segmented
-                  label={t("uebersicht:cashflowPeriods")}
-                  value={cashflowCount}
-                  options={[3, 6, 12, 24].map((count) => ({ value: count, label: String(count) }))}
-                  onChange={setCashflowCount}
-                />
-              }
-            >
-              {cashflow && (
-                <>
-                  <p className="mb-3 text-sm text-subtle">
-                    {t("uebersicht:netCashflow")}: <span className="num font-medium text-ink">{formatEurSigned(totalNetCashflow)}</span>
-                  </p>
-                  <BarChart
-                    labels={cashflow.map((p) => (type === "month" ? shortMonth(p.from, i18n.language) : p.label))}
-                    titles={cashflow.map((p) => p.label)}
-                    series={[
-                      { name: t("uebersicht:income"), color: 3, values: cashflow.map((p) => p.incomeCents) },
-                      { name: t("uebersicht:expenses"), color: 2, values: cashflow.map((p) => p.expensesCents) },
-                    ]}
-                    extraRows={(i) => [
-                      { name: t("uebersicht:netCashflow"), value: formatEurSigned(cashflow[i].incomeCents - cashflow[i].expensesCents), strong: true },
-                    ]}
-                    label={t("uebersicht:widgets.cashflow")}
-                    height={250}
-                    onSelect={(i, series) => {
-                      const flow = series === null ? undefined : (["income", "expense"] as const)[series];
-                      const label = flow === undefined ? t("uebersicht:widgets.cashflow") : t(flow === "income" ? "uebersicht:income" : "uebersicht:expenses");
-                      show(label, { flow }, { type, anchorIso: cashflow[i].from });
-                    }}
-                    format={formatEur}
-                    formatAxis={formatAxisAmount}
-                  />
-                </>
-              )}
-            </Widget>
-          )}
-        </div>
-
-        <div className="space-y-4">
-          {visibleWidgets.has("collection_focus") && focusCollection && (
-            <Widget
-              title={t("uebersicht:widgets.collection_focus")}
-              action={
-                <Button variant="ghost" size="sm" onClick={() => navigate("sammlungen")}>
-                  {t("uebersicht:open")}
-                </Button>
-              }
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="text-base font-semibold text-ink">{focusCollection.name}</div>
-                  <p className="text-sm text-subtle">{focusCollection.count} {t("uebersicht:transactions")}</p>
-                </div>
-                <div className="num text-right font-semibold text-ink">
-                  {formatEur(focusCollection.sumCents)}
-                </div>
-              </div>
-              {focusCollection.isGoal && focusCollection.targetCents && (
-                <Progress
-                  className="mt-4 bg-fill"
-                  value={Math.min(100, Math.abs(focusCollection.sumCents) / focusCollection.targetCents * 100)}
-                />
-              )}
-            </Widget>
-          )}
-
-          {visibleWidgets.has("saving_by_purpose") && (
-            <Widget title={t("uebersicht:widgets.saving_by_purpose")}>
-              <div className="space-y-3">
-                {(savingByPurpose ?? []).length === 0 && (
-                  <p className="text-sm text-subtle">{t("uebersicht:noSavings")}</p>
-                )}
-                {(savingByPurpose ?? []).map((item) => {
-                  const value = item.targetCents ? Math.min(100, (item.cents / item.targetCents) * 100) : 100;
-                  return (
-                    <button
-                      key={item.sparzweckId ?? "none"}
-                      type="button"
-                      className="row-link block w-full"
-                      onClick={() => show(`${t("uebersicht:saved")} · ${item.name}`, { flow: "saving", savingPurposeId: item.sparzweckId })}
-                    >
-                      <div className="mb-1 flex items-center justify-between gap-3 text-sm">
-                        <span className="truncate text-ink">{item.name}</span>
-                        <span className="num shrink-0 text-subtle">{formatEur(item.cents)}</span>
-                      </div>
-                      <div className="h-2 overflow-hidden rounded-full bg-fill">
-                        <div
-                          className="h-full rounded-full"
-                          style={{ width: `${value}%`, backgroundColor: item.color }}
-                        />
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </Widget>
-          )}
-
-          {visibleWidgets.has("person_comparison") && (personComparison?.length ?? 0) > 1 && (
-            <Widget title={t("uebersicht:widgets.person_comparison")}>
-              <div className="space-y-2">
-                {(personComparison ?? []).length === 0 && (
-                  <p className="text-sm text-subtle">{t("uebersicht:noExpenses")}</p>
-                )}
-                {(personComparison ?? []).map((person) => (
-                  <button
-                    key={person.personId}
-                    type="button"
-                    className="row-link flex w-full items-center justify-between gap-3"
-                    onClick={() => show(`${t("uebersicht:expenses")} · ${person.name}`, { flow: "expense", ownerId: person.personId })}
-                  >
-                    <span className="truncate text-sm text-ink">{person.name}</span>
-                    <span className="num text-sm font-medium text-ink">{formatEur(person.cents)}</span>
-                  </button>
-                ))}
-              </div>
-            </Widget>
-          )}
-
-          {visibleWidgets.has("planned_contracts") && (
-            <Widget
-              title={t("uebersicht:widgets.planned_contracts")}
-              action={
-                <Button variant="ghost" size="sm" onClick={() => navigate("vertraege")}>
-                  {t("uebersicht:contracts")}
-                </Button>
-              }
-            >
-              <div className="space-y-2">
-                {(plannedContracts ?? []).length === 0 && (
-                  <p className="text-sm text-subtle">{t("uebersicht:noPlanned")}</p>
-                )}
-                {(plannedContracts ?? []).map((contract) => {
-                  const dueDate = nextDueDate(contract.lastPaymentDate, contract.interval);
-                  return (
-                    <button
-                      key={contract.id}
-                      type="button"
-                      className="row-link flex w-full items-center justify-between gap-3 text-left"
-                      onClick={() => show(contract.name, { contractId: contract.id }, null)}
-                    >
-                      <div className="min-w-0">
-                        <div className="truncate text-sm font-medium text-ink">{contract.name}</div>
-                        <div className="truncate text-xs text-subtle">
-                          {contract.categoryName
-                            ? translateCategoryName({ name: contract.categoryName, template_key: contract.categoryTemplateKey })
-                            : t("uebersicht:noCategory")}
-                          {dueDate ? ` · ${formatDate(dueDate, dateDisplayFormat)}` : ""}
-                        </div>
-                      </div>
-                      <span className="num shrink-0 text-sm font-semibold text-ink">
-                        {formatEur(contract.amountCents)}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </Widget>
-          )}
-        </div>
-      </div>
-
-      <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("uebersicht:customize.title")}</DialogTitle>
-          </DialogHeader>
-          <div className="flex items-center justify-between gap-3 text-sm text-ink">
-            {t("uebersicht:customize.compare")}
+      {editing && (
+        <div className="flex flex-wrap items-center gap-3 text-sm text-subtle">
+          {t("uebersicht:customize.compare")}
           <Segmented
-              label={t("uebersicht:customize.compare")}
-              value={comparisonMode}
-              options={[
-                { value: "prev_period", label: t("uebersicht:customize.period") },
-                { value: "prev_year", label: t("uebersicht:customize.year") },
-              ]}
-              onChange={setComparisonMode}
-            />
-          </div>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {WIDGETS.map((key) => (
-              <label key={key} className="flex items-center gap-3 rounded-control border border-border px-3 py-2 text-sm text-ink">
-                <Checkbox checked={visibleWidgets.has(key)} onCheckedChange={() => void toggleWidget(key)} />
-                <span>{t(`uebersicht:widgets.${key}`)}</span>
-              </label>
-            ))}
-          </div>
-        </DialogContent>
-      </Dialog>
+            label={t("uebersicht:customize.compare")}
+            value={comparisonMode}
+            options={[
+              { value: "prev_period", label: t("uebersicht:customize.period") },
+              { value: "prev_year", label: t("uebersicht:customize.year") },
+            ]}
+            onChange={(mode) => {
+              localStorage.setItem(COMPARE_KEY, mode);
+              setComparisonMode(mode);
+            }}
+          />
+        </div>
+      )}
+
+      <WidgetGrid
+        widgets={layout.order.filter((key) => !layout.hidden.includes(key)).map(widgetOf)}
+        hidden={layout.order.filter((key) => layout.hidden.includes(key)).map(widgetOf)}
+        periodSwitcher={<PeriodSwitcher scope="uebersicht" />}
+        editing={editing}
+        onMove={(item, target) => void saveLayout(moveTo(layout.order, item, target), layout.hidden)}
+        onToggle={(key) => void toggleWidget(key)}
+      />
     </div>
   );
 }
