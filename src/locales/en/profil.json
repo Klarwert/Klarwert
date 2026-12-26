@@ -152,7 +152,8 @@
   "bankTemplates": "Bank formats",
   "communityData": {
     "title": "Community merchants and bank formats",
-    "description": "Helps Klarwert recognise transactions and statements. Nothing about you is transmitted."
+    "description": "Helps Klarwert recognise transactions and statements. Nothing about you is transmitted.",
+    "known": "Klarwert currently knows {{number}} merchants."
   },
   "quotes": {
     "title": "Security prices",
@@ -256,7 +257,7 @@
       "yahoo": {
         "label": "Yahoo Finance",
         "description": "Free, no sign-up. Yahoo offers no official interface for this and its terms do not provide for automated requests. Loading can fail.",
-        "privacyNote": "Yahoo learns your IP address and which securities you hold, but no quantities, amounts or account data. If Yahoo has no euro price for an ISIN, Klarwert looks up the price symbol in the open directory OpenFIGI. Only the ISIN is sent there."
+        "privacyNote": "Yahoo learns your IP address and which securities you hold, but no quantities, amounts or account data. If Yahoo has no euro price for an ISIN, Klarwert looks up the price symbol in the open directory OpenFIGI. Only the ISIN or WKN is sent there."
       },
       "alpaca": {
         "label": "Alpaca Markets",
@@ -268,16 +269,16 @@
   },
   "updateChecker": {
     "autoCheckLabel": "Look for updates automatically",
-    "autoCheckHint": "Asks GitHub for new versions at start and fetches new merchants and bank formats once a week. Nothing about you is transmitted.",
+    "autoCheckHint": "Asks GitHub for new versions at start and fetches new merchants and bank formats once a week. Nothing about you is transmitted. Klarwert only installs a new version when you agree.",
     "checkButton": "Check",
     "checkUnavailable": "Update check currently unavailable (e.g. no internet connection).",
     "upToDate": "You're on the latest version.",
     "versionAvailable": "Version {{version}} is available.",
-    "download": "Go to download",
     "title": "Updates",
     "app": "Klarwert {{version}}",
-    "appHint": "Klarwert never installs anything by itself, it only shows you the download.",
-    "checking": "Checking …"
+    "appHint": "Klarwert downloads new versions at the push of a button, checks them and restarts. Your data stays.",
+    "checking": "Checking …",
+    "installing": "Updating …"
   },
   "more": "Advanced",
   "settingsHints": {

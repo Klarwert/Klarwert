@@ -54,7 +54,8 @@
     "reviewed": "Geprüft",
     "tags": "Tags",
     "merchant": "Händler",
-    "sparzweck": "Sparzweck"
+    "sparzweck": "Sparzweck",
+    "contract": "Vertrag"
   },
   "status": {
     "transfer": "Umbuchung",
@@ -98,13 +99,17 @@
       "transfer": "Als Umbuchung oder Geldanlage erkannt",
       "similarity": "Wie eine ähnliche Buchung, die du eingeordnet hast",
       "none": "Noch nicht zugeordnet",
-      "merchant": "Als Händler „{{name}}“ erkannt"
+      "merchant": "Als Händler „{{name}}“ erkannt",
+      "depot": "Als Depotbuchung erkannt",
+      "purpose": "Am Text der Buchung erkannt"
     },
     "importedDataLock": "Datum, Empfänger und Betrag kommen von deiner Bank und bleiben unverändert.",
     "categoryLockedHint": "Die Art der Buchung legt die Kategorie fest. Stell sie auf „Normal“, um die Kategorie zu ändern.",
     "moreBankData": "Weitere Angaben der Bank",
     "createMerchant": "Händler anlegen",
-    "editMerchant": "Händler „{{name}}“ bearbeiten"
+    "editMerchant": "Händler „{{name}}“ bearbeiten",
+    "createContract": "Als Vertrag anlegen",
+    "openContract": "Vertrag „{{name}}“ öffnen"
   },
   "create": {
     "title": "Transaktion anlegen",
@@ -176,7 +181,6 @@
     "done": "Fertig"
   },
   "columnVisibility": {
-    "sourceAccount": "Quellkonto",
     "title": "Spalten"
   },
   "categoryLocked": "Kategorie ist gesperrt, weil die Buchung eine Umbuchung oder gespart ist",
@@ -194,5 +198,6 @@
     "learned_one": "Gemerkt. Eine weitere Buchung mit „{{name}}“ wurde angepasst.",
     "learned_other": "Gemerkt. {{count}} weitere Buchungen mit „{{name}}“ wurden angepasst.",
     "help": "Umbuchungen zwischen eigenen Konten zählen weder als Einnahme noch als Ausgabe. Gespartes erscheint in der Übersicht als eigener Betrag."
-  }
+  },
+  "viaProvider": "über {{name}}"
 }

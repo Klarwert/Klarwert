@@ -285,7 +285,8 @@
         "pdf": "Klarwert cannot read PDFs. Download the transactions as CSV.",
         "size": "The file is larger than 20 MB.",
         "empty": "The file contains no transactions.",
-        "error": "The file could not be read."
+        "error": "The file could not be read.",
+        "paypal": "Shops for your PayPal transactions"
       },
       "offer": "Import new files automatically next time",
       "offerHint": "Klarwert will then pick up new statements from your Downloads folder.",
@@ -293,7 +294,13 @@
       "byFile": "From a file",
       "connectText": "Connect your bank once, and new transactions and holdings arrive by themselves. Free, read-only and without any Klarwert server.",
       "connectOther": "Another bank or broker",
-      "connectMore": "Connect another bank"
+      "connectMore": "Connect another bank",
+      "paypal_one": "One PayPal transaction now shows its shop",
+      "paypal_other": "{{count}} PayPal transactions now show their shop",
+      "paypalNone": "Report read. None of your bank transactions match yet, Klarwert will complete new ones by itself.",
+      "paypalAccount": "Use as account",
+      "paypalRows_one": "one transaction completed",
+      "paypalRows_other": "{{count}} transactions completed"
     }
   },
   "periods": {
@@ -317,8 +324,29 @@
     "resetText": "All accounts, transactions and rules will be removed. Klarwert saves a copy of your data in the backup folder first.",
     "resetConfirm": "Reset",
     "cancel": "Cancel",
-    "updateAvailable": "Klarwert {{version}} is available. You can find it in Settings.",
     "openText": "Your data is still there, Klarwert just cannot reach it right now."
+  },
+  "update": {
+    "question": "Should Klarwert look for updates when it starts?",
+    "questionHint": "It asks GitHub and fetches new merchants and bank formats once a week. GitHub sees your IP address, but nothing from your data. Nothing gets installed until you agree.",
+    "yes": "Yes, look for updates",
+    "no": "No",
+    "available": "Klarwert {{version}} is available.",
+    "install": "Update now",
+    "loading": "Downloading Klarwert {{version}}: {{percent}}%",
+    "installing": "Updating Klarwert, it will restart in a moment …",
+    "failed": "The update didn’t work. Klarwert is unchanged.",
+    "download": "Go to download",
+    "none": "There is no newer version yet.",
+    "search": "Look for an update",
+    "offline": "Klarwert can’t check for updates right now. Check your internet connection."
+  },
+  "move": {
+    "title": "Move Klarwert to Applications?",
+    "text": "Klarwert is running straight from the installer window. Your Mac won’t find it there later, and updates aren’t possible. Klarwert will move and restart, and your data stays.",
+    "confirm": "Move to Applications",
+    "later": "Later",
+    "failed": "That didn’t work. Drag Klarwert onto Applications in the installer window yourself. ({{error}})"
   },
   "quickSearch": {
     "title": "Search",

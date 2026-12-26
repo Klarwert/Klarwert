@@ -26,6 +26,7 @@ import { getQuoteSettings, refreshPrices } from "@/lib/quotes";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { DepotPositionModal } from "./DepotPositionModal";
 import { PriceHistory } from "./PriceHistory";
+import { SecurityExposure } from "./SecurityExposure";
 import type { SecurityValue } from "./SecurityFields";
 import { TransactionTable } from "./TransactionTable";
 
@@ -118,6 +119,8 @@ export function SecurityDialog({ position, depots, securities, onCompare, onClos
         </dl>
 
         <PriceHistory position={position} depotIds={depots.map((d) => d.id)} transactions={transactions ?? []} />
+
+        <SecurityExposure position={position} />
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">

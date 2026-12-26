@@ -30,13 +30,15 @@ export function CategoryDrawer({ category, yearCents, onClose, onEdit, onRemove 
   const [editingRule, setEditingRule] = useState<RuleWithConditions | "new" | null>(null);
   const { data: categories } = useCategories();
   const main = categories?.find((c) => c.id === category.parent_id);
+  const isOpen = category.is_system === 1;
+  const categoryIds = [isOpen ? null : category.id];
   const isOwn = category.is_template === 0 && category.is_system === 0;
 
-  const { data: count = 0 } = useQuery({ queryKey: ["category-usage", category.id], queryFn: () => countTransactions({ scope: { categoryIds: [category.id] } }) });
+  const { data: count = 0 } = useQuery({ queryKey: ["category-usage", category.id], queryFn: () => countTransactions({ scope: { categoryIds } }) });
   const { data: rules, refetch: refetchRules } = useQuery({ queryKey: ["category-rules", category.id], queryFn: () => getRulesForCategory(category.id) });
 
   const label = translateCategoryName(category);
-  const show = (thisYear: boolean) => openTransactions({ label, scope: { categoryIds: [category.id] }, period: thisYear ? { type: "year", anchorIso: todayIso() } : undefined });
+  const show = (thisYear: boolean) => openTransactions({ label, scope: { categoryIds }, period: thisYear ? { type: "year", anchorIso: todayIso() } : undefined });
 
   return (
     <>
@@ -52,7 +54,7 @@ export function CategoryDrawer({ category, yearCents, onClose, onEdit, onRemove 
 
           <div className="mt-6 space-y-6 text-sm">
             <div className="space-y-1">
-              <button type="button" disabled={yearCents === 0} onClick={() => show(true)} className="row-link flex items-center justify-between disabled:pointer-events-none">
+              <button type="button" disabled={yearCents === 0 && count === 0} onClick={() => show(true)} className="row-link flex items-center justify-between disabled:pointer-events-none">
                 <span className="text-subtle">{t("categories.inYear", { year: new Date().getFullYear() })}</span>
                 <span className="num font-medium text-ink">{formatEur(yearCents)}</span>
               </button>
@@ -62,7 +64,9 @@ export function CategoryDrawer({ category, yearCents, onClose, onEdit, onRemove 
               </button>
             </div>
 
-            <div>
+            {isOpen && <p className="text-subtle">{t("categories.openHint")}</p>}
+
+            {!isOpen && <div>
               <div className="mb-2 flex items-center justify-between">
                 <span className="font-medium text-ink">{t("rules.title")}</span>
                 <Button size="sm" variant="ghost" onClick={() => setEditingRule("new")}>
@@ -80,7 +84,7 @@ export function CategoryDrawer({ category, yearCents, onClose, onEdit, onRemove 
                 ))}
                 {rules?.length === 0 && <p className="text-xs text-subtle">{t("rules.noRules")}</p>}
               </div>
-            </div>
+            </div>}
 
             {isOwn && (
               <div className="flex gap-2 border-t border-border pt-4">

@@ -102,6 +102,12 @@ export const SETTINGS_REGISTRY = {
     schema: z.enum(["0", "1"]),
     default: "0",
   },
+  /** Wurde die Frage nach der Suche schon beantwortet? */
+  update_question_done: {
+    key: "update_question_done",
+    schema: z.enum(["0", "1"]),
+    default: "0",
+  },
 
   community_last_check: {
     key: "community_last_check",
@@ -166,6 +172,12 @@ export const SETTINGS_REGISTRY = {
     schema: z.string(),
     default: "",
   },
+  /** Der Kursanbieter bremst, bis dahin fragt Klarwert nicht (Zeitstempel in ms) */
+  quotes_paused_until: {
+    key: "quotes_paused_until",
+    schema: z.string().regex(/^\d+$/),
+    default: "0",
+  },
 
   // Import
   /** Ordner, in dem Klarwert nach neuen Kontoauszügen schaut */
@@ -220,6 +232,13 @@ export const SETTINGS_REGISTRY = {
     key: "portfolio_benchmark",
     schema: z.string(),
     default: "IE00B4L5Y983",
+  },
+
+  /** Händlerpaare, die nach Meinung des Nutzers nicht dasselbe sind, je Zeile eines, siehe merchantDuplicates.ts */
+  merchant_duplicates_kept: {
+    key: "merchant_duplicates_kept",
+    schema: z.string(),
+    default: "",
   },
 
   /** Auswahl im Depot-Vergleich als JSON, siehe CompareTab.tsx */

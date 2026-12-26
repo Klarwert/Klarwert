@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { getDb, runInTransaction } from "@/db/client";
 import type { Merchant, MerchantAlias, MerchantSuppression, CategorizationLog, CategorizationAlternative } from "@/db/types";
+import { MERCHANT_LIST_VERSION, OWN_ALIAS_PRIORITY, defaultMerchants } from "@/db/seedMerchants";
 import { logOperation } from "./operations";
 import { parseSqliteError } from "@/lib/errors";
-import { calculateSimilarity, isPaymentProvider, matchesAny, normalizeCounterparty, preparePattern, suggestMerchantName } from "@/lib/merchant-match";
+import { calculateSimilarity, isPaymentProvider, matchesAny, normalizeCounterparty, preparePattern, shownPayee, suggestMerchantName } from "@/lib/merchant-match";
 
 export async function listMerchants(): Promise<Merchant[]> {
   const db = await getDb();
@@ -136,8 +137,9 @@ export async function deleteMerchant(id: number): Promise<void> {
   if (!m) return;
   
   if (m.is_builtin === 1) {
-    await db.execute("update merchants set is_active = 0 where id = $1", [id]);
-    await logOperation(db, "update", "merchants", id, { is_active: 0 }, m);
+    // Als angepasst vermerkt, damit ihn kein Update wieder einschaltet.
+    await db.execute("update merchants set is_active = 0, is_modified = 1 where id = $1", [id]);
+    await logOperation(db, "update", "merchants", id, { is_active: 0, is_modified: 1 }, m);
   } else {
     await db.execute("delete from merchants where id = $1 and is_builtin = 0", [id]);
     await logOperation(db, "delete", "merchants", id, {}, m);
@@ -159,6 +161,9 @@ export async function listMerchantAliases(merchantId?: number): Promise<Merchant
 
 export type AliasDraft = Pick<MerchantAlias, "match_type" | "match_field" | "match_value">;
 
+/** Zwei Schreibweisen mit demselben Schlüssel treffen dasselbe. */
+export const aliasKey = (a: AliasDraft): string => `${a.match_type}|${a.match_field}|${storedValue(a.match_type, a.match_value)}`;
+
 /** Bei Suchmustern ist Groß- und Kleinschreibung Teil der Bedeutung (\\S ist nicht \\s). */
 const storedValue = (type: MerchantAlias["match_type"], value: string) => (type === "regex" ? value.trim() : value.trim().toLowerCase());
 
@@ -178,7 +183,7 @@ export async function addMerchantAlias(input: {
       input.match_type,
       input.match_field ?? "counterparty",
       storedValue(input.match_type, input.match_value),
-      input.priority ?? 100,
+      input.priority ?? OWN_ALIAS_PRIORITY,
     ],
   );
   const id = res.lastInsertId as number;
@@ -186,7 +191,7 @@ export async function addMerchantAlias(input: {
     ...input,
     match_field: input.match_field ?? "counterparty",
     match_value: storedValue(input.match_type, input.match_value),
-    priority: input.priority ?? 100,
+    priority: input.priority ?? OWN_ALIAS_PRIORITY,
   }, null);
   return id;
 }
@@ -313,6 +318,8 @@ const MerchantReleaseEntrySchema = z.object({
 export const MerchantDataReleaseSchema = z.object({
   schema_version: z.number().int(),
   source_version: z.string().min(1).max(100),
+  /** Welcher Stand der mitgelieferten Liste darin steckt (`MERCHANT_LIST_VERSION`) */
+  app_list: z.number().int().optional(),
   merchants: z.array(MerchantReleaseEntrySchema),
 });
 
@@ -345,66 +352,65 @@ export function parseMerchantDataRelease(raw: unknown): MerchantDataRelease {
 /**
  * Übernimmt eine kuratierte Daten-Datei aus dem Community-Rules-Repo (schema_version bereits über
  * parseMerchantDataRelease() geprüft). Kategorie-Referenz läuft über den stabilen `template_key`,
- * nicht über eine lokale ID. Legt neue Händler an, aktualisiert bestehende kuratierte Händler (Aliase
- * werden ersetzt) und deaktiviert lokal, was die Community als `status: "deprecated"` zurückzieht -
- * jeweils nur, solange der Nutzer den Eintrag nicht selbst angepasst hat (`is_modified`). Läuft
- * vollständig in einer Transaktion: entweder wird die gesamte Datei übernommen, oder gar nichts.
+ * nicht über eine lokale ID. Legt neue Händler an, aktualisiert mitgelieferte und deaktiviert, was die
+ * Community als `status: "deprecated"` zurückzieht. Eigene und angepasste Händler bleiben, wie sie sind,
+ * ebenso Schreibweisen, die der Nutzer zu einem mitgelieferten dazugenommen hat. Läuft vollständig in
+ * einer Transaktion: entweder wird die gesamte Datei übernommen, oder gar nichts.
+ *
+ * `replaceOwn`: Der Nutzer hat diese Händler gerade selbst aus einer Datei ausgewählt.
  */
-export async function applyMerchantDataRelease(release: MerchantDataRelease): Promise<void> {
+export async function applyMerchantDataRelease(release: MerchantDataRelease, { replaceOwn = false } = {}): Promise<void> {
+  // Steckt in der Datei eine ältere Fassung der mitgelieferten Liste, ist die in der App die bessere.
+  const newerHere = new Set(release.app_list !== undefined && release.app_list < Number(MERCHANT_LIST_VERSION) ? defaultMerchants().map((m) => m.canonical) : []);
   await runInTransaction(async (db) => {
+    const categories = new Map((await db.select<{ id: number; template_key: string }[]>("select id, template_key from categories where template_key is not null")).map((c) => [c.template_key, c.id]));
+    const known = new Map((await db.select<Merchant[]>("select * from merchants")).map((m) => [m.canonical_name, m]));
+    const spellings = new Map<number, string[]>();
+    for (const alias of await db.select<MerchantAlias[]>("select merchant_id, match_type, match_field, match_value, priority from merchant_aliases where priority != $1", [OWN_ALIAS_PRIORITY])) {
+      spellings.set(alias.merchant_id, [...(spellings.get(alias.merchant_id) ?? []), aliasKey(alias)]);
+    }
+
     for (const m of release.merchants) {
-      let categoryId: number | null = null;
-      if (m.default_category_template_key) {
-        const catRows = await db.select<{ id: number }[]>(
-          "select id from categories where template_key = $1",
-          [m.default_category_template_key],
+      const categoryId = (m.default_category_template_key && categories.get(m.default_category_template_key)) || null;
+      const existing = known.get(m.canonical_name);
+      if (!existing) {
+        if (m.status === "deprecated") continue; // nie zurückgezogene Einträge neu anlegen
+        const res = await db.execute(
+          `insert into merchants (canonical_name, display_name, default_category_id, source_version, is_builtin, is_active, source)
+           values ($1, $2, $3, $4, 1, 1, 'community')`,
+          [m.canonical_name, m.display_name, categoryId, release.source_version],
         );
-        categoryId = catRows[0]?.id ?? null;
-      }
-
-      const existing = await db.select<{ id: number; is_modified: number; is_active: number }[]>(
-        "select id, is_modified, is_active from merchants where canonical_name = $1",
-        [m.canonical_name],
-      );
-
-      if (existing.length > 0) {
-        const merchantId = existing[0].id;
-        // Lokale Anpassung ("Angepasst", is_modified=1) nie stillschweigend überschreiben – nur den
-        // Referenzstand (source_version) mitziehen, Inhalt/Aliase bleiben unangetastet (Konzept
-        // Abschnitt 3: "übernehmen, ignorieren, oder beides vergleichen" bleibt eine bewusste
-        // Nutzerentscheidung, kein Auto-Overwrite). Das gilt auch für eine Zurückziehung
-        // (status: "deprecated") - eine eigene Anpassung ist immer stärker als ein Community-Rückzug.
-        if (existing[0].is_modified === 1) {
-          await db.execute("update merchants set source_version = $1 where id = $2", [release.source_version, merchantId]);
-          continue;
-        }
-
-        if (m.status === "deprecated") {
-          // Rückzug: nie hart löschen (Undo/Nachvollziehbarkeit), sondern lokal deaktivieren - wie
-          // das manuelle "Löschen" eines kuratierten Händlers (deleteMerchant()) es bereits tut.
-          if (existing[0].is_active === 1) {
-            await db.execute("update merchants set is_active = 0, source_version = $1 where id = $2", [release.source_version, merchantId]);
-          }
-          continue;
-        }
-
-        await db.execute(
-          "update merchants set display_name = $1, default_category_id = $2, source_version = $3, is_builtin = 1, source = 'community', is_active = 1 where id = $4",
-          [m.display_name, categoryId, release.source_version, merchantId],
-        );
-        await db.execute("delete from merchant_aliases where merchant_id = $1", [merchantId]);
-        await writeMerchantAliases(db, merchantId, m.aliases);
+        await writeMerchantAliases(db, res.lastInsertId as number, m.aliases);
         continue;
       }
 
-      if (m.status === "deprecated") continue; // nie zurückgezogene Einträge neu anlegen
+      // Eigenes geht vor, auch vor einem Rückzug. Nur der Referenzstand zieht mit.
+      if (existing.is_modified === 1) {
+        await db.execute("update merchants set source_version = $1 where id = $2", [release.source_version, existing.id]);
+        continue;
+      }
+      if (existing.is_builtin === 0 && !replaceOwn) continue;
 
-      const res = await db.execute(
-        `insert into merchants (canonical_name, display_name, default_category_id, source_version, is_builtin, is_active, source)
-         values ($1, $2, $3, $4, 1, 1, 'community')`,
-        [m.canonical_name, m.display_name, categoryId, release.source_version],
+      if (m.status === "deprecated") {
+        // Nie hart löschen, damit nachvollziehbar bleibt, woher eine Zuordnung kam.
+        if (existing.is_active === 1) await db.execute("update merchants set is_active = 0, source_version = $1 where id = $2", [release.source_version, existing.id]);
+        continue;
+      }
+
+      if (newerHere.has(m.canonical_name)) continue;
+      const wanted = m.aliases.map((alias) => aliasKey({ match_type: alias.type, match_field: alias.field ?? "counterparty", match_value: alias.value }));
+      const current = spellings.get(existing.id) ?? [];
+      const sameContent = existing.is_builtin === 1 && existing.is_active === 1 && existing.display_name === m.display_name && existing.default_category_id === categoryId;
+      const sameAliases = wanted.length === current.length && wanted.every((key) => current.includes(key));
+      // Fast alles ist gleich geblieben. Nur das Geänderte zu schreiben, spart tausende Abfragen.
+      if (sameContent && sameAliases) continue;
+      await db.execute(
+        "update merchants set display_name = $1, default_category_id = $2, source_version = $3, is_builtin = 1, source = 'community', is_active = 1 where id = $4",
+        [m.display_name, categoryId, release.source_version, existing.id],
       );
-      await writeMerchantAliases(db, res.lastInsertId as number, m.aliases);
+      if (sameAliases) continue;
+      await db.execute("delete from merchant_aliases where merchant_id = $1 and priority != $2", [existing.id, OWN_ALIAS_PRIORITY]);
+      await writeMerchantAliases(db, existing.id, m.aliases);
     }
   });
 }
@@ -469,18 +475,19 @@ export interface AliasPreview {
 /** Welche eigenen Buchungen treffen diese Schreibweisen? Rechnet genauso wie die Zuordnung beim Import. */
 export async function previewAliasMatches(aliases: AliasDraft[]): Promise<AliasPreview> {
   const db = await getDb();
-  const rows = await db.select<{ counterparty: string; purpose: string | null; n: number }[]>("select counterparty, purpose, count(*) as n from transactions where is_deleted = 0 group by 1, 2");
+  const rows = await db.select<{ counterparty: string; purpose: string | null; real_payee: string | null; n: number }[]>("select counterparty, purpose, real_payee, count(*) as n from transactions where is_deleted = 0 group by 1, 2, 3");
   const patterns = aliases.map(preparePattern);
   const needsPurpose = aliases.some((a) => a.match_field !== "counterparty");
   const byText = new Map<string, number>();
   const seen = new Map<string, boolean>();
   for (const row of rows) {
     // Fast alle Schreibweisen schauen nur auf den Empfänger, der sich oft wiederholt.
-    const key = needsPurpose || isPaymentProvider(row.counterparty) ? `${row.counterparty}|${row.purpose ?? ""}` : row.counterparty;
+    const key = needsPurpose || isPaymentProvider(row.counterparty) ? `${row.counterparty}|${row.purpose ?? ""}|${row.real_payee ?? ""}` : row.counterparty;
     let hit = seen.get(key);
     if (hit === undefined) seen.set(key, (hit = matchesAny(patterns, row)));
     if (!hit) continue;
-    const text = needsPurpose && row.purpose ? `${row.counterparty} · ${row.purpose}` : row.counterparty;
+    const { name, via } = shownPayee(row);
+    const text = needsPurpose && row.purpose ? `${name} · ${row.purpose}` : via ? `${name} (${via})` : name;
     byText.set(text, (byText.get(text) ?? 0) + row.n);
   }
   const examples = [...byText].map(([text, count]) => ({ text, count })).sort((a, b) => b.count - a.count);
@@ -497,6 +504,7 @@ export async function getMerchantUsage(): Promise<Map<number, number>> {
 export interface UnknownPayee {
   counterparty: string;
   purpose: string | null;
+  real_payee: string | null;
   name: string;
   count: number;
 }
@@ -504,18 +512,19 @@ export interface UnknownPayee {
 /** Empfänger, die öfter vorkommen und noch in keiner Kategorie stehen, die häufigsten zuerst */
 export async function listUnknownPayees(limit = 6): Promise<UnknownPayee[]> {
   const db = await getDb();
-  const rows = await db.select<{ counterparty: string; purpose: string | null; n: number }[]>(
-    `select counterparty, purpose, count(*) as n from transactions
-     where is_deleted = 0 and category_id is null and merchant_id is null and is_transfer = 0 and depot_kind is null group by 1, 2`,
+  const rows = await db.select<{ counterparty: string; purpose: string | null; real_payee: string | null; n: number }[]>(
+    `select counterparty, purpose, real_payee, count(*) as n from transactions
+     where is_deleted = 0 and category_id is null and is_transfer = 0 and depot_kind is null
+       and (merchant_id is null or merchant_id in (select id from merchants where default_category_id is null)) group by 1, 2, 3`,
   );
   const byName = new Map<string, UnknownPayee>();
-  for (const { counterparty, purpose, n } of rows) {
-    const name = suggestMerchantName({ counterparty, purpose });
+  for (const { counterparty, purpose, real_payee, n } of rows) {
+    const name = suggestMerchantName({ counterparty, purpose, real_payee });
     if (name.length < 2 || isPaymentProvider(name)) continue;
     const key = normalizeCounterparty(name);
     const known = byName.get(key);
     if (known) known.count += n;
-    else byName.set(key, { counterparty, purpose, name, count: n });
+    else byName.set(key, { counterparty, purpose, real_payee, name, count: n });
   }
   return [...byName.values()].filter((payee) => payee.count > 1).sort((a, b) => b.count - a.count).slice(0, limit);
 }
@@ -530,14 +539,13 @@ export async function saveMerchant(id: number | null, input: { display_name: str
   const current = existingId === null ? [] : await listMerchantAliases(existingId);
   // Ohne Schreibweise würde der Händler nie erkannt, also gilt sein Name.
   const wanted = aliases.length > 0 || current.length > 0 ? aliases : [{ match_type: "name_fuzzy" as const, match_field: "counterparty" as const, match_value: input.display_name }];
-  const key = (a: AliasDraft) => `${a.match_type}|${a.match_field}|${storedValue(a.match_type, a.match_value)}`;
 
   const merchantId = existingId ?? (await createMerchant({ canonical_name: content.display_name, ...content, is_builtin: 0 }));
   if (existingId !== null) {
     await updateMerchantContent(existingId, content);
     await updateMerchant(existingId, { is_active: active ? 1 : 0 });
   }
-  if (id !== null) for (const alias of current) if (!wanted.some((a) => key(a) === key(alias))) await removeMerchantAlias(alias.id);
-  for (const alias of wanted) if (!current.some((a) => key(a) === key(alias))) await addMerchantAlias({ merchant_id: merchantId, ...alias });
+  if (id !== null) for (const alias of current) if (!wanted.some((a) => aliasKey(a) === aliasKey(alias))) await removeMerchantAlias(alias.id);
+  for (const alias of wanted) if (!current.some((a) => aliasKey(a) === aliasKey(alias))) await addMerchantAlias({ merchant_id: merchantId, ...alias });
   return merchantId;
 }

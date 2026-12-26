@@ -6,21 +6,24 @@ import { toast } from "sonner";
 import { SettingsGroup, SettingsRow } from "@/components/SettingsList";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { getSetting, setSetting } from "@/db/repositories/settings";
+import { listMerchants } from "@/db/repositories/merchants";
+import { getSetting } from "@/db/repositories/settings";
 import { applyCommunityData, loadCommunityData, type CommunityData } from "@/lib/communityRules";
 import { errorText } from "@/lib/errors";
 import { showErrorToast } from "@/lib/errorToast";
-import { findUpdate, openDownloadPage } from "@/lib/updater";
+import { findUpdate, installUpdate, setUpdateSearch } from "@/lib/updater";
 
-/** Neue Versionen der App und der gemeinsamen Händlerliste. Übernommen wird erst nach einem Klick. */
+/** Neue Versionen der App und der gemeinsamen Händlerliste. Installiert wird erst nach einem Klick. */
 export function UpdateSettings() {
-  const { t } = useTranslation("profil");
+  const { t, i18n } = useTranslation(["profil", "app"]);
   const queryClient = useQueryClient();
   const [checking, setChecking] = useState<"app" | "community" | null>(null);
+  const [installing, setInstalling] = useState(false);
   const [newVersion, setNewVersion] = useState<string | null>(null);
   const [data, setData] = useState<CommunityData | null>(null);
   const { data: version } = useQuery({ queryKey: ["app-version"], queryFn: getVersion });
-  const { data: auto, refetch } = useQuery({ queryKey: ["setting", "check_updates_on_startup"], queryFn: () => getSetting("check_updates_on_startup") });
+  const { data: known } = useQuery({ queryKey: ["merchants", "active"], queryFn: listMerchants, select: (merchants) => merchants.length });
+  const { data: auto } = useQuery({ queryKey: ["setting", "check_updates_on_startup"], queryFn: () => getSetting("check_updates_on_startup") });
 
   async function checkApp() {
     setChecking("app");
@@ -32,6 +35,12 @@ export function UpdateSettings() {
       toast.info(t("updateChecker.checkUnavailable"));
     }
     setChecking(null);
+  }
+
+  async function install(found: string) {
+    setInstalling(true);
+    await installUpdate(found);
+    setInstalling(false);
   }
 
   async function checkCommunity() {
@@ -62,18 +71,20 @@ export function UpdateSettings() {
   return (
     <SettingsGroup title={t("updateChecker.title")}>
       <SettingsRow label={t("updateChecker.autoCheckLabel")} hint={t("updateChecker.autoCheckHint")} htmlFor="auto-update-check">
-        <Switch id="auto-update-check" checked={auto === "1"} onCheckedChange={(on) => void setSetting("check_updates_on_startup", on ? "1" : "0").then(() => refetch())} />
+        <Switch id="auto-update-check" checked={auto === "1"} onCheckedChange={(on) => void setUpdateSearch(on).then(() => queryClient.invalidateQueries({ queryKey: ["setting"] }))} />
       </SettingsRow>
       <SettingsRow label={t("updateChecker.app", { version: version ?? "" })} hint={newVersion ? t("updateChecker.versionAvailable", { version: newVersion }) : t("updateChecker.appHint")}>
         {newVersion ? (
-          <Button onClick={() => void openDownloadPage()}>{t("updateChecker.download")}</Button>
+          <Button disabled={installing} onClick={() => void install(newVersion)}>
+            {t(installing ? "updateChecker.installing" : "app:update.install")}
+          </Button>
         ) : (
           <Button variant="outline" disabled={checking !== null} onClick={() => void checkApp()}>
             {t(checking === "app" ? "updateChecker.checking" : "updateChecker.checkButton")}
           </Button>
         )}
       </SettingsRow>
-      <SettingsRow label={t("communityData.title")} hint={t("communityData.description")}>
+      <SettingsRow label={t("communityData.title")} hint={[t("communityData.description"), !!known && t("communityData.known", { number: known.toLocaleString(i18n.language) })].filter(Boolean).join(" ")}>
         {!data && (
           <Button variant="outline" disabled={checking !== null} onClick={() => void checkCommunity()}>
             {t(checking === "community" ? "updateChecker.checking" : "updateChecker.checkButton")}

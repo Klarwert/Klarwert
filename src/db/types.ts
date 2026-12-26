@@ -231,6 +231,13 @@ export interface Security {
   symbol_currency: string | null;
   quoted_at: string | null;
   history_from: string | null;
+  /** Branche einer Aktie laut Kursanbieter */
+  sector: string | null;
+  sector_at: string | null;
+  /** Von Hand gewählt: verhält sich wie dieser Index */
+  index_key: string | null;
+  splits_from: string | null;
+  not_found_at: string | null;
   updated_at: string;
 }
 
@@ -388,6 +395,8 @@ export interface Contract {
   is_deleted: 0 | 1;
   /** Letzter Tag für die Kündigung, wenn eingetragen */
   cancel_by: string | null;
+  /** Nur bei gelöschten: von wem die Buchungen kamen, siehe senderOf in contractPatterns.ts */
+  sender: string | null;
 }
 
 export interface RecurringPayment {
@@ -419,6 +428,7 @@ export interface Transaction {
   id: number;
   asset_id: number;
   booking_date: string;
+  value_date?: string | null;
   counterparty: string;
   purpose: string | null;
   amount_cents: number;
@@ -446,6 +456,8 @@ export interface Transaction {
   recurring_payment_id: number | null;
   /** Gehört die Buchung zum Depot? Dann steht hier, was dort geschah. */
   depot_kind?: DepotKind | null;
+  /** Der Laden hinter PayPal, aus dem Aktivitätsbericht. Der Text der Bank bleibt in `counterparty`. */
+  real_payee?: string | null;
   currency: string;
   is_deleted: 0 | 1;
   created_at: string;

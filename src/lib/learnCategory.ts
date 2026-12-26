@@ -3,7 +3,7 @@ import type { Transaction } from "@/db/types";
 import { isPaymentProvider, realCounterparty } from "@/lib/merchant-match";
 import { reapplyMerchant } from "@/lib/pipeline";
 
-type Learnable = Pick<Transaction, "counterparty" | "purpose" | "merchant_id">;
+type Learnable = Pick<Transaction, "counterparty" | "purpose" | "real_payee" | "merchant_id">;
 
 /** Steht nur „PayPal“ da, lässt sich daraus nichts für andere Buchungen ableiten. */
 export const canLearnFrom = (tx: Learnable): boolean => !isPaymentProvider(realCounterparty(tx));

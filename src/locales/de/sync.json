@@ -103,7 +103,7 @@
   },
   "enableBanking": {
     "setup": {
-      "intro": "Die Verbindung läuft über Enable Banking, einen in der EU beaufsichtigten Dienst für den Kontozugriff. Er leitet deine Buchungen von der Bank an Klarwert weiter. Den Zugang richtest du einmal ein, das dauert etwa zehn Minuten. Für deine eigenen Konten kostet er nichts und gilt danach für alle Banken.",
+      "intro": "Die Verbindung läuft über Enable Banking, einen in der EU beaufsichtigten Dienst für den Kontozugriff. Er leitet deine Buchungen von der Bank an Klarwert weiter. Den Zugang richtest du einmal ein, das dauert etwa zehn Minuten. Dabei meldest du dich einmal bei Enable Banking und zweimal bei deiner Bank an, wozu, steht jeweils dabei. Für deine eigenen Konten kostet der Zugang nichts und gilt danach für alle Banken.",
       "open": "Enable Banking öffnen",
       "chooseFile": "Datei auswählen",
       "appId": "Application ID (steht bei der Anwendung)",
@@ -130,10 +130,17 @@
       "finish": "Weiter",
       "redoSetup": "Zugang neu einrichten",
       "hint": {
-        "c24": "C24 fragt nach deiner Telefonnummer und deiner PIN. Bestätige die Anmeldung danach in der C24-App."
+        "c24": "C24 fragt nach deiner Telefonnummer und deiner PIN. Lass als Verfahren „Online Banking App“ stehen. Öffne danach die C24-App und bestätige die Anfrage dort."
       },
       "renewText": "Banken verlangen alle paar Monate eine neue Anmeldung. Deine Konten, Buchungen und Kategorien bleiben, wie sie sind.",
-      "retry": "Verknüpft, noch einmal bei {{bank}} anmelden"
+      "why": "Mit dieser Anmeldung erlaubst du Klarwert, deine Konten abzurufen. Sie hält meist mehrere Monate.",
+      "descriptionInApp": "Im nächsten Schritt öffnet sich die Seite von Enable Banking. Dort gibst du deine Zugangsdaten für {{bank}} ein, Enable Banking reicht sie an die Bank weiter. Klarwert bekommt sie nicht zu sehen.",
+      "confirm": "Zugangsdaten eingegeben? Dann öffne deine Banking-App und bestätige die Anfrage. Liegen dort mehrere, lehne die älteren ab.",
+      "slow": "Dauert es länger? Brich ab und melde dich neu an.",
+      "slowInApp": "Steht im Fenster noch „Warten auf Abschluss der Authentifizierung“? Dann ist deine Bestätigung nicht angekommen, und die Seite wartet ohne Ende. Sieh direkt in der Banking-App nach, nicht jede Anfrage kommt als Mitteilung. Findest du keine, brich ab und melde dich neu an.",
+      "cancel": "Abbrechen",
+      "reference": "Vorgang bei Enable Banking: {{id}}",
+      "useWindow": "Doch im Klarwert-Fenster anmelden"
     },
     "form": {
       "environment": "„Production“ anklicken. Voreingestellt ist „Sandbox“, damit gibt es keine echten Konten.",
@@ -150,8 +157,8 @@
       "choose": "Klicke auf „Activate by linking accounts“, bei einer schon aktiven Anwendung auf „Link accounts“. Wähle „Germany“, dann {{bank}}, dann „personal“ und klicke auf „Link“.",
       "login": "Melde dich bei {{bank}} an und gib alle Konten frei, die du in Klarwert sehen willst.",
       "every": "Das ist für jede Bank einmal nötig. Enable Banking gibt nur Konten heraus, die hier verknüpft sind.",
-      "reminder": "{{bank}} muss vorher bei Enable Banking freigeschaltet sein, sonst kommen keine Konten an.",
-      "how": "So geht das"
+      "twice": "{{bank}} verlangt beim Einrichten zwei Anmeldungen: Mit der ersten zeigst du Enable Banking, dass die Konten dir gehören. Mit der zweiten erlaubst du Klarwert, sie abzurufen. Danach genügt alle paar Monate eine.",
+      "done": "{{bank}} ist freigeschaltet, weiter"
     }
   },
   "comdirect": {
@@ -257,6 +264,7 @@
     "new_other": "{{count}} neue Buchungen.",
     "nothingNew": "Alles aktuell, keine neuen Buchungen.",
     "pricesFailed": "Die Kurse ließen sich gerade nicht laden.",
+    "pricesPaused": "Der Kursanbieter lässt gerade keine Abfragen zu. Klarwert lädt die fehlenden Kurse später von selbst nach.",
     "upToDate": "Alles aktuell."
   },
   "errors": {
@@ -275,8 +283,9 @@
     "tan_locked": "Drei TAN-Anfragen blieben unbeantwortet. Nach der fünften sperrt comdirect dein Online-Banking, deshalb hält Klarwert hier an. Melde dich einmal ganz normal bei comdirect an und hebe dann die Sperre auf.",
     "not_installed": "Das Programm von Scalable wurde nicht gefunden. Installiere es wie in Schritt 2 und versuche es noch einmal.",
     "unexpected": "Der Anbieter hat unerwartet geantwortet. Versuche es noch einmal. Bleibt es dabei, hilft die Meldung darunter bei einer Fehlermeldung an Klarwert.",
-    "accounts_not_linked": "Die Anmeldung hat geklappt, aber Enable Banking gibt die Konten noch nicht heraus. Verknüpfe sie zuerst dort mit deiner Anwendung, so wie unten beschrieben.",
-    "not_registered": "Die Bank lässt Klarwert auf diesem Weg noch nicht zu."
+    "accounts_not_linked": "Die Anmeldung hat geklappt, aber Enable Banking gibt die Konten noch nicht heraus. Schalte die Bank zuerst dort frei, so wie unten beschrieben.",
+    "not_registered": "Die Bank lässt Klarwert auf diesem Weg noch nicht zu.",
+    "login_timeout": "Nach zehn Minuten kam keine Bestätigung von deiner Bank an. Öffne deine Banking-App, lehne alte Anfragen ab und melde dich noch einmal an. Klappt es wieder nicht, nimm den Browser oder hol dir die Buchungen vorerst als Datei."
   },
   "guide": {
     "introAuto": "Klarwert holt neue Buchungen von selbst ab.",

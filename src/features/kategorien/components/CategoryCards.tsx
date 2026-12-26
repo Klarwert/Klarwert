@@ -10,11 +10,13 @@ interface CategoryCardsProps {
   /** Je Hauptkategorie eine Karte mit den Unterkategorien, die gezeigt werden sollen */
   groups: { main: Category; children: Category[] }[];
   sums: Map<number, number>;
+  /** Buchungen dieses Jahres ohne Kategorie */
+  openCount: number;
   onSelect: (category: Category) => void;
 }
 
 /** Je Hauptkategorie eine Karte: oben steht, wofür Geld floss, darunter klein, was es sonst noch gibt. */
-export function CategoryCards({ categories, groups, sums, onSelect }: CategoryCardsProps) {
+export function CategoryCards({ categories, groups, sums, openCount, onSelect }: CategoryCardsProps) {
   const { t } = useTranslation("kategorien");
   return (
     <div className="gap-4 sm:columns-2 xl:columns-3">
@@ -31,6 +33,7 @@ export function CategoryCards({ categories, groups, sums, onSelect }: CategoryCa
               <span className="min-w-0 flex-1 truncate font-medium text-ink">{translateCategoryName(main)}</span>
               <span className={total === 0 ? "num text-sm text-subtle/60" : "num text-sm font-medium text-ink"}>{total === 0 ? "–" : formatEur(total)}</span>
             </button>
+            {main.is_system === 1 && <p className="mt-1 text-sm text-subtle">{openCount > 0 ? t("categories.open", { count: openCount }) : t("categories.allAssigned")}</p>}
             {used.length > 0 && (
               <ul className="mt-1">
                 {used.map((category) => (

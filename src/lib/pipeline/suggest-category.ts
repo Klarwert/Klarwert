@@ -2,18 +2,22 @@ import { getDb } from "@/db/client";
 import { listRules, type RuleWithConditions } from "@/db/repositories/rules";
 import type Database from "@tauri-apps/plugin-sql";
 import type { RuleCondition, RuleField, RuleOperator } from "@/db/types";
+import { containsName, isPaymentProvider, realCounterparty, toWords } from "@/lib/merchant-match";
 import { parseAmountOrNaN } from "@/lib/money";
+import { keywordCategory } from "@/lib/pipeline/keywords";
 
 export interface SuggestTx {
   asset_id: number;
   counterparty: string;
   purpose: string | null;
   amount_cents: number;
+  /** Der Laden hinter PayPal, falls bekannt */
+  real_payee?: string | null;
   /** Geparste transactions.extra_fields_json – für Bedingungen auf Import-Custom-Spalten (field='extra_field'). */
   extraFields?: Record<string, string>;
 }
 
-import { normalizeString } from "@/lib/stringNormalization";
+import { normalizeCounterparty, normalizeString } from "@/lib/stringNormalization";
 
 /** Wrapper – wird von pipeline.ts als `normalize` re-exportiert. */
 export function normalize(text: string): string {
@@ -105,7 +109,8 @@ export function findMatchingRule(rules: RuleWithConditions[], tx: SuggestTx): Ru
  * Vorschlagslogik (Product Spec 4.3b):
  * 1. Regel-Match (liefert category_id)
  * 2. Letzte manuelle Kategorisierung desselben normalisierten Empfängers
- * 3. Alias-Match (Kategorie-Namen oder in der DB definierte Aliase)
+ * 3. Eindeutige Wörter im Verwendungszweck
+ * 4. Alias-Match (Kategorie-Namen oder in der DB definierte Aliase)
  */
 export async function suggestCategory(
   tx: SuggestTx,
@@ -120,11 +125,14 @@ export async function suggestCategory(
     return ruleMatch.category_id;
   }
 
-  const cpNorm = normalize(tx.counterparty);
+  // Bei PayPal zählt der Laden. „PayPal“ allein sagt nichts darüber, was gekauft wurde.
+  const payee = realCounterparty(tx);
+  const viaProvider = isPaymentProvider(tx.counterparty);
+  const cpNorm = normalize(viaProvider ? payee : tx.counterparty);
   if (!cpNorm) return null;
 
   // 2. Letzte manuelle Kategorisierung
-  const manualMatches = await db.select<{ category_id: number }[]>(
+  const manualMatches = viaProvider ? [] : await db.select<{ category_id: number }[]>(
     `select category_id from transactions
      where is_deleted = 0
        and categorization_source = 'manual'
@@ -137,7 +145,15 @@ export async function suggestCategory(
     return manualMatches[0].category_id;
   }
 
-  // 3. Alias-Match (Kategorie-Namen oder in categories_aliases definiert)
+  const keyword = keywordCategory(tx);
+  if (keyword) {
+    const rows = await db.select<{ id: number }[]>("select id from categories where template_key = $1 and is_deleted = 0", [keyword]);
+    if (rows[0]) return rows[0].id;
+  }
+
+  if (isPaymentProvider(payee)) return null;
+
+  // 4. Alias-Match (Kategorie-Namen oder in categories_aliases definiert)
   const categories = await db.select<{ id: number; name: string }[]>(
     "select id, name from categories where is_deleted = 0"
   );
@@ -157,10 +173,10 @@ export async function suggestCategory(
     // category_aliases might not exist in old schemas, ignore
   }
 
+  // Ganze Wörter, sonst wäre „Obi“ in „Mobilcom“ ein Baumarkt.
+  const words = toWords(normalizeCounterparty(payee));
   for (const alias of aliases) {
-    if (cpNorm.includes(normalize(alias.alias))) {
-      return alias.category_id;
-    }
+    if (containsName(words, toWords(normalizeCounterparty(alias.alias)))) return alias.category_id;
   }
 
   return null;

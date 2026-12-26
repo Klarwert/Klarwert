@@ -7,9 +7,10 @@ import { fetchPriceSeries } from "@/db/repositories/depot";
 import { loadPortfolioReport } from "@/db/repositories/portfolio";
 import type { DepotTransaction } from "@/db/types";
 import { useAxisDates } from "@/hooks/useAxisDates";
-import { formatDate } from "@/lib/dates";
+import { formatDate, todayIso } from "@/lib/dates";
 import { formatPercent, formatShares, formatUnitPrice } from "@/lib/money";
 import { normalizeSplits, toLedger } from "@/lib/portfolio/ledger";
+import { addDays } from "@/lib/portfolio/performance";
 import type { ReportPosition } from "@/lib/portfolio/report";
 import { useSettingsStore } from "@/stores/settingsStore";
 
@@ -45,9 +46,11 @@ export function PriceHistory({ position, depotIds, transactions }: { position: R
   }, [prices, transactions]);
   const axis = useAxisDates(points.map((p) => p.date));
 
+  const lastYear = (prices ?? []).filter((p) => p.date > addDays(todayIso(), -365)).map((p) => p.cents);
   const figures = [
     { label: t("security.return"), value: report?.hasTransactions ? formatPercent(report.performance.ttwror, { signed: true }) : null },
     { label: t("security.perYear"), value: report?.hasTransactions && report.performance.irr !== null ? formatPercent(report.performance.irr, { signed: true }) : null },
+    { label: t("security.range"), value: lastYear.length > 1 ? `${formatUnitPrice(Math.min(...lastYear))} – ${formatUnitPrice(Math.max(...lastYear))}` : null },
   ].filter((f) => f.value !== null);
 
   return (

@@ -9,10 +9,13 @@ export interface OptionalColumn {
 
 /** Immer verfügbare Spalten, unabhängig vom Bankprofil (keine extra_fields_json-Werte). */
 export const CORE_OPTIONAL_COLUMNS: OptionalColumn[] = [
+  { key: "asset_name", label: "Konto" },
   { key: "purpose", label: "Verwendungszweck" },
-  { key: "asset_name", label: "Quellkonto" },
-  { key: "external_id", label: "Buchungs-ID" },
+  { key: "merchant", label: "Händler" },
+  { key: "contract", label: "Vertrag" },
+  { key: "value_date", label: "Wertstellung" },
   { key: "tags", label: "Tags" },
+  { key: "external_id", label: "Buchungs-ID" },
 ];
 
 /**
@@ -34,28 +37,45 @@ export function buildDynamicOptionalColumns(
     }
   }
   return [...keys]
+    .filter((key) => !CORE_OPTIONAL_COLUMNS.some((column) => column.key === key))
     .sort()
     .map((key) => ({ key, label: COLUMN_ROLE_LABELS[key as ColumnRole] ?? key }));
 }
 
+const CORE_LABELS = {
+  asset_name: "transaktionen:columns.account",
+  purpose: "transaktionen:columns.purpose",
+  merchant: "transaktionen:columns.merchant",
+  contract: "transaktionen:columns.contract",
+  value_date: "transaktionen:columns.valueDate",
+  tags: "transaktionen:columns.tags",
+} as const;
+
 /** Bekannte Bankfelder heißen wie im Import, unbekannte aus Community-Vorlagen behalten ihren Namen. */
 export function columnLabel(t: TFunction<["transaktionen", "app"]>, column: OptionalColumn): string {
-  if (column.key === "asset_name") return t("transaktionen:columnVisibility.sourceAccount");
+  if (column.key in CORE_LABELS) return t(CORE_LABELS[column.key as keyof typeof CORE_LABELS]);
   return t(`app:import.roles.${column.key as ColumnRole}`, { defaultValue: column.label });
 }
 
-const STORAGE_KEY = "klarwert.transactions.visibleColumns";
+const STORAGE_KEY = "klarwert.transactions.visibleColumns.v2";
+/** Bis 0.2.2: Dort war anfangs keine Spalte an, auch das Konto nicht. */
+const OLD_STORAGE_KEY = "klarwert.transactions.visibleColumns";
+const DEFAULT_COLUMNS = ["asset_name"];
+
+function readVisibleColumns(): string[] {
+  try {
+    const current = localStorage.getItem(STORAGE_KEY);
+    if (current) return JSON.parse(current) as string[];
+    const old = JSON.parse(localStorage.getItem(OLD_STORAGE_KEY) ?? "[]") as string[];
+    return old.length > 0 ? old : DEFAULT_COLUMNS;
+  } catch {
+    return DEFAULT_COLUMNS;
+  }
+}
 
 /** Lokale UI-Präferenz (B3b Spalten-Auswahl) – alle optionalen Spalten standardmäßig aus. */
 export function useColumnVisibility() {
-  const [visible, setVisible] = useState<Set<string>>(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      return raw ? new Set(JSON.parse(raw)) : new Set();
-    } catch {
-      return new Set();
-    }
-  });
+  const [visible, setVisible] = useState(() => new Set(readVisibleColumns()));
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify([...visible]));

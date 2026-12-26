@@ -6,6 +6,7 @@ import { getBankConnection, listBankConnections } from "@/db/repositories/bankCo
 import { listDepotPositions } from "@/db/repositories/depot";
 import { getCurrentBalances } from "@/db/repositories/networth";
 import { setSetting } from "@/db/repositories/settings";
+import * as quotes from "@/lib/quotes";
 import { createSqliteTestDatabase } from "@/test/sqliteTestDb";
 import { disconnect, saveConnection, suggestChoices, type PendingConnection } from "./connect";
 import { getSyncSchedule, isDueForAutoSync, isWaitingForTan, runAutoSync, saveSyncSchedule, syncConnection } from "./engine";
@@ -181,6 +182,17 @@ describe("Automatik", () => {
     const next = new Date(evening.getTime() + (Date.parse(last_sync_at!) < evening.getTime() ? 0 : day));
     expect((await runAutoSync(new Date(next.getTime() - 60_000))).banks).toEqual([]);
     expect((await runAutoSync(new Date(next.getTime() + 3 * day))).banks).toHaveLength(1);
+  });
+
+  it("holt die Banken auch ab, wenn der Kursabruf nicht weitergehen kann", async () => {
+    await connectScalable();
+    const resume = vi.spyOn(quotes, "resumePrices").mockRejectedValue(new Error("Kein Zugang zu Alpaca hinterlegt"));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect((await runAutoSync()).banks).toHaveLength(1);
+    expect(resume).toHaveBeenCalled();
+    expect(warn).toHaveBeenCalled();
+    resume.mockRestore();
+    warn.mockRestore();
   });
 
   it("fragt nach einem Fehler nicht jede Minute noch einmal", async () => {

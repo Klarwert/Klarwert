@@ -12,6 +12,7 @@ mod scalable;
 mod secret;
 #[cfg(test)]
 mod test_folder;
+mod update;
 mod vault;
 
 use tauri::Manager;
@@ -42,6 +43,7 @@ pub fn run() {
     tauri::Builder::default()
         .manage(protection::Unlocked::default())
         .manage(backups::Picked::default())
+        .manage(update::Found::default())
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if let Some(window) = app.get_webview_window("main") {
                 let _ = window.unminimize();
@@ -53,6 +55,7 @@ pub fn run() {
         .plugin(tauri_plugin_sql::Builder::default().build())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             app.manage(instance::claim(&protection::config_folder(app.handle())?));
             Ok(())
@@ -76,6 +79,11 @@ pub fn run() {
             removal::removal_preview,
             removal::remove_klarwert,
             removal::show_klarwert_program,
+            update::update_check,
+            update::update_download,
+            update::update_install,
+            update::must_move_to_applications,
+            update::move_to_applications,
             vault::set_api_credential,
             vault::vault_overview,
             vault::vault_set_enable_banking,
@@ -90,7 +98,8 @@ pub fn run() {
             fints::fints_forget,
             fints::fints_close,
             scalable::scalable_cli,
-            bank_login::open_bank_login
+            bank_login::open_bank_login,
+            bank_login::close_bank_login
         ])
         .run(context)
         .expect("error while running tauri application");

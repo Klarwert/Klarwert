@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState, type ComponentType, type LazyExoti
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Globalbar } from "@/components/Globalbar";
 import { Sidebar } from "@/components/Sidebar";
+import { UpdateQuestion } from "@/components/UpdateQuestion";
 import { ImportHost } from "@/features/import/ImportHost";
 import { BackgroundSync } from "@/features/sync/BackgroundSync";
 import { useAutoLock } from "@/features/schutz/useAutoLock";
@@ -102,6 +103,7 @@ export function AppShell() {
       <div className="flex min-w-0 flex-1 flex-col">
         <Globalbar />
         <RenewalBanner />
+        <UpdateQuestion />
         {/* Die Ausgangsseite bleibt verdeckt stehen: Scrollstelle und Einstellungen sind beim Zurück unverändert.
             key: Nach einem Fehler hilft es, einfach auf eine andere Seite zu wechseln. */}
         <PageView key={origin ?? currentPage} page={origin ?? currentPage} hidden={origin !== null} />

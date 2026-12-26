@@ -43,20 +43,22 @@
     "cancelBy": "Kündigen bis (freiwillig)",
     "cancelByInfo": "Trag den letzten Tag ein, an dem du kündigen kannst. Klarwert erinnert dich ab 30 Tage vorher auf der Übersicht.",
     "cancelByRemove": "Entfernen",
-    "deleteTitle": "„{{name}}“ löschen?"
+    "deleteTitle": "„{{name}}“ löschen?",
+    "usualAmount": "Üblicher Betrag ({{currency}})",
+    "varies": "Betrag schwankt",
+    "variesInfo": "Wie bei Gehalt oder Strom: Klarwert erkennt die Zahlung am Absender, auch wenn sie mal höher oder niedriger ist. Im Vertrag steht der übliche Betrag der letzten Buchungen."
   },
   "fromTransactions": {
     "title": "Als Vertrag zusammenfassen",
-    "description": "Erstelle einen neuen Vertrag aus {{count}} ausgewählten Transaktionen.",
     "contractName": "Name des Vertrags",
-    "namePlaceholder": "z.B. Netflix, Miete...",
-    "intervalPlaceholder": "Intervall wählen",
     "categoryOptional": "Kategorie (optional)",
-    "categoryPlaceholder": "Vertragskategorie wählen",
-    "categoryApplied": "Wird auf alle ausgewählten Transaktionen angewendet.",
-    "createBtn": "Erstellen & Verknüpfen",
-    "createdSuccess": "Vertrag erstellt und Transaktionen verknüpft.",
-    "nameRequired": "Bitte einen Namen angeben."
+    "categoryApplied": "Gilt für alle Buchungen dieses Vertrags.",
+    "createBtn": "Vertrag anlegen",
+    "createdSuccess": "Vertrag angelegt und Buchungen verknüpft",
+    "description_one": "Klarwert hat den Vertrag aus dieser Buchung ausgefüllt. Schau kurz, ob alles stimmt.",
+    "description_other": "Klarwert hat den Vertrag aus {{count}} Buchungen ausgefüllt. Schau kurz, ob alles stimmt.",
+    "others_one": "Eine weitere passende Buchung verknüpfen",
+    "others_other": "{{count}} weitere passende Buchungen verknüpfen"
   },
   "namePlaceholder": "z. B. Netflix",
   "info": "Ausgaben: läuft weiter, bis du kündigst, zum Beispiel Miete, Handy oder Netflix.\n\nEinnahmen: kommt regelmäßig, zum Beispiel Gehalt oder Kindergeld.\n\nUnregelmäßig: gleicher Betrag, aber ohne festen Rhythmus.",
@@ -83,7 +85,7 @@
   "usage_other": "{{count}} Mal, zuletzt {{date}}",
   "empty": {
     "expenses": "Noch keine laufenden Verträge. Klarwert erkennt sie von selbst, sobald sich gleiche Beträge regelmäßig wiederholen.",
-    "income": "Noch keine regelmäßigen Einnahmen wie Gehalt, Miete oder Kindergeld erkannt.",
+    "income": "Noch keine regelmäßigen Einnahmen wie Gehalt, Miete oder Kindergeld erkannt. Über „Vertrag anlegen“ übernimmst du eine aus deinen Buchungen.",
     "irregular": "Keine Zahlungen, die sich ohne festen Rhythmus wiederholen.",
     "archive": "Beendete Verträge landen hier."
   },
@@ -95,5 +97,14 @@
     "show_one": "Einen Sparplan oder Dauerauftrag an dich selbst zeigen",
     "show_other": "{{count}} Sparpläne und Daueraufträge an dich selbst zeigen",
     "info": "Dieses Geld gibst du nicht aus, es liegt danach nur woanders. Deshalb zählt es nicht zu den Verträgen."
+  },
+  "varies": "Betrag schwankt",
+  "fromBooking": {
+    "label": "Aus einer Buchung übernehmen",
+    "placeholder": "Absender oder Empfänger suchen",
+    "none": "Keine passende Buchung gefunden.",
+    "linked_one": "Eine Buchung gehört dazu",
+    "linked_other": "{{count}} Buchungen gehören dazu",
+    "remove": "Buchungen nicht verknüpfen"
   }
 }

@@ -14,8 +14,17 @@ Beim ersten Start warnt dein System, weil Klarwert kein kostenpflichtiges Entwic
 nötig:
 
 - **macOS:** Versuch zuerst, Klarwert zu öffnen. Geh dann zu Systemeinstellungen → Datenschutz & Sicherheit und klick
-  unten auf „Dennoch öffnen“.
+  unten auf „Dennoch öffnen“. Fragt dein Mac danach nach Touch ID, **leg den Finger auf**. Mit
+  „Passwort verwenden“ bleibt die Freigabe in macOS 27 manchmal hängen, und Klarwert „reagiert nicht“. Ist das schon
+  passiert, leg einfach jetzt den Finger auf Touch ID.
 - **Windows:** Klick auf „Weitere Informationen“ und dann auf „Trotzdem ausführen“.
+
+### Neue Versionen
+
+Unter Einstellungen → **Daten & App** → Updates sucht Klarwert nach einer neuen Version. **Jetzt aktualisieren** lädt sie,
+prüft sie und startet Klarwert neu. Deine Daten bleiben, und die Freigabe von oben brauchst du dafür nicht noch einmal.
+Klarwert fragt dich einmal, ob es beim Start selbst danach suchen soll. Ändern kannst du das dort jederzeit unter
+„Updates von selbst suchen“.
 
 ## Erste Schritte
 
@@ -40,12 +49,27 @@ nötig:
 - **Umbuchungen:** Trag unter Einstellungen → Haushalt ein, wie dein Name auf Kontoauszügen steht, und die IBANs deiner
   Konten. Dann zählt Geld zwischen deinen eigenen Konten nicht als Ausgabe.
 - **Einmal korrigieren genügt:** Passt eine Kategorie nicht, ändere sie in der Buchung und wähl „Immer“.
+- **Vertrag fehlt?** Öffne eine Buchung davon und wähl **Als Vertrag anlegen**. Klarwert füllt alles aus und verknüpft die
+  übrigen Buchungen desselben Absenders. Für Gehalt und andere wechselnde Beträge gibt es den Schalter **Betrag schwankt**.
+
+- **PayPal:** Steht auf deinem Kontoauszug nur „PayPal“, lade bei PayPal den Aktivitätsbericht als CSV herunter und zieh ihn in
+  Klarwert. Bei den Buchungen deiner Bank steht dann der Laden, und Klarwert ordnet sie ein. Die Schritte findest du unter
+  **Neue Daten holen → So kommst du an die Datei deiner Bank → PayPal**.
+- **Doppelte Händler:** Hast du einen Händler angelegt, den Klarwert schon kennt, führst du beide unter
+  **Kategorien → Händler** mit einem Klick zusammen.
 
 ### Schneller ans Ziel
 
 - **⌘K** (Mac) oder **Strg+K** öffnet die Suche: Seiten, Konten, Kategorien, Händler, Beträge.
+- Welche Spalten die Transaktionen zeigen, wählst du dort über **Spalten**, zum Beispiel Konto, Händler oder Vertrag.
 - Klick in ein Diagramm, um die Buchungen dahinter zu sehen. „Zurück“ bringt dich an dieselbe Stelle.
 - Klick auf einen Tag in der Vermögens- oder Depotkurve, oder zieh über einen Zeitraum: Klarwert erklärt, was sich geändert hat.
+- **Aufteilung nach Region, Land und Branche:** Auf der Depot-Seite schaltest du die Karte „Aufteilung“ um. Klick auf ein Land
+  oder eine Branche, um die Wertpapiere dahinter zu sehen. Steht etwas unter „Ohne Angabe“, öffne das Wertpapier und wähle
+  bei „Region und Branche“ **Ändern**: „Wie MSCI World“ oder eigene Anteile.
+- **Für KI kopieren** auf der Depot-Seite schreibt dein Depot als Text auf, den du in ChatGPT, Claude oder eine andere KI
+  einfügst. Beträge bleiben draußen, bis du sie einschaltest. Den Text bekommt dann der Anbieter der KI, Klarwert selbst
+  verschickt nichts.
 - Auf der Übersicht ordnest du die Karten über **Anpassen** so an, wie du willst.
 - Das kleine **i** neben einem Begriff erklärt ihn.
 - **⌘B** oder **Strg+B** klappt die Seitenleiste auf die Symbole ein.
@@ -55,7 +79,7 @@ nötig:
 
 | Bank | Was du brauchst |
 |---|---|
-| DKB, C24, viele andere | einmalig etwa zehn Minuten für einen eigenen, kostenlosen Zugang bei Enable Banking |
+| DKB, C24, viele andere | einmalig etwa zehn Minuten für einen eigenen, kostenlosen Zugang bei Enable Banking, dabei zwei Anmeldungen bei deiner Bank |
 | comdirect | den kostenlosen Zugang unter „Verwaltung“ → „Entwicklerzugang“ im Online-Banking, bei jedem Abruf eine TAN |
 | Scalable Capital | das kleine Programm von Scalable, Installation und Anmeldung zeigt dir Klarwert |
 | alle anderen, auch Trade Republic | eine Export-Datei. Wo du sie findest, zeigt dir Klarwert Schritt für Schritt |
@@ -122,8 +146,15 @@ Meldung.** Mit `--keep-documents` bleiben Sicherungen und Exporte erhalten.
   neuen Rechner klickst du beim ersten Start auf „Ich habe schon eine Sicherung“.
 - **Die Bankverbindung ist abgelaufen:** Banken verlangen alle paar Monate eine neue Anmeldung. Klick oben auf das
   Aktualisieren-Symbol und dann auf „Erneuern“.
-- **Nach der Anmeldung kommt kein Konto an:** Bei Enable Banking musst du jede Bank einmal mit deiner Anwendung verknüpfen.
-  Wie das geht, steht in Klarwert unter der Fehlermeldung.
+- **Warum zweimal bei der Bank anmelden?** Mit der ersten Anmeldung zeigst du Enable Banking, dass die Konten dir gehören.
+  Mit der zweiten erlaubst du Klarwert, sie abzurufen. Enable Banking verlangt beides, überspringen lässt sich keine davon.
+  Danach genügt alle paar Monate eine Anmeldung.
+- **Die Anmeldung hängt bei „Warten auf Abschluss der Authentifizierung“:** Dann ist deine Bestätigung nicht bei der Bank
+  angekommen. Öffne die Banking-App selbst, nicht jede Anfrage kommt als Mitteilung. Liegen dort mehrere, lehne die alten ab
+  und bestätige nur die neueste. Findest du keine, klick in Klarwert auf „Abbrechen“ und melde dich neu an. Hilft das nicht,
+  geht es auch im Browser oder mit einer Datei.
+- **Nach der Anmeldung kommt kein Konto an:** Dann ist die Bank bei Enable Banking noch nicht freigeschaltet. Klarwert führt
+  dich zurück zu diesem Schritt.
 - **Umbuchungen zählen als Ausgabe:** Einstellungen → Haushalt, Namen und IBANs prüfen, dann **Jetzt prüfen**.
 - **comdirect lässt sich nicht abrufen:** Melde dich einmal normal auf der Website von comdirect an, danach hebst du die
   Sperre in Klarwert mit einem Klick auf.

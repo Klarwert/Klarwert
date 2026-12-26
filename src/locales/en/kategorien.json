@@ -33,7 +33,11 @@
     "visibility": "Show and hide",
     "visibilityHint": "Hidden categories are no longer offered for selection. Their transactions stay as they are.",
     "amountsFrom": "Amounts from {{year}}",
-    "noOwn": "No categories of your own yet. Use “+ Category” to add one."
+    "noOwn": "No categories of your own yet. Use “+ Category” to add one.",
+    "open_one": "One transaction is waiting for a category",
+    "open_other": "{{count}} transactions are waiting for a category",
+    "allAssigned": "Everything is assigned",
+    "openHint": "This is where transactions go that Klarwert could not categorise. As soon as you give one a category, it disappears from here."
   },
   "rules": {
     "title": "Rules",
@@ -213,7 +217,30 @@
     "scopeUsed": "In use",
     "unknownTitle": "Not recognised yet",
     "unknownHint": "These payees show up often. Add them once and Klarwert always categorises them.",
-    "noResults": "Nothing found. Use “+ Merchant” to add it."
+    "noResults": "Nothing found. Use “+ Merchant” to add it.",
+    "duplicates": {
+      "title": "Duplicate merchants",
+      "hint": "Klarwert already knows these. Merging keeps the name and category of the built-in merchant and adds your spellings, exceptions and transactions to it.",
+      "becomes": "becomes",
+      "newCategory": "“{{category}}” from now on",
+      "merge": "Merge",
+      "mergeAll": "Merge all {{count}}",
+      "keepBoth": "Keep both",
+      "merged": "Merged into “{{name}}”",
+      "mergedAll_one": "{{count}} merchant merged",
+      "mergedAll_other": "{{count}} merchants merged",
+      "byHand": "Merge with another merchant",
+      "confirm": "“{{source}}” is merged into “{{target}}”. The name and category of “{{target}}” stay, spellings, exceptions and transactions are added.",
+      "other": "Choose another",
+      "noHit": "No other merchant has this name."
+    },
+    "fromBooking": {
+      "label": "Fill in from a transaction",
+      "add": "Add the spelling from a transaction",
+      "placeholder": "Payee, purpose or amount",
+      "none": "No transaction found.",
+      "onlyProvider": "This transaction only says “{{name}}”, not the shop. Choose another one."
+    }
   },
   "sparzwecke": {
     "title": "Savings goals",

@@ -54,7 +54,8 @@
     "reviewed": "Reviewed",
     "tags": "Tags",
     "merchant": "Merchant",
-    "sparzweck": "Savings goal"
+    "sparzweck": "Savings goal",
+    "contract": "Contract"
   },
   "status": {
     "transfer": "Transfer",
@@ -98,13 +99,17 @@
       "transfer": "Recognised as a transfer or investment",
       "similarity": "Like a similar transaction you sorted yourself",
       "none": "Not assigned yet",
-      "merchant": "Recognised as merchant “{{name}}”"
+      "merchant": "Recognised as merchant “{{name}}”",
+      "depot": "Recognised as a portfolio transaction",
+      "purpose": "Recognised by the transaction text"
     },
     "importedDataLock": "Date, recipient and amount come from your bank and stay unchanged.",
     "categoryLockedHint": "The kind of transaction sets the category. Switch it to “Normal” to change the category.",
     "moreBankData": "More details from the bank",
     "createMerchant": "Add merchant",
-    "editMerchant": "Edit merchant “{{name}}”"
+    "editMerchant": "Edit merchant “{{name}}”",
+    "createContract": "Add as contract",
+    "openContract": "Open contract “{{name}}”"
   },
   "create": {
     "title": "New transaction",
@@ -176,7 +181,6 @@
     "done": "Done"
   },
   "columnVisibility": {
-    "sourceAccount": "Source Account",
     "title": "Columns"
   },
   "categoryLocked": "Category is locked because the transaction is marked as a transfer or savings",
@@ -194,5 +198,6 @@
     "learned_one": "Got it. One more transaction with “{{name}}” was updated.",
     "learned_other": "Got it. {{count}} more transactions with “{{name}}” were updated.",
     "help": "Transfers between your own accounts count neither as income nor as an expense. Money saved is shown as its own figure in the overview."
-  }
+  },
+  "viaProvider": "via {{name}}"
 }

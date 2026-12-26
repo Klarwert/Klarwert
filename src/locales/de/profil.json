@@ -152,7 +152,8 @@
   "bankTemplates": "Bankformate",
   "communityData": {
     "title": "Händler und Bankformate der Community",
-    "description": "Hilft Klarwert, Buchungen und Kontoauszüge zu erkennen. Von dir wird dabei nichts übertragen."
+    "description": "Hilft Klarwert, Buchungen und Kontoauszüge zu erkennen. Von dir wird dabei nichts übertragen.",
+    "known": "Zurzeit kennt Klarwert {{number}} Händler."
   },
   "quotes": {
     "title": "Wertpapierkurse",
@@ -256,7 +257,7 @@
       "yahoo": {
         "label": "Yahoo Finance",
         "description": "Kostenlos und ohne Anmeldung. Yahoo bietet dafür keine offizielle Schnittstelle an und sieht automatische Abrufe in seinen Nutzungsbedingungen nicht vor. Der Abruf kann ausfallen.",
-        "privacyNote": "Yahoo erfährt deine IP-Adresse und welche Wertpapiere du hältst, aber keine Stückzahlen, Beträge oder Kontodaten. Findet Yahoo zu einer ISIN keinen Kurs in Euro, schlägt Klarwert das Kurssymbol im offenen Verzeichnis OpenFIGI nach. Dorthin geht nur die ISIN."
+        "privacyNote": "Yahoo erfährt deine IP-Adresse und welche Wertpapiere du hältst, aber keine Stückzahlen, Beträge oder Kontodaten. Findet Yahoo zu einer ISIN keinen Kurs in Euro, schlägt Klarwert das Kurssymbol im offenen Verzeichnis OpenFIGI nach. Dorthin geht nur die ISIN oder WKN."
       },
       "alpaca": {
         "label": "Alpaca Markets",
@@ -268,16 +269,16 @@
   },
   "updateChecker": {
     "autoCheckLabel": "Updates von selbst suchen",
-    "autoCheckHint": "Fragt GitHub beim Start nach neuen Versionen und holt einmal pro Woche neue Händler und Bankformate. Über dich wird dabei nichts übertragen.",
+    "autoCheckHint": "Fragt GitHub beim Start nach neuen Versionen und holt einmal pro Woche neue Händler und Bankformate. Über dich wird dabei nichts übertragen. Eine neue Version installiert Klarwert erst, wenn du zustimmst.",
     "checkButton": "Suchen",
     "checkUnavailable": "Update-Prüfung aktuell nicht möglich (z. B. kein Internet).",
     "upToDate": "Du hast die neueste Version.",
     "versionAvailable": "Version {{version}} ist verfügbar.",
-    "download": "Zum Download",
     "title": "Updates",
     "app": "Klarwert {{version}}",
-    "appHint": "Klarwert installiert nichts von selbst, es zeigt dir nur den Download.",
-    "checking": "Sucht …"
+    "appHint": "Klarwert lädt neue Versionen auf Knopfdruck, prüft sie und startet neu. Deine Daten bleiben.",
+    "checking": "Sucht …",
+    "installing": "Wird aktualisiert …"
   },
   "more": "Erweitert",
   "settingsHints": {

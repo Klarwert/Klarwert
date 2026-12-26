@@ -9,6 +9,13 @@ import { normalizeCounterparty } from "@/lib/stringNormalization";
 export { normalizeCounterparty } from "@/lib/stringNormalization";
 
 
+export interface PayeeText {
+  counterparty: string;
+  purpose?: string | null;
+  /** Laden aus dem Aktivitätsbericht von PayPal, siehe lib/paymentDetails.ts */
+  real_payee?: string | null;
+}
+
 /** Blockliste für reine Zahlungsdienstleister (ohne auflösbaren Händler) */
 const PAYMENT_PROVIDER_BLOCKLIST = new Set([
   "paypal",
@@ -29,10 +36,7 @@ const PAYMENT_PROVIDER_BLOCKLIST = new Set([
  * Extrahiert den eigentlichen Händlernamen aus PayPal / Klarna / Stripe Transaktionen.
  * Gibt null zurück, wenn kein Dienstleister erkannt wurde oder die Extraktion fehlschlug.
  */
-export function extractMerchantFromPaymentProvider(tx: {
-  counterparty: string;
-  purpose?: string | null;
-}): { merchantName: string | null; extractedFrom: "counterparty" | "purpose" | null } {
+export function extractMerchantFromPaymentProvider(tx: PayeeText): { merchantName: string | null; extractedFrom: "counterparty" | "purpose" | null } {
   const cp = tx.counterparty.trim();
   const cpLower = cp.toLowerCase();
 
@@ -72,11 +76,28 @@ export function extractMerchantFromPaymentProvider(tx: {
 
   // 4. Viele nennen den Händler erst im Verwendungszweck: „Ihr Einkauf bei Zalando SE“, „Lidl sagt Danke“
   if (isPaymentProvider(cp)) {
-    const shop = (tx.purpose?.match(/(?:einkauf|zahlung|bestellung) (?:bei|an)[ :]+([^,;/]{2,60}?)(?= vom \d|[,;/]|$)/i) ?? tx.purpose?.match(/^([^,;/\d]{2,40}?) sagt danke\b/i))?.[1].trim();
+    const shop = shopFromPurpose(tx.purpose ?? "");
     if (shop && !PAYMENT_PROVIDER_BLOCKLIST.has(shop.toLowerCase())) return { merchantName: shop, extractedFrom: "purpose" };
   }
 
   return { merchantName: null, extractedFrom: null };
+}
+
+/** Banken brechen lange Texte mitten im Wort um: „Ihr Einkau f bei“. */
+const broken = (word: string) => [...word].join("\\s?");
+const PURCHASE = ["einkauf", "zahlung", "bestellung"].map(broken).join("|");
+const BOUGHT_AT = new RegExp(`(?:${PURCHASE})\\s*(?:${broken("bei")}[\\s:]*|${broken("an")}[\\s:]+)(.{2,})`, "i");
+/** „PP.1234.PP . UBER, Ihr Einkauf bei“: Ist hinten abgeschnitten, steht der Laden noch davor. */
+const NAMED_BEFORE = new RegExp(`(?:^|[./]\\s+)([^,;/]{2,60}?)\\s*,\\s*${broken("ihr")}e?\\s*(?:${PURCHASE})`, "i");
+/** Hier hört der Name auf: Satzzeichen, Datum, Referenzen und die Kürzel der SEPA-Felder */
+const AFTER_SHOP = /\s*(?:[,;/]| vom \d|\s\S*\d{5,}|\b(?:EREF|KREF|MREF|CRED|DEBT|SVWZ|ABWA|ABWE|IBAN|BIC|Mandats?(?:ref\w*|nummer)?|(?:Kunden|End-to-End-)?Ref(?:erenz|\.)?|Gl(?:ä|ae)ubiger\S*)\b[\s:+.-]).*$/i;
+
+function shopFromPurpose(purpose: string): string | null {
+  const clean = (name: string | undefined) => {
+    const shop = (name ?? "").replace(/^.*\bPP\b[\s./]*/i, "").replace(AFTER_SHOP, "").replace(/^[\s.:-]+|[\s.:-]+$/g, "");
+    return shop.length >= 2 && shop.length <= 60 && /\p{L}/u.test(shop) ? shop : null;
+  };
+  return clean(BOUGHT_AT.exec(purpose)?.[1]) ?? clean(NAMED_BEFORE.exec(purpose)?.[1]) ?? clean(/^([^,;/\d]{2,40}?) sagt danke\b/i.exec(purpose)?.[1]);
 }
 
 const PAYMENT_PROVIDERS = /\b(paypal|klarna|verifone|s\. ?payment solutions|payone|concardis|nexi germany|computop|telecash|unzer|worldline|secupay|vr payment|first data|elavon|evo payments)\b/i;
@@ -152,25 +173,39 @@ const SHOP_NOISE = /\b(sagt|dankt?e?|vielen dank|filiale|fil)\b|\b\d{2,}\b/g;
 /** Kein Verwendungszweck ist länger. Die Grenze hält auch ungünstige Suchmuster schnell. */
 const MAX_REGEX_INPUT = 500;
 
-export function prepareTarget(tx: { counterparty: string; purpose?: string | null }): MatchTarget {
+export function prepareTarget(tx: PayeeText): MatchTarget {
   const text = (raw: string, name = raw): TargetText => {
     const normalized = normalizeCounterparty(name);
     return { raw: raw.slice(0, MAX_REGEX_INPUT), normalized, words: toWords(normalized), core: toWords(normalized.replace(SHOP_NOISE, " ")), trigrams: getTrigrams(normalized) };
   };
-  return { counterparty: text(tx.counterparty, realCounterparty(tx)), purpose: text(tx.purpose ?? "") };
+  const shop = shopBehind(tx);
+  // Ein Muster wie „pizzeria“ soll auch den Laden hinter PayPal finden.
+  return { counterparty: text(shop ? `${tx.counterparty} ${shop}` : tx.counterparty, realCounterparty(tx)), purpose: text(tx.purpose ?? "") };
 }
 
 /** Kartenleser kleiner Läden: „SumUp Beispielcafe“ */
 const TERMINAL = /^(sumup|zettle|izettle|square)[ _*.]+(?=\S)/i;
 
+/** Der Laden hinter PayPal und Co., soweit er bekannt ist */
+const shopBehind = (tx: PayeeText): string | null => tx.real_payee || extractMerchantFromPaymentProvider(tx).merchantName;
+
 /** Bei PayPal und Co. der eigentliche Händler, soweit er dabeisteht. */
-export const realCounterparty = (tx: { counterparty: string; purpose?: string | null }) => extractMerchantFromPaymentProvider(tx).merchantName ?? payeeName(tx.counterparty).replace(TERMINAL, "");
+export const realCounterparty = (tx: PayeeText): string => shopBehind(tx) ?? payeeName(tx.counterparty).replace(TERMINAL, "");
+
+const PROVIDER_NAMES: [RegExp, string][] = [[/\bpaypal\b|^pp\./i, "PayPal"], [/\bklarna\b/i, "Klarna"], [/\bstripe\b/i, "Stripe"]];
+
+/** So steht eine Buchung in Listen: der Laden und, wenn er nicht selbst abbucht, über wen bezahlt wurde. */
+export function shownPayee(tx: PayeeText): { name: string; via: string | null } {
+  const shop = shopBehind(tx);
+  const via = shop ? PROVIDER_NAMES.find(([pattern]) => pattern.test(tx.counterparty))?.[1] : undefined;
+  return shop && via ? { name: shop, via } : { name: tx.counterparty, via: null };
+}
 
 /** Ab hier ist es nicht mehr der Name: „sagt Danke“, Filial- und Kartennummern, Rechtsformen */
 const AFTER_NAME = /[\s,/]+(?:sagt|dankt|filiale|fil|gmbh|mbh|ag|se|kg|ohg|ug|e\.? ?k|co|ltd|inc|s\.? ?a\.? ?r\.? ?l|\S*\d{2,}\S*)(?![\p{L}]).*$/iu;
 
 /** Vorschlag für einen neuen Händler: „ROSSMANN 1234 MUENCHEN“ wird zu „Rossmann“. */
-export function suggestMerchantName(tx: { counterparty: string; purpose?: string | null }): string {
+export function suggestMerchantName(tx: PayeeText): string {
   const full = realCounterparty(tx).trim();
   const name = full.replace(AFTER_NAME, "").replace(/[\s,;:*/-]+$/, "").trim();
   const short = name.length >= 2 ? name : full;
@@ -197,7 +232,7 @@ export function patternScore(pattern: PreparedPattern, target: MatchTarget, insi
 }
 
 /** Trifft eines der Muster eines eigenen Händlers diese Buchung? */
-export function matchesAny(patterns: PreparedPattern[], tx: { counterparty: string; purpose?: string | null }): boolean {
+export function matchesAny(patterns: PreparedPattern[], tx: PayeeText): boolean {
   const target = prepareTarget(tx);
   return patterns.some((pattern) => patternScore(pattern, target, true) > 0);
 }

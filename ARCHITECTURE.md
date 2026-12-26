@@ -45,7 +45,7 @@ Datei abgelegt (features/import/ImportDialog.tsx) oder im beobachteten Ordner ge
   → Vorschau, nur bei Unsicherheit vorher Zuordnung durch den Nutzer
   → runImport() – eine Transaktion
       ├── Zeilen schreiben (transactions)
-      ├── Pipeline: pipeline.ts (sichere Umbuchung → Vertrag → eigene Regel → eigener Name → Händler → ähnliche Buchung)
+      ├── Pipeline: pipeline.ts (sichere Umbuchung → Vertrag → eigene Regel → eigener Name → Händler → ähnliche Buchung → Wörter im Verwendungszweck)
       └── Import-Log-Eintrag (importLogs)
 ```
 
@@ -70,6 +70,11 @@ Anbieter (lib/sync/providers/*)  →  einheitliche Form (lib/sync/types.ts)
   Zeiten. `features/sync/` enthält Einrichtung und Anzeige.
 - `lib/portfolio/` rechnet aus Depotbuchungen und Kursen Bestand, Rendite und Dividenden aus, ohne Datenbankzugriff.
   `db/repositories/portfolio.ts` lädt die Daten dafür.
+- `lib/portfolio/exposure.ts` verteilt das Depot auf Länder und Branchen. Es gilt, in dieser Reihenfolge: von Hand
+  Eingetragenes, der Index hinter einem ETF, bei Aktien ISIN und Branche vom Kursanbieter. Die Zusammensetzung der Indizes
+  liegt als `indexData.json` bei, `scripts/build-index-data.mjs` baut sie neu ([ADR-014](docs/adr/014-laender-und-branchen.md)).
+- `lib/quotes/queue.ts` ist die Warteschlange für alle Kursabfragen, je Anbieter eine. Sie hält die Grenzen ein und pausiert
+  bei HTTP 429. Dauert eine Pause länger als eine Minute, bricht der Abruf ab, und `lib/sync/engine.ts` setzt ihn später fort.
 - Diagramme sind eigene SVG-Komponenten in `components/charts/`, ohne Bibliothek. Alle Farben stehen als Variablen in
   `index.css`, je Farbwelt (`data-palette`) einmal für hell und dunkel. Die Diagrammfarben unterscheiden sich vor allem in
   der Helligkeit, das hilft bei Farbsehschwäche. `lib/palettes.test.ts` prüft die Lesbarkeit. Farbwelt und Akzentfarbe
@@ -79,6 +84,11 @@ Anbieter (lib/sync/providers/*)  →  einheitliche Form (lib/sync/types.ts)
   Einnahme, Ausgabe und Gespartes ist, steht einmal in `db/repositories/flows.ts` und gilt für Diagramm und Liste.
 - `lib/ownTransfers.ts` entscheidet, ob zwei Buchungen eine Umbuchung sind und ob Geld gespart wird, ohne Datenbankzugriff.
 - `lib/merchant-match.ts` vergleicht Namen mit der Händlerliste, für den Import und für die Vorschau im Editor gleich.
+- Hinter „PayPal“ steckt ein Laden. Er kommt aus dem Verwendungszweck oder aus dem Aktivitätsbericht von PayPal
+  (`lib/import/paypalReport.ts`). `lib/paymentDetails.ts` ordnet die Zahlungen über Betrag und Datum den Buchungen der Bank zu
+  und schreibt den Namen in `transactions.real_payee`. Der Text der Bank bleibt unverändert, eigene Buchungen entstehen nicht.
+- `lib/merchantDuplicates.ts` führt Händler zusammen. Der mitgelieferte gewinnt. Dazugenommene Schreibweisen haben den Rang
+  `OWN_ALIAS_PRIORITY` und überstehen deshalb jede neue Liste.
 - `npm run dev:web` startet die App im Browser. `scripts/dev-web.mjs` ersetzt dabei den nativen Teil.
 
 ---
@@ -171,13 +181,13 @@ Ohne Zutun des Nutzers fragt Klarwert nichts ab. Jeder Zugriff ist einzeln einzu
 
 | Zugriff | Wohin | Was wird übertragen | Voreinstellung |
 |---|---|---|---|
-| Bankkonten | Enable Banking (und darüber die Bank) | Kontonummern und Zeitraum hin, Buchungen und Kontostand zurück | aus |
+| Bankkonten | Enable Banking (und darüber die Bank) | Kontonummern und Zeitraum hin, Buchungen und Kontostand zurück. Beim Anmelden die Zugangsdaten, eingegeben auf der Seite von Enable Banking oder der Bank, nie in Klarwert | aus |
 | comdirect | comdirect | Anmeldung, dann Buchungen, Kontostand und Bestand zurück | aus |
 | Scalable Capital | über das installierte Programm von Scalable | Bestand, Buchungen und Guthaben zurück | aus |
-| Kurse | Yahoo Finance oder Alpaca | Kennungen und Namen der Wertpapiere, keine Stückzahlen oder Beträge | aus |
-| Kurssymbol suchen, wenn Yahoo keins kennt | OpenFIGI | nur die ISIN | aus, gehört zu „Kurse“ |
+| Kurse, Dividenden, Aktiensplits und Branche | Yahoo Finance oder Alpaca (nur Kurse) | Kennungen und Namen der Wertpapiere, keine Stückzahlen oder Beträge | aus |
+| Kurssymbol suchen, wenn Yahoo keins kennt | OpenFIGI | nur die ISIN oder WKN | aus, gehört zu „Kurse“ |
 | Bank direkt über FinTS | die Bank selbst | Anmeldung, dann Buchungen, Kontostand und Bestand zurück | noch nicht verfügbar ([ADR-012](docs/adr/012-fints.md)) |
-| App-Updates | GitHub Releases | nichts über den Nutzer | aus |
+| App-Updates | GitHub Releases | nichts über den Nutzer | aus, Klarwert fragt einmal danach |
 | Community-Daten | GitHub | nichts über den Nutzer | aus, sonst auf Klick |
 
 Bankschnittstellen und Kurse ruft der native Teil auf (`src-tauri/src/http.rs`). Er lässt nur die Adressen aus
@@ -185,9 +195,16 @@ Bankschnittstellen und Kurse ruft der native Teil auf (`src-tauri/src/http.rs`).
 (`auth.rs`), die Oberfläche kann sie hinterlegen, aber nicht auslesen. Begründung und verworfene Wege:
 [ADR-010](docs/adr/010-konten-synchronisierung.md).
 
+„Für KI kopieren“ im Depot (`src/features/depot/aiExport.ts`) ist kein Zugriff: Der Text landet nur in der Zwischenablage,
+eingefügt wird er vom Nutzer selbst.
+
 ### App-Updates
-Die App vergleicht nur die Versionsnummer und öffnet auf Klick die Download-Seite. Sie lädt und startet keine Programme.
-Einen eingebauten Updater gibt es bewusst nicht, solange Releases nicht signiert sind ([SECURITY.md](SECURITY.md)).
+Der native Teil (`src-tauri/src/update.rs`) liest `latest.json` aus dem neuesten Release. Auf Klick lädt er das Paket,
+prüft die Unterschrift, ersetzt Klarwert und startet neu. Adresse und öffentlicher Schlüssel stehen in `tauri.conf.json`,
+die Oberfläche kann daran nichts ändern. Begründung und Grenzen: [ADR-013](docs/adr/013-updates-in-der-app.md).
+
+Auf dem Mac bietet Klarwert außerdem an, in den Ordner „Programme“ umzuziehen, wenn es noch vom Installationsabbild läuft.
+Dort ist alles schreibgeschützt, ein Update wäre nicht möglich.
 
 ### Community-Daten (pull-only, keine Kontodaten)
 - Quelle: `raw.githubusercontent.com/Klarwert/Klarwert-Community-Rules`
@@ -195,6 +212,8 @@ Einen eingebauten Updater gibt es bewusst nicht, solange Releases nicht signiert
 - Geladen wird nur der freigegebene Stand (Branch `stable`), siehe [ADR-009](docs/adr/009-community-daten-aus-tag.md)
 - Übertragen werden ausschließlich kuratierte Händler- und Bankprofil-Daten aus dem öffentlichen Repo.
 - Es werden keine Nutzerdaten hochgeladen (pull-only).
+- Die Händlerliste der App (`src/db/seedMerchants.ts`) ist die Quelle, `scripts/export-merchants.mjs` überträgt sie ins
+  Community-Repo. `app_list` nennt ihre Fassung. Ist die in der App neuer, gewinnt die App.
 
 ---
 

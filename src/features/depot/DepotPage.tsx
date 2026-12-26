@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, Plus, RefreshCw } from "lucide-react";
+import { ChevronDown, MessagesSquare, Plus, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -16,13 +16,16 @@ import { useTimeText } from "@/hooks/useTimeText";
 import { formatDate } from "@/lib/dates";
 import { showErrorToast } from "@/lib/errorToast";
 import { PORTFOLIO_PERIODS, type PortfolioPeriod } from "@/lib/portfolio/report";
+import { useQuoteProgress } from "@/hooks/useQuoteProgress";
 import { getQuoteSettings, refreshPrices } from "@/lib/quotes";
 import { cn } from "@/lib/utils";
 import { useGlobalFilterStore } from "@/stores/globalFilterStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useUiStore } from "@/stores/uiStore";
+import { AiExportDialog } from "./components/AiExportDialog";
 import { DepotPositionModal } from "./components/DepotPositionModal";
 import { MissingPrices } from "./components/MissingPrices";
+import { MissingSplits } from "./components/MissingSplits";
 import { QuoteConsent } from "./components/QuoteConsent";
 import { SecurityDialog } from "./components/SecurityDialog";
 import type { SecurityValue } from "./components/SecurityFields";
@@ -49,7 +52,7 @@ export function DepotPage() {
 
   const [tab, setTab] = useState<Tab>("overview");
   const [period, setPeriod] = useState<PortfolioPeriod>("1y");
-  const [dialog, setDialog] = useState<"transaction" | "position" | "file" | null>(null);
+  const [dialog, setDialog] = useState<"transaction" | "position" | "file" | "ai" | null>(null);
   const [selectedIsin, setSelectedIsin] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -79,6 +82,7 @@ export function DepotPage() {
   });
   const { data: quotes } = useQuery({ queryKey: ["quote-settings"], queryFn: getQuoteSettings });
   const { data: lastRefresh } = useQuery({ queryKey: ["setting", "quotes_last_refresh"], queryFn: () => getSetting("quotes_last_refresh") });
+  const progress = useQuoteProgress();
   const { compare, change: changeCompare, add: addToCompare } = useCompare();
 
   function openCompare(security: SecurityValue) {
@@ -100,7 +104,8 @@ export function DepotPage() {
     try {
       const result = await refreshPrices(true);
       await queryClient.invalidateQueries();
-      if (result.failed.length > 0) {
+      if (result.resumeAt) toast.info(t("prices.throttled", { when: describeTime(new Date(result.resumeAt).toISOString()) }));
+      else if (result.failed.length > 0) {
         toast.warning(t("prices.failed", { count: result.failed.length, names: result.failed.map((f) => f.name).join(", ") }), {
           description: result.failed[0].reason === "unavailable" ? result.failed[0].detail : t("prices.failedHint"),
         });
@@ -133,6 +138,12 @@ export function DepotPage() {
   }
   if (!report) return <p className="text-sm text-subtle">{t("app:common.loading")}</p>;
 
+  const quoteStatus =
+    progress.total > 0
+      ? t("prices.progress", { done: progress.done, total: progress.total })
+      : progress.open > 0
+        ? t("prices.paused", { count: progress.open, when: describeTime(new Date(progress.resumeAt).toISOString()) })
+        : lastRefresh && t("page.refreshed", { when: describeTime(lastRefresh) });
   const selected = report.positions.find((p) => p.isin === selectedIsin) ?? null;
   const isEmpty = report.positions.length === 0 && !report.hasTransactions;
   const addMenu = (
@@ -155,6 +166,7 @@ export function DepotPage() {
   const dialogs = (
     <>
       {accountDialog}
+      {dialog === "ai" && <AiExportDialog depotIds={depotIds} onClose={() => setDialog(null)} />}
       {dialog === "transaction" && <TransactionDialog depots={depots} securities={securities} onClose={() => setDialog(null)} />}
       <DepotPositionModal
         open={dialog === "position"}
@@ -182,13 +194,17 @@ export function DepotPage() {
     <div className="space-y-5">
       <PageHeader title={t("page.title")} details={[
           report.priceDate ? t("page.priceDate", { date: formatDate(report.priceDate, dateFormat) }) : t("page.noPrices"),
-          lastRefresh && quotes?.enabled && t("page.refreshed", { when: describeTime(lastRefresh) }),
+          quotes?.enabled && quoteStatus,
         ]}>
           {quotes?.enabled && quotes.providerId !== "manual" && (
             <Button variant="ghost" size="icon" disabled={refreshing} aria-label={t("refreshPrices")} title={t("refreshPrices")} onClick={() => void handleRefresh()}>
-              <RefreshCw className={cn("size-4", refreshing && "animate-spin")} />
+              <RefreshCw className={cn("size-4", (refreshing || progress.total > 0) && "animate-spin")} />
             </Button>
           )}
+          <Button variant="ghost" onClick={() => setDialog("ai")}>
+            <MessagesSquare />
+            {t("ai.button")}
+          </Button>
           {addMenu}
       </PageHeader>
 
@@ -202,6 +218,7 @@ export function DepotPage() {
       {quotes && !quotes.enabled && <QuoteConsent onEnabled={() => void handleRefresh()} />}
       {quotes?.enabled && !refreshing && tab === "overview" && <MissingPrices positions={report.positions} settings={quotes} onLoad={handleRefresh} onSelect={setSelectedIsin} />}
 
+      {tab === "overview" && <MissingSplits depotIds={depotIds} />}
       {tab === "overview" && <OverviewTab report={report} securities={securities} onSelect={setSelectedIsin} />}
       {tab === "analysis" && history && <AnalysisTab report={report} history={history} />}
       {tab === "compare" && <CompareTab compare={compare} onChange={changeCompare} onAdd={addToCompare} securities={securities} history={history} />}

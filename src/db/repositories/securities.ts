@@ -2,6 +2,9 @@ import type Database from "@tauri-apps/plugin-sql";
 import { getDb } from "@/db/client";
 import { getSetting } from "@/db/repositories/settings";
 import type { AssetClass, Security } from "@/db/types";
+import { todayIso } from "@/lib/dates";
+import type { Sector } from "@/lib/portfolio/sectors";
+import type { StockSplit } from "@/lib/quotes/types";
 import type { PricePoint } from "@/lib/portfolio/performance";
 
 export async function listSecurities(): Promise<Map<string, Security>> {
@@ -12,12 +15,12 @@ export async function listSecurities(): Promise<Map<string, Security>> {
 
 /** Übernimmt automatisch erkannte Angaben, ohne eine von Hand gewählte Anlageklasse zu ändern. */
 export async function saveDetectedSecurity(
-  input: { isin: string; name?: string | null; assetClass?: AssetClass; symbol?: string | null; symbolCurrency?: string | null; quotedAt?: string | null; historyFrom?: string | null },
+  input: { isin: string; name?: string | null; assetClass?: AssetClass; symbol?: string | null; symbolCurrency?: string | null; quotedAt?: string | null; historyFrom?: string | null; sector?: Sector | null },
   dbOrNull?: Database,
 ): Promise<void> {
   const db = dbOrNull ?? (await getDb());
   await db.execute(
-    `insert into securities (isin, name, asset_class, symbol, symbol_currency, quoted_at, history_from) values ($1, $2, $3, $4, $5, $6, $7)
+    `insert into securities (isin, name, asset_class, symbol, symbol_currency, quoted_at, history_from, splits_from, sector, sector_at) values ($1, $2, $3, $4, $5, $6, $7, $7, $8, $9)
      on conflict (isin) do update set
          name = coalesce(securities.name, excluded.name)
        , asset_class = case
@@ -28,9 +31,78 @@ export async function saveDetectedSecurity(
        , symbol_currency = coalesce(excluded.symbol_currency, securities.symbol_currency)
        , quoted_at = coalesce(excluded.quoted_at, securities.quoted_at)
        , history_from = min(coalesce(excluded.history_from, securities.history_from), coalesce(securities.history_from, excluded.history_from))
+       , splits_from = min(coalesce(excluded.splits_from, securities.splits_from), coalesce(securities.splits_from, excluded.splits_from))
+       , sector = coalesce(excluded.sector, securities.sector)
+       , sector_at = coalesce(excluded.sector_at, securities.sector_at)
        , updated_at = datetime('now')`,
-    [input.isin, input.name ?? null, input.assetClass ?? "other", input.symbol ?? null, input.symbolCurrency ?? null, input.quotedAt ?? null, input.historyFrom ?? null],
+    [
+      input.isin,
+      input.name ?? null,
+      input.assetClass ?? "other",
+      input.symbol ?? null,
+      input.symbolCurrency ?? null,
+      input.quotedAt ?? null,
+      input.historyFrom ?? null,
+      input.sector ?? null,
+      input.sector ? todayIso() : null,
+    ],
   );
+}
+
+/** Aktien im Depot, deren Branche seit `before` nicht nachgeschlagen wurde. */
+export async function listStocksWithoutSector(before: string): Promise<{ isin: string; symbol: string | null }[]> {
+  const db = await getDb();
+  return db.select(
+    `select isin, symbol from securities
+     where asset_class = 'stock' and isin not like 'XX%' and coalesce(sector_at, '') < $1 and isin in (select isin from depot_positions)`,
+    [before],
+  );
+}
+
+/** Auch „keine Branche bekannt“ ist ein Ergebnis, sonst fragt Klarwert bei jedem Abruf wieder. */
+export async function saveSector(isin: string, sector: Sector | null): Promise<void> {
+  const db = await getDb();
+  await db.execute("update securities set sector = coalesce($2, sector), sector_at = $3 where isin = $1", [isin, sector, todayIso()]);
+}
+
+/** Wertpapiere, zu denen der Kursanbieter seit `since` nichts gefunden hat. */
+export async function listNotFound(since: string): Promise<Set<string>> {
+  const db = await getDb();
+  const rows = await db.select<{ isin: string }[]>("select isin from securities where not_found_at >= $1", [since]);
+  return new Set(rows.map((r) => r.isin));
+}
+
+export async function markNotFound(isin: string): Promise<void> {
+  const db = await getDb();
+  await db.execute("insert into securities (isin, not_found_at) values ($1, $2) on conflict (isin) do update set not_found_at = excluded.not_found_at", [isin, todayIso()]);
+}
+
+export async function clearNotFound(): Promise<void> {
+  const db = await getDb();
+  await db.execute("update securities set not_found_at = null where not_found_at is not null");
+}
+
+export type KnownSplit = StockSplit & { isin: string; dismissed: boolean };
+
+export async function listStockSplits(): Promise<KnownSplit[]> {
+  const db = await getDb();
+  const rows = await db.select<{ isin: string; ex_date: string; ratio: number; is_dismissed: 0 | 1 }[]>("select isin, ex_date, ratio, is_dismissed from stock_splits order by ex_date asc");
+  return rows.map((r) => ({ isin: r.isin, date: r.ex_date, ratio: r.ratio, dismissed: r.is_dismissed === 1 }));
+}
+
+export async function saveStockSplits(isin: string, splits: StockSplit[]): Promise<void> {
+  if (splits.length === 0) return;
+  const db = await getDb();
+  await db.execute(
+    `insert into stock_splits (isin, ex_date, ratio) values ${splits.map((_, k) => `($1, $${k * 2 + 2}, $${k * 2 + 3})`).join(", ")}
+     on conflict (isin, ex_date) do update set ratio = excluded.ratio`,
+    [isin, ...splits.flatMap((s) => [s.date, s.ratio])],
+  );
+}
+
+export async function dismissStockSplit(isin: string, date: string): Promise<void> {
+  const db = await getDb();
+  await db.execute("update stock_splits set is_dismissed = 1 where isin = $1 and ex_date = $2", [isin, date]);
 }
 
 export async function setAssetClass(isin: string, assetClass: AssetClass): Promise<void> {
@@ -47,7 +119,7 @@ export async function setSymbol(isin: string, symbol: string, currency: string):
   const db = await getDb();
   await db.execute(
     `insert into securities (isin, symbol, symbol_currency) values ($1, $2, $3)
-     on conflict (isin) do update set symbol = excluded.symbol, symbol_currency = excluded.symbol_currency, updated_at = datetime('now')`,
+     on conflict (isin) do update set symbol = excluded.symbol, symbol_currency = excluded.symbol_currency, not_found_at = null, updated_at = datetime('now')`,
     [isin, symbol || null, symbol ? currency : null],
   );
 }

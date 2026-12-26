@@ -133,8 +133,15 @@ export const isSavingAccount = (account: { account_type: string | null; is_settl
 export type InvestmentKind = "wertpapieranlage" | "bausparen" | "private_rentenversicherung";
 
 const BROKERS =
-  /\b(trade republic|scalable capital|baader bank|flatex\w*|degiro|smartbroker\w*|finanzen\.?net zero|justtrade|etoro|interactive brokers|traders ?place|bitpanda|coinbase|kraken|bitvavo|bison app|bsdex|union investment|dekabank|deka investment\w*|dws|ebase|fnz bank|fondsdepot bank|fil fondsbank|growney|quirion|ginmon|whitebox|weltsparen|raisin)\b/;
-const SECURITIES = /\b(wertpapier\w*|effekten\w*|sparplan\w*|savings plan|etf|depotuebertrag)\b/;
+  /\b(trade republic|scalable capital|baader bank|flatex\w*|degiro|smartbroker\w*|finanzen\.?net zero|justtrade|etoro|interactive brokers|traders ?place|bitpanda|coinbase|kraken|bitvavo|bison app|bsdex|union investment|dekabank|deka investment\w*|dws|ebase|fnz bank|fondsdepot bank|fil fondsbank|growney|quirion|ginmon|whitebox|weltsparen|raisin|s ?broker|maxblue|lynx broker|captrader|trading 212|freedom24|bux|binance|bitstamp|crypto\.com|vanguard|amundi|visualvest|cominvest)\b/;
+
+export const isBroker = (counterparty: string): boolean => BROKERS.test(normalizeCounterparty(counterparty));
+
+const SECURITIES =
+  /\b(wertpapier\w*|effekten\w*|sparplan\w*|savings plan|etfs?|depotuebertrag|aktien(?!gesellschaft)\w*|fonds(anteile|anlage|kauf|sparen)\w*|investmentfonds|optionsscheine?|bitcoin|kryptowaehrung\w*)\b/;
+/** „Kauf 12 Stk. US0378331005“: Mit einer ISIN daneben ist klar, was gekauft wurde. */
+const TRADE = /\b(kauf|verkauf|buy|sell|trade|order|ausfuehrung|zeichnung)\b/;
+const ISIN = /\b[A-Z]{2}[A-Z0-9]{9}\d\b/;
 const NOT_SAVED = /\b(dividende\w*|ertraegnis\w*|ausschuettung\w*|zins\w*|kupon\w*|\w*steuer\w*|\w*gebuehr\w*|entgelt\w*|kreditkarte\w*)\b/;
 const BUILDING_SAVINGS = /\b(bauspar\w*|schwaebisch hall|lbs)\b/;
 const PENSION = /\b(riester\w*|ruerup\w*|basisrente\w*|fondsgebunden\w*)\b/;
@@ -147,5 +154,6 @@ export function detectInvestment(tx: { counterparty: string; purpose: string | n
   if (BUILDING_SAVINGS.test(text)) return "bausparen";
   if (tx.amount_cents < 0 && PENSION.test(text)) return "private_rentenversicherung";
   // Broker nur als Empfänger: Im Verwendungszweck stünde auch „Buch über Trade Republic“.
-  return BROKERS.test(counterparty) || SECURITIES.test(text) ? "wertpapieranlage" : null;
+  const isTrade = TRADE.test(text) && ISIN.test(`${tx.counterparty} ${tx.purpose ?? ""}`);
+  return BROKERS.test(counterparty) || SECURITIES.test(text) || isTrade ? "wertpapieranlage" : null;
 }

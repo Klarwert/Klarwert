@@ -8,6 +8,7 @@ import {
   type ImportFileResult,
 } from "@/db/repositories/importFiles";
 import { listAccountMapForProfile } from "@/db/repositories/importProfiles";
+import { getSetting } from "@/db/repositories/settings";
 import type { AccountType } from "@/db/types";
 import { todayIso } from "@/lib/dates";
 import { isDepotFile } from "@/lib/import/depotCsv";
@@ -15,6 +16,7 @@ import { amountsAreInverted, describeSource, readFormat, toRoleIndex, type FileF
 import { computeHeaderFingerprint } from "@/lib/import/fingerprint";
 import { normalizeHeader } from "@/lib/import/heuristics";
 import { detectHeaderRowIndex, MAX_IMPORT_FILE_BYTES, parseRawGrid } from "@/lib/import/parseFile";
+import { isPaypalReport, readPaypalReport } from "@/lib/import/paypalReport";
 import { readBrokerFiles, type BrokerImport } from "@/lib/import/readBrokerFiles";
 import {
   detectAmountChanges,
@@ -27,6 +29,8 @@ import {
 import { isTradeRepublicExport } from "@/lib/import/tradeRepublicCsv";
 import { applyCashSync } from "@/lib/sync/applyCashSync";
 import { cleanIban, ibansIn, saveOwnIban } from "@/lib/ownIban";
+import { hasPaypalBookings, linkPaymentDetails, savePaymentDetails } from "@/lib/paymentDetails";
+import { runPipelineForTransactions } from "@/lib/pipeline";
 import { applyDepotSync } from "@/lib/sync/applyDepotSync";
 
 /**
@@ -54,7 +58,49 @@ export async function importFile(file: File): Promise<ImportFileResult> {
   const format = headerRow === null ? null : await readFormat(raw, headerRow);
   if (!format?.certain) return { ...NOTHING, status: "waiting", reason: "columns", kind: "account" };
   if (format.file.rows.length === 0) return failed("empty");
+  const paypal = isPaypalReport(format.file.headers) ? await addPaypalNames(format) : null;
+  if (paypal) return paypal;
   return importStatement(file, format, ownIbansOf(file.name, raw.grid, format));
+}
+
+/**
+ * Der Bericht von PayPal nennt die Läden zu den PayPal-Buchungen der Bank. Führt der Nutzer PayPal als eigenes
+ * Konto oder zahlt es nicht über ein Bankkonto, das Klarwert kennt, ist es ein Kontoauszug wie jeder andere (null).
+ */
+async function addPaypalNames(format: FileFormat): Promise<ImportFileResult | null> {
+  const signature = computeHeaderFingerprint(format.file.headers);
+  if (!(await hasPaypalBookings()) || (await findAccount(format, signature, [])) || (await hasPaypalAccount(signature))) return null;
+  const details = readPaypalReport(format.file, await getSetting("currency"));
+  if (details.length === 0) return null;
+  const linked = await runInTransaction(async (db) => {
+    await savePaymentDetails(db, details);
+    const ids = await linkPaymentDetails(db);
+    await runPipelineForTransactions(ids, db);
+    return ids.length;
+  });
+  return { ...NOTHING, status: "imported", reason: "paypal", kind: "account", signature, rowsKnown: linked };
+}
+
+/** Auch wenn offen ist, zu welchem Konto die Datei gehört: Gibt es eins für PayPal, fragt Klarwert lieber nach. */
+async function hasPaypalAccount(signature: string): Promise<boolean> {
+  const db = await getDb();
+  const rows = await db.select<{ n: number }[]>(
+    `select count(*) as n from assets where kind = 'account' and is_deleted = 0 and is_archived = 0
+       and (lower(name) like '%paypal%' or id in (select asset_id from import_files where signature = $1 and status = 'imported'))`,
+    [signature],
+  );
+  return rows[0].n > 0;
+}
+
+/** Wer unter „PayPal“ eine Datei wählt: Läden nachtragen. Sonst null, dann wird daraus ein eigenes Konto. */
+export async function importPaypalReport(file: File, key: ImportFileKey): Promise<ImportFileResult | null> {
+  if (file.size > MAX_IMPORT_FILE_BYTES) return null;
+  const raw = await parseRawGrid(file);
+  const headerRow = detectHeaderRowIndex(raw.grid);
+  const format = headerRow === null ? null : await readFormat(raw, headerRow);
+  const result = format?.certain && isPaypalReport(format.file.headers) ? await addPaypalNames(format) : null;
+  if (result) await saveImportFile(key, result);
+  return result;
 }
 
 /** Liest ein und hält das Ergebnis im Verlauf fest. */

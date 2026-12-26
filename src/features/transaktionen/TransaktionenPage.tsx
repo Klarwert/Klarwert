@@ -36,9 +36,6 @@ import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -52,7 +49,9 @@ import { useAssets } from "@/hooks/useAssets";
 import { useCategories, translateCategoryName } from "@/hooks/useCategories";
 import { useTags } from "@/hooks/useTags";
 import { useCollections } from "@/hooks/useCollections";
+import { useContracts } from "@/hooks/useContracts";
 import { useSparzwecke } from "@/hooks/useSparzwecke";
+import { listAllMerchants } from "@/db/repositories/merchants";
 import { reorderRules } from "@/db/repositories/rules";
 import { addTagToTransactions } from "@/db/repositories/transactions";
 import { addTransactionsToCollection } from "@/db/repositories/collections";
@@ -71,6 +70,7 @@ import { TransferSuggestionPopover } from "@/features/transaktionen/components/T
 import { applyBulkFieldUpdate, undoBulkFieldUpdate, undoBulkJoinAdd } from "@/lib/transactionBulkActions";
 import { kindOf, setTransactionKind, type TransactionKind } from "@/lib/transactionKind";
 import { KIND_TOAST, offerToRemember } from "@/features/transaktionen/rememberKind";
+import { shownPayee } from "@/lib/merchant-match";
 import { cn } from "@/lib/utils";
 import { formatEur, formatEurSigned } from "@/lib/money";
 import { formatDate } from "@/lib/dates";
@@ -109,6 +109,18 @@ function extraField(t: TransactionWithTags, key: string): string {
   } catch {
     return "";
   }
+}
+
+/** Zahlt jemand mit PayPal, zählt der Laden. */
+function Payee({ tx }: { tx: TransactionWithTags }) {
+  const { t } = useTranslation("transaktionen");
+  const { name, via } = shownPayee(tx);
+  return (
+    <>
+      {name}
+      {via && <span className="ml-1.5 whitespace-nowrap text-xs text-subtle">{t("viaProvider", { name: via })}</span>}
+    </>
+  );
 }
 
 interface SortHeaderProps {
@@ -150,6 +162,9 @@ export function TransaktionenPage() {
     return sparzwecke?.find((s) => s.id === sparzweckId)?.name ?? null;
   }
   const { visible: visibleColumns, toggle: toggleColumn } = useColumnVisibility();
+
+  const { data: merchants } = useQuery({ queryKey: ["merchants", "all"], queryFn: listAllMerchants, enabled: visibleColumns.has("merchant") });
+  const { data: contracts } = useContracts();
 
   const target = useNavigationStore((s) => s.target);
   const origin = useNavigationStore((s) => s.origin);
@@ -314,6 +329,29 @@ export function TransaktionenPage() {
       .join(", ");
   }
 
+  const isUncategorized = (tx: TransactionWithTags) => tx.category_id === null || categories?.find((c) => c.id === tx.category_id)?.is_system === 1;
+
+  function columnValue(tx: TransactionWithTags, key: string): string {
+    switch (key) {
+      case "asset_name":
+        return assets?.find((a) => a.id === tx.asset_id)?.name ?? "";
+      case "purpose":
+        return tx.purpose ?? "";
+      case "merchant":
+        return merchants?.find((m) => m.id === tx.merchant_id)?.display_name ?? "";
+      case "contract":
+        return contracts?.find((c) => c.id === tx.contract_id)?.name ?? "";
+      case "value_date":
+        return tx.value_date ?? tx.booking_date;
+      case "tags":
+        return tagNames(tx);
+      case "external_id":
+        return tx.external_id ?? "";
+      default:
+        return extraField(tx, key);
+    }
+  }
+
   async function changeKind(tx: TransactionWithTags, kind: TransactionKind) {
     await setTransactionKind([tx.id], kind, tx.sparzweck_id, t(KIND_TOAST[kind]));
     invalidate();
@@ -332,7 +370,8 @@ export function TransaktionenPage() {
   async function handleExportCsv() {
     // Alle Treffer, nicht nur die gerade geladenen Zeilen.
     const all = await listTransactions({ ...filter, limit: undefined });
-    const optionalCols = optionalColumns.filter((c) => visibleColumns.has(c.key));
+    // Diese Spalten stehen immer in der Datei.
+    const optionalCols = optionalColumns.filter((c) => visibleColumns.has(c.key) && !["asset_name", "purpose", "tags"].includes(c.key));
     const headers = [
       t("transaktionen:columns.date"),
       t("transaktionen:columns.account"),
@@ -342,7 +381,7 @@ export function TransaktionenPage() {
       t("transaktionen:columns.category"),
       t("transaktionen:columns.tags"),
       "Flags",
-      ...optionalCols.map((c) => c.label),
+      ...optionalCols.map((c) => columnLabel(t, c)),
     ];
     const rows = all.map((tx) => [
       tx.booking_date,
@@ -355,7 +394,7 @@ export function TransaktionenPage() {
       [tx.is_transfer ? t("transaktionen:status.transfer") : "", tx.is_saving ? t("transaktionen:status.saving") : "", !tx.is_reviewed ? t("transaktionen:quickFilters.unreviewed") : ""]
         .filter(Boolean)
         .join(", "),
-      ...optionalCols.map((c) => (c.key === "tags" ? tagNames(tx) : extraField(tx, c.key))),
+      ...optionalCols.map((c) => columnValue(tx, c.key)),
     ]);
     await saveCsv(`transaktionen_${dateFrom && dateTo ? `${dateFrom}_${dateTo}` : t("transaktionen:allTime")}`, toCsv(headers, rows));
   }
@@ -422,12 +461,32 @@ export function TransaktionenPage() {
           placeholder={t("transaktionen:search")}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="max-w-xs"
+          className="w-60"
         />
         <Button variant="ghost" size="sm" onClick={() => setFilterModalOpen(true)}>
           <Filter />
           {t("app:common.filter")}
         </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="sm">
+              <Columns3 />
+              {t("transaktionen:columnVisibility.title")}
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="max-h-[60vh] overflow-y-auto">
+            {optionalColumns.map((column) => (
+              <DropdownMenuCheckboxItem
+                key={column.key}
+                checked={visibleColumns.has(column.key)}
+                onCheckedChange={() => toggleColumn(column.key)}
+                onSelect={(e) => e.preventDefault()}
+              >
+                {columnLabel(t, column)}
+              </DropdownMenuCheckboxItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
         {(uncategorizedCount ?? 0) > 0 && (
           <Button size="sm" variant="ghost" onClick={() => setAufraeumOpen(true)}>
             <Sparkles />
@@ -460,24 +519,6 @@ export function TransaktionenPage() {
                 <History className="mr-2 size-4" />
                 {t("historyPanel.title")}
               </DropdownMenuItem>
-              <DropdownMenuSub>
-                <DropdownMenuSubTrigger>
-                  <Columns3 className="mr-2 size-4" />
-                  {t("transaktionen:columnVisibility.title")}
-                </DropdownMenuSubTrigger>
-                <DropdownMenuSubContent>
-                  {optionalColumns.map((column) => (
-                    <DropdownMenuCheckboxItem
-                      key={column.key}
-                      checked={visibleColumns.has(column.key)}
-                      onCheckedChange={() => toggleColumn(column.key)}
-                      onSelect={(e) => e.preventDefault()}
-                    >
-                      {columnLabel(t, column)}
-                    </DropdownMenuCheckboxItem>
-                  ))}
-                </DropdownMenuSubContent>
-              </DropdownMenuSub>
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
@@ -556,7 +597,7 @@ export function TransaktionenPage() {
                 <SortHeader column="amount_cents" label={t("transaktionen:sort.amount")} sortBy={sortBy} sortDir={sortDir} onSort={toggleSort} alignRight />
                 {visibleOptionalColumns.map((c) => (
                   <th key={c.key} className="whitespace-nowrap p-2">
-                    {c.label}
+                    {columnLabel(t, c)}
                   </th>
                 ))}
               </tr>
@@ -594,7 +635,9 @@ export function TransaktionenPage() {
                         />
                       </td>
                       <td className="p-2">{formatDate(tx.booking_date, dateDisplayFormat)}</td>
-                      <td className="p-2">{tx.counterparty}</td>
+                      <td className="p-2">
+                        <Payee tx={tx} />
+                      </td>
                       <td className="p-2 text-subtle">
                         {(() => {
                           // Transfer-/Sparen-Status steuert die Darstellung der Kategorie-Zelle statt
@@ -616,21 +659,12 @@ export function TransaktionenPage() {
                           if (tx.is_transfer === 1 && tx.transfer_status === "confirmed") {
                             return <Badge className="bg-positive/15 text-positive hover:bg-positive/15">{label}</Badge>;
                           }
-                          return label;
+                          return isUncategorized(tx) && tx.is_saving === 0 ? <span className="italic text-subtle/70">{label}</span> : label;
                         })()}
                       </td>
                       <td className="num p-2 text-right">{formatEur(tx.amount_cents)}</td>
                       {visibleOptionalColumns.map((c) => {
-                        let val = "";
-                        if (c.key === "tags") val = tagNames(tx);
-                        else if (c.key === "purpose") val = tx.purpose ?? "";
-                        else if (c.key === "external_id") val = tx.external_id ?? "";
-                        else if (c.key === "asset_name") {
-                          const asset = assets?.find(a => a.id === tx.asset_id);
-                          val = asset?.name ?? "";
-                        }
-                        else val = extraField(tx, c.key);
-                        
+                        const val = c.key === "value_date" ? formatDate(tx.value_date ?? tx.booking_date, dateDisplayFormat) : columnValue(tx, c.key);
                         return (
                           <td key={c.key} className="whitespace-nowrap p-2 text-subtle max-w-[200px] truncate" title={val}>
                             {val}
@@ -651,7 +685,7 @@ export function TransaktionenPage() {
                               onClick={() =>
                                 void applyBulkFieldUpdate(
                                   [tx.id],
-                                  { category_id: c.id, categorization_source: "manual" },
+                                  c.is_system === 1 ? { category_id: null, categorization_source: "none" } : { category_id: c.id, categorization_source: "manual" },
                                   t("transaktionen:bulkActions.toastCategoryAssigned"),
                                 ).then(invalidate)
                               }

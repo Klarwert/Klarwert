@@ -36,6 +36,7 @@ const NATIVE_CODES: SyncErrorCode[] = [
   "session_expired",
   "login_failed",
   "login_cancelled",
+  "login_timeout",
   "no_accounts",
   "bank_unavailable",
   "not_registered",
@@ -92,5 +93,12 @@ export async function scalableCli(
 
 /** Öffnet die Anmeldeseite der Bank und liefert die Rücksprungadresse, null bei Abbruch. */
 export async function openBankLogin(url: string, redirectUrl: string, title: string): Promise<string | null> {
-  return invoke<string | null>("open_bank_login", { url, redirectUrl, title });
+  try {
+    return await invoke<string | null>("open_bank_login", { url, redirectUrl, title });
+  } catch (e) {
+    throw nativeError(e);
+  }
 }
+
+/** Schließt das Anmeldefenster. `openBankLogin` liefert dann null. */
+export const closeBankLogin = (): Promise<void> => invoke("close_bank_login");

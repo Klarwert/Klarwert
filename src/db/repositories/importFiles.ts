@@ -3,8 +3,11 @@ import { getDb } from "@/db/client";
 export type ImportFolder = "klarwert" | "downloads" | "manual";
 export type ImportFileStatus = "imported" | "waiting" | "failed" | "ignored";
 export type ImportFileKind = "account" | "depot";
-/** account: Konto unklar, columns: Aufbau unklar, changed: bekannte Buchungen haben andere Beträge */
-export type ImportFileReason = "account" | "columns" | "changed" | "pdf" | "size" | "empty" | "error";
+/**
+ * account: Konto unklar, columns: Aufbau unklar, changed: bekannte Buchungen haben andere Beträge,
+ * paypal: keine eigenen Buchungen, sondern die Händler zu Buchungen der Bank (`rowsKnown`)
+ */
+export type ImportFileReason = "paypal" | "account" | "columns" | "changed" | "pdf" | "size" | "empty" | "error";
 
 export interface ImportFileKey {
   folder: ImportFolder;

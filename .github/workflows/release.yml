@@ -34,6 +34,15 @@ jobs:
       - name: Read app version
         id: app_version
         run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+      # Ohne Schlüssel gäbe es ein Release, auf das sich kein Klarwert aktualisieren kann.
+      - name: Check the update key
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ] || [ -z "$(node -p "require('./src-tauri/tauri.conf.json').plugins.updater.pubkey")" ]; then
+            echo "::error::Der Schlüssel für Updates fehlt. Einmal 'npm run update-key' ausführen, siehe docs/release.md."
+            exit 1
+          fi
       - name: Create the draft release if it doesn't already exist
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -96,13 +105,17 @@ jobs:
         uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
         with:
           tagName: v__VERSION__
           releaseName: 'Klarwert v__VERSION__'
           releaseBody: 'Klarwert Multi-Platform Desktop Release (macOS, Windows, Linux)'
           releaseDraft: true
           prerelease: false
-          args: ${{ matrix.args }}
+          args: --config src-tauri/tauri.release.conf.json ${{ matrix.args }}
+          # latest.json entsteht unten, wenn alle Pakete da sind.
+          uploadUpdaterJson: false
 
       - name: Generate SBOM
         if: matrix.platform == 'ubuntu-22.04'
@@ -124,6 +137,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - name: Merge any duplicate release objects for this tag, then publish
         # Despite create-release running first, this exact tag has produced TWO separate release
         # objects twice now (v0.1.0 on 2026-08-29, v0.1.2 on 2026-09-03) - a GitHub-side lookup
@@ -183,9 +199,34 @@ jobs:
             done
           fi
 
+          # Fehlt ein Paket oder stimmt eine Unterschrift nicht, bleibt es beim Entwurf.
+          gh release download "$TAG" --repo "$REPO" --pattern '*.sig' --dir signaturen
+          node scripts/update-manifest.mjs "${TAG#v}" signaturen
+
           gh release edit "$TAG" --draft=false --repo "$REPO"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: latest
+          path: signaturen/latest.json
+          retention-days: 7
 
   # Erst jetzt gibt es die Dateien so, wie Menschen sie laden.
   installation:
     needs: publish-release
     uses: ./.github/workflows/installation.yml
+
+  # Mit latest.json bieten installierte Versionen das Update an. Das passiert erst, wenn es sich überall starten ließ.
+  # Scheitert die Prüfung nur an GitHub, holt „Re-run failed jobs“ sie samt diesem Schritt nach.
+  offer-update:
+    needs: [create-release, installation]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: latest
+      - run: gh release upload "v${{ needs.create-release.outputs.version }}" latest.json --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}

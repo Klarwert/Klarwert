@@ -1,7 +1,7 @@
 import { ImportError } from "@/lib/errors";
 import { getDb, runInTransaction } from "@/db/client";
 import type Database from "@tauri-apps/plugin-sql";
-import { learnIbans, runPipelineForTransactions } from "@/lib/pipeline";
+import { learnIbans, markSavingByCategory, runPipelineForTransactions } from "@/lib/pipeline";
 import { detectRecurringPatterns } from "@/lib/contractDetection";
 import { normalizeFingerprint } from "@/db/repositories/transactions";
 import { createImportRecord } from "@/db/repositories/imports";
@@ -9,6 +9,7 @@ import { addValueHistoryEntry, getAnchor } from "@/db/repositories/valueHistory"
 import { parseAmountWithFormat } from "@/lib/money";
 import { isParsableDate } from "@/lib/import/detect";
 import { findNotBooked } from "@/lib/import/heuristics";
+import { linkPaymentDetails } from "@/lib/paymentDetails";
 import { daysBetween } from "@/lib/portfolio/performance";
 import { parseDateWithFormat, isoDayBefore, todayIso } from "@/lib/dates";
 import { EXTRA_FIELD_ROLES, type ColumnRole } from "@/lib/import/bankProfiles";
@@ -466,9 +467,12 @@ export async function finalizeAccountImport(
   pipelineResult: { categorized: number; transfersFound: number };
 }> {
   onProgress?.("pipeline", 0, 1);
-  const pipelineResult = await runPipelineForTransactions(newlyInsertedIds, db);
+  // Der Bericht von PayPal kann vor der Buchung der Bank da gewesen sein.
+  const linkedIds = await linkPaymentDetails(db);
+  const pipelineResult = await runPipelineForTransactions([...new Set([...newlyInsertedIds, ...linkedIds])], db);
   await learnIbans(db);
   await detectRecurringPatterns(assetId, db);
+  await markSavingByCategory(newlyInsertedIds, db);
   onProgress?.("pipeline", 1, 1);
 
   let balanceUnconfirmed = false;

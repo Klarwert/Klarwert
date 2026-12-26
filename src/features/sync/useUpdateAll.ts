@@ -39,7 +39,8 @@ export function useUpdateAll(): () => Promise<void> {
       const prices = await refreshPrices(true);
       await scanInBackground();
       await reload();
-      if (prices.updated === 0 && prices.failed.length > 0) showErrorToast(t("result.pricesFailed"));
+      if (prices.resumeAt) toast.info(t("result.pricesPaused"));
+      else if (prices.updated === 0 && prices.failed.length > 0) showErrorToast(t("result.pricesFailed"));
       else if (banks.length === 0) toast.success(t("result.upToDate"));
       const after = await listBankConnections();
       const expired = after.filter((c) => c.status === "expired");

@@ -84,6 +84,9 @@ export function searchTerms(search: string): { text: string; amount: string; dat
   return { text: `%${search}%`, amount: `%${amount}%`, date: `%${date}%` };
 }
 
+/** Ohne Kategorie. Wer früher ausdrücklich „Unkategorisiert“ gewählt hat, meinte dasselbe. */
+const UNCATEGORIZED = "(t.category_id is null or t.category_id in (select id from categories where is_system = 1))";
+
 function buildWhere(filter: TransactionFilter): { where: string; params: unknown[] } {
   const clauses: string[] = ["t.is_deleted = 0"];
   const params: unknown[] = [];
@@ -111,7 +114,7 @@ function buildWhere(filter: TransactionFilter): { where: string; params: unknown
     if (!search) continue;
     const terms = searchTerms(search);
     clauses.push(
-      `(t.counterparty like $${i} or t.purpose like $${i} or t.category_id in (select id from categories where name like $${i})
+      `(t.counterparty like $${i} or t.purpose like $${i} or t.real_payee like $${i} or t.category_id in (select id from categories where name like $${i})
         or cast(t.amount_cents as text) like $${i + 1} or t.booking_date like $${i + 2})`,
     );
     params.push(terms.text, terms.amount, terms.date);
@@ -126,7 +129,7 @@ function buildWhere(filter: TransactionFilter): { where: string; params: unknown
   if (scope.flow) clauses.push(FLOW_SQL[scope.flow]);
   if (scope.categoryIds) {
     const ids = scope.categoryIds.filter((id) => id !== null);
-    const parts = scope.categoryIds.includes(null) ? ["t.category_id is null"] : [];
+    const parts = scope.categoryIds.includes(null) ? [UNCATEGORIZED] : [];
     if (ids.length > 0) {
       const list = ids.map(() => `$${i++}`).join(", ");
       parts.push(scope.exactCategory ? `t.category_id in (${list})` : `t.category_id in (select id from categories where id in (${list}) or parent_id in (${list}))`);
@@ -203,15 +206,15 @@ function buildWhere(filter: TransactionFilter): { where: string; params: unknown
     }
   }
   if (filter.uncategorized === "only") {
-    clauses.push("t.category_id is null");
+    clauses.push(UNCATEGORIZED);
   } else if (filter.uncategorized === "without") {
-    clauses.push("t.category_id is not null");
+    clauses.push(`not ${UNCATEGORIZED}`);
   }
 
   if (filter.depot === "only") clauses.push("t.depot_kind is not null");
   else if (filter.depot === "without") clauses.push("t.depot_kind is null");
 
-  if (filter.quickUnkategorisiert) clauses.push("t.category_id is null");
+  if (filter.quickUnkategorisiert) clauses.push(UNCATEGORIZED);
   if (filter.quickUngeprueft) clauses.push("t.is_reviewed = 0");
   if (filter.quickTransfers) clauses.push("t.is_transfer = 1");
   if (filter.quickSparen) clauses.push("t.is_saving = 1");

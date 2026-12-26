@@ -5,7 +5,7 @@ export interface DiffRow {
   canonical_name: string;
   display_name: string;
   status: "new" | "changed" | "deprecated";
-  /** Lokal bereits angepasst (is_modified=1) – Übernahme würde die eigene Anpassung überschreiben. */
+  /** Eigener oder angepasster Händler. Die Übernahme lässt ihn, wie er ist. */
   localModified: boolean;
 }
 
@@ -28,7 +28,7 @@ export function computeMerchantReleaseDiff(
           canonical_name: m.canonical_name,
           display_name: m.display_name,
           status: "deprecated",
-          localModified: existing.is_modified === 1,
+          localModified: existing.is_modified === 1 || existing.is_builtin === 0,
         });
       }
       continue;
@@ -56,7 +56,7 @@ export function computeMerchantReleaseDiff(
         canonical_name: m.canonical_name,
         display_name: m.display_name,
         status: "changed",
-        localModified: existing.is_modified === 1,
+        localModified: existing.is_modified === 1 || existing.is_builtin === 0,
       });
     }
   }

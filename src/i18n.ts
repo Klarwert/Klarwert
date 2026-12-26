@@ -30,6 +30,8 @@ import onboardingDe from "./locales/de/onboarding.json";
 import onboardingEn from "./locales/en/onboarding.json";
 import categoriesDe from "./locales/de/categories.json";
 import categoriesEn from "./locales/en/categories.json";
+import synonymsDe from "./locales/de/synonyms.json";
+import synonymsEn from "./locales/en/synonyms.json";
 import syncDe from "./locales/de/sync.json";
 import syncEn from "./locales/en/sync.json";
 import feedbackDe from "./locales/de/feedback.json";
@@ -56,6 +58,7 @@ export const resources = {
     depot: depotDe,
     onboarding: onboardingDe,
     categories: categoriesDe,
+    synonyms: synonymsDe,
     sync: syncDe,
     feedback: feedbackDe,
     schutz: schutzDe,
@@ -76,6 +79,7 @@ export const resources = {
     depot: depotEn,
     onboarding: onboardingEn,
     categories: categoriesEn,
+    synonyms: synonymsEn,
     sync: syncEn,
     feedback: feedbackEn,
     schutz: schutzEn,
@@ -86,7 +90,7 @@ void i18n.use(initReactI18next).init({
   resources,
   lng: rememberedLanguage(),
   fallbackLng: "de",
-  ns: ["app", "rechner", "transaktionen", "uebersicht", "vermoegen", "kategorien", "budgets", "profil", "steuer", "vertraege", "sammlungen", "benachrichtigungen", "depot", "onboarding", "categories", "sync", "feedback", "schutz"],
+  ns: ["app", "rechner", "transaktionen", "uebersicht", "vermoegen", "kategorien", "budgets", "profil", "steuer", "vertraege", "sammlungen", "benachrichtigungen", "depot", "onboarding", "categories", "synonyms", "sync", "feedback", "schutz"],
   defaultNS,
   interpolation: {
     escapeValue: false, // react already safes from xss

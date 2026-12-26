@@ -8,7 +8,7 @@ import {
 } from "@/db/repositories/bankConnections";
 import { getDb } from "@/db/client";
 import { getSetting, setSetting } from "@/db/repositories/settings";
-import { refreshPrices } from "@/lib/quotes";
+import { refreshPrices, resumePrices } from "@/lib/quotes";
 import { applyCashSync } from "./applyCashSync";
 import { applyDepotSync } from "./applyDepotSync";
 import { ComdirectClient } from "./providers/comdirect";
@@ -196,8 +196,13 @@ export function runAutoSync(now = new Date()): Promise<AutoSyncResult> {
 
 async function syncDue(now: Date): Promise<AutoSyncResult> {
   const done: AutoSyncResult = { banks: [], pricesUpdated: 0 };
+  if (navigator.onLine === false) return done;
+  // Ein gebremster Abruf geht weiter, auch wenn ihn jemand von Hand gestartet hat und sonst nichts geplant ist.
+  // Klappt das nicht, etwa weil der Zugang zum Anbieter fehlt, sind die Banken trotzdem dran.
+  const resumed = await resumePrices().catch((e) => console.warn("[Kurse] Fortsetzen fehlgeschlagen", e));
+  if (resumed) done.pricesUpdated = resumed.updated;
   const schedule = await getSyncSchedule();
-  if (schedule.interval === "off" || navigator.onLine === false) return done;
+  if (schedule.interval === "off") return done;
   for (const connection of await listBankConnections()) {
     if (!isDueForAutoSync(connection, schedule, now) || !mayTry(connection.id, now)) continue;
     const result = await syncConnection(connection.id);
@@ -209,7 +214,7 @@ async function syncDue(now: Date): Promise<AutoSyncResult> {
   const planned = schedule.interval !== "hours";
   if (mayTry("prices", now) && (!planned || isDue(schedule, await getSetting("quotes_last_refresh"), now))) {
     const prices = await refreshPrices(planned);
-    done.pricesUpdated = prices.updated;
+    done.pricesUpdated += prices.updated;
     if (prices.failed.length > 0 || prices.status === "disabled") waitUntil.set("prices", now.getTime() + RETRY_MS);
   }
   return done;

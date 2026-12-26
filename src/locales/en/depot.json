@@ -104,8 +104,76 @@
     "period": "{{from}} to {{to}}"
   },
   "allocation": {
-    "title": "Allocation by asset class",
+    "title": "Allocation",
+    "by": "Group by",
+    "views": {
+      "class": "Asset class",
+      "region": "Region",
+      "country": "Country",
+      "sector": "Sector"
+    },
     "hint": "You can classify “Other” more precisely: click the security below."
+  },
+  "exposure": {
+    "title": "Region and sector",
+    "change": "Change",
+    "unknown": "Not known",
+    "not_equity": "Not shares",
+    "more": "Other countries",
+    "regions": {
+      "north_america": "North America",
+      "europe": "Europe",
+      "asia_pacific": "Asia-Pacific (developed)",
+      "emerging": "Emerging markets",
+      "rest": "Rest of the world"
+    },
+    "sectors": {
+      "technology": "Technology",
+      "financials": "Financials",
+      "health": "Health care",
+      "industrials": "Industrials",
+      "consumer_cyclical": "Consumer: cars, retail, leisure",
+      "communication": "Media and telecoms",
+      "consumer_defensive": "Consumer: everyday goods",
+      "energy": "Energy",
+      "materials": "Materials and chemicals",
+      "utilities": "Utilities",
+      "real_estate": "Real estate"
+    },
+    "missing_one": "Details are missing for one security. Click “Not known” to classify it.",
+    "missing_other": "Details are missing for {{count}} securities. Click “Not known” to classify them.",
+    "unknownHint": "Click a security and enter its country or sector yourself.",
+    "notEquityHint": "Bonds, commodities and cryptocurrencies have no sector.",
+    "moreHint": "Countries with a smaller share.",
+    "partsHint": "The securities behind this amount.",
+    "origin": {
+      "manual": "Set by you.",
+      "index": "Split like the {{index}}, as of {{date}}."
+    },
+    "mode": "Split",
+    "auto": "Automatic",
+    "manual": "Enter it yourself",
+    "like": "Like {{index}}",
+    "saved": "Region and sector saved.",
+    "share": "Share in percent",
+    "remove": "Remove row",
+    "pick": {
+      "country": "Choose a country",
+      "sector": "Choose a sector"
+    },
+    "add": {
+      "country": "Add country",
+      "sector": "Add sector"
+    },
+    "open": "{{rest}} still open",
+    "tooMuch": "{{sum}} is too much"
+  },
+  "splits": {
+    "title": "Stock split missing: {{name}}",
+    "description": "On {{date}} your {{before}} shares became {{after}}. Your transactions don't show this, so the number of shares and the return are wrong.",
+    "book": "Add it",
+    "dismiss": "It's fine",
+    "booked": "Stock split added."
   },
   "assetClass": {
     "etf": "ETFs",
@@ -220,7 +288,8 @@
     "symbolPlaceholder": "e.g. SAP.DE",
     "symbolHint": "Klarwert uses it to find the price. Only change it if the price is missing or wrong.",
     "symbolSaved": "Price found",
-    "symbolFailed": "No price found for {{symbol}}. Check the spelling."
+    "symbolFailed": "No price found for {{symbol}}. Check the spelling.",
+    "range": "12-month low and high"
   },
   "consent": {
     "title": "Load prices automatically?",
@@ -232,7 +301,11 @@
     "updated": "Prices updated.",
     "failed_one": "No price found for one security: {{names}}",
     "failed_other": "No price found for {{count}} securities: {{names}}",
-    "failedHint": "Click the security and enter the price yourself."
+    "failedHint": "Click the security and enter the price yourself.",
+    "progress": "Loading prices: {{done}} of {{total}}",
+    "paused_one": "The price provider needs a break. The last price follows {{when}}",
+    "paused_other": "The price provider needs a break. {{count}} prices follow {{when}}",
+    "throttled": "The price provider isn't accepting requests right now. Klarwert loads the rest by itself {{when}}."
   },
   "positionShares": "{{shares}} shares",
   "tabs": {
@@ -330,7 +403,7 @@
     "year": "{{rate}} in a year"
   },
   "search": {
-    "placeholder": "Name, ISIN or ticker",
+    "placeholder": "Name, ISIN, WKN or ticker",
     "failed": "Search is unavailable right now.",
     "nothing": "Nothing found. The ISIN works best.",
     "offline": "Turn on prices to find other securities too."
@@ -345,6 +418,7 @@
     "empty": "Add a security above.",
     "noData": "There are no prices for this period.",
     "noPrices": "no prices",
+    "paused": "the price provider needs a break",
     "limited": "The comparison starts on {{date}} because there are no earlier prices for “{{name}}”.",
     "missing": "“{{name}}” is missing: {{reason}}",
     "summary": "Returns compared: {{list}}",
@@ -383,5 +457,76 @@
     "manual": "Until then they count at their purchase price. Click a security to enter its price symbol or a price yourself.",
     "lookUp": "Look up price symbols"
   },
-  "noCost": "No purchase price"
+  "noCost": "No purchase price",
+  "ai": {
+    "button": "Copy for AI",
+    "title": "Discuss your portfolio with an AI",
+    "description": "Klarwert writes your portfolio down as text. You copy it and paste it into ChatGPT, Claude or another AI yourself. Klarwert sends nothing.",
+    "pick": "What would you like to know?",
+    "mine": "My portfolio",
+    "own": "My portfolio: {{value}} (time-weighted, independent of deposits)",
+    "ownQuestion": "Your own question",
+    "ownPlaceholder": "For example: I want to buy a house in ten years. Does this portfolio fit?",
+    "amounts": "Include amounts and share counts",
+    "amountsHint": "Otherwise the text only contains weights and percentages.",
+    "preview": "This is exactly what gets copied",
+    "warning": "Whatever you paste goes to the AI provider. Klarwert leaves out names, accounts and IBANs. An AI can be wrong and does not replace investment advice.",
+    "copy": "Copy",
+    "copied": "Copied. Now paste the text into your AI.",
+    "questions": {
+      "risks": "Where am I too concentrated, including inside my ETFs?",
+      "costs": "Where am I paying more than I need to?",
+      "benchmark": "Why did my portfolio do differently from the {{benchmark}}?",
+      "targets": "How do I get closer to my target allocation?",
+      "against": "What speaks against my plan?"
+    },
+    "intro": "I would like to talk with you about my investment portfolio. The figures come from Klarwert, my finance app, as of {{date}}.",
+    "sections": {
+      "questions": "My questions",
+      "rules": "Please keep in mind",
+      "allocation": "Allocation",
+      "positions": "Positions",
+      "return": "Return from {{from}} to {{to}}",
+      "risk": "Risk over the same period",
+      "costs": "Costs and dividends",
+      "targets": "My target allocation",
+      "plans": "My savings plans",
+      "notes": "About the data"
+    },
+    "rules": {
+      "honest": "Also tell me what speaks against my view.",
+      "facts": "Separate what follows from the figures from what you assume.",
+      "missing": "Do not make up prices or facts. If something is missing, ask.",
+      "decide": "I want to understand and will decide for myself."
+    },
+    "share": "{{share}} of the portfolio value",
+    "total": "Value: {{amount}}",
+    "class": "Type",
+    "gain": "Since purchase",
+    "withYear": "{{total}}, per year {{year}}",
+    "benchmark": "{{name}} for comparison: {{value}}",
+    "irr": "Return on my money (internal rate of return): {{value}} per year",
+    "gainAmount": "Gain before tax: {{amount}}",
+    "volatility": "Volatility: {{value}} per year",
+    "sharpe": "Sharpe ratio: {{value}} at {{rate}} risk-free interest",
+    "fees": "Fees since the start: {{value}}",
+    "taxes": "Taxes since the start: {{value}}",
+    "dividends": "Dividends over the last twelve months, before tax: {{value}}",
+    "expected": "Over the next twelve months at the same payout: {{value}}",
+    "target": "{{name}}: target {{target}}, today {{now}}",
+    "planAmount": "{{name}} ({{isin}}): {{amount}} {{interval}}",
+    "planShare": "{{name}} ({{isin}}): {{interval}}, {{share}} of what I save",
+    "planYear": "Together per year: {{value}}",
+    "notes": {
+      "scope": "This is only about securities. Other accounts, savings and debts are not included.",
+      "noAmounts": "I left out amounts. All weights refer to today’s portfolio value.",
+      "ongoingCosts": "Ongoing fund costs (TER) are not in the data.",
+      "noHistory": "Purchases and sales are not recorded. The return assumes that I held today’s positions the whole time.",
+      "incomplete": "Older purchases are missing here, these count as already held before: {{names}}",
+      "unpriced": "No current price, counted at purchase price: {{names}}",
+      "benchmarkLate": "Prices for {{name}} only start on {{date}}. So only full years after that are compared."
+    },
+    "byRegion": "By region: {{list}}",
+    "bySector": "By sector: {{list}}"
+  }
 }

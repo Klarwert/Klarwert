@@ -6,7 +6,9 @@ import { AmountInput } from "@/components/AmountInput";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { DateInput } from "@/components/DateInput";
 import { InfoTooltip } from "@/components/InfoTooltip";
+import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
+import { BookingPicker } from "@/components/BookingPicker";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -24,8 +26,10 @@ import { getTransaction } from "@/db/repositories/transactions";
 import type { Contract, ContractInterval, ContractStatus } from "@/db/types";
 import type { TransactionWithTags } from "@/db/repositories/transactions";
 import { toast } from "sonner";
-import { Trash2 } from "lucide-react";
+import { Link2, Trash2, X } from "lucide-react";
 import { TransactionDrawer } from "@/features/transaktionen/components/TransactionDrawer";
+import { FIXED_TOLERANCE, isVarying, VARYING_TOLERANCE } from "@/lib/contractPatterns";
+import { contractTemplate } from "@/lib/contractTemplate";
 import { showErrorToast } from "@/lib/errorToast";
 import { useTranslation } from "react-i18next";
 import { useNavigationStore } from "@/stores/navigationStore";
@@ -69,9 +73,14 @@ export function ContractDrawer({ contract, onOpenChange, onChanged }: ContractDr
   const [status, setStatus] = useState<ContractStatus>("confirmed");
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [cancelBy, setCancelBy] = useState("");
+  const [varies, setVaries] = useState(false);
+  /** Buchungen, aus denen ein neuer Vertrag entsteht */
+  const [linked, setLinked] = useState<number[]>([]);
   const [selectedTx, setSelectedTx] = useState<TransactionWithTags | null>(null);
   
   useEffect(() => {
+    setLinked([]);
+    setVaries(contract !== null && contract !== "new" && isVarying(contract));
     if (contract === "new") {
       setName("");
       setAmountStr("");
@@ -96,6 +105,19 @@ export function ContractDrawer({ contract, onOpenChange, onChanged }: ContractDr
   });
 
   if (!contract) return null;
+  // Sobald Buchungen dazugehören, ergibt sich der übliche Betrag aus ihnen.
+  const amountFollows = varies && !isNew && !!recent?.length;
+
+  async function fillFrom(transactionId: number) {
+    const template = await contractTemplate([transactionId]);
+    if (!template) return;
+    setName(template.name);
+    setAmountStr(formatAmountInputOnBlur((template.amountCents / 100).toFixed(2)));
+    setInterval(template.interval);
+    setCategoryId(template.categoryId);
+    setVaries(template.varies);
+    setLinked(template.transactionIds);
+  }
 
   async function handleSave() {
     const cents = parseAmountOrNaN(amountStr);
@@ -105,7 +127,7 @@ export function ContractDrawer({ contract, onOpenChange, onChanged }: ContractDr
     }
 
     if (isNew) {
-      const id = await createManualContract(name.trim(), interval, categoryId, [], cents);
+      const id = await createManualContract(name.trim(), interval, categoryId, linked, cents, varies);
       if (cancelBy) await updateContract(id, { cancel_by: cancelBy });
       await generateRuleForContract(id);
       toast.success(t("drawer.created"));
@@ -115,13 +137,15 @@ export function ContractDrawer({ contract, onOpenChange, onChanged }: ContractDr
         current_amount_cents: cents,
         interval,
         category_id: categoryId,
-        status,
+        amount_tolerance_percent: varies ? VARYING_TOLERANCE : FIXED_TOLERANCE,
+        status: varies && status === "price_changed" ? "confirmed" : status,
         cancel_by: cancelBy || null,
       });
       toast.success(t("drawer.updated"));
     }
     
     void queryClient.invalidateQueries({ queryKey: ["contracts"] });
+    void queryClient.invalidateQueries({ queryKey: ["transactions"] });
     onChanged();
     onOpenChange(false);
   }
@@ -148,14 +172,40 @@ export function ContractDrawer({ contract, onOpenChange, onChanged }: ContractDr
         </SheetHeader>
         
         <div className="flex-1 space-y-4 overflow-y-auto py-4 text-sm">
+          {isNew && linked.length === 0 && (
+            <BookingPicker
+              label={t("fromBooking.label")}
+              placeholder={t("fromBooking.placeholder")}
+              none={t("fromBooking.none")}
+              filter={{ contract: "without", transfer: "without", depot: "without" }}
+              onPick={(booking) => void fillFrom(booking.id)}
+            />
+          )}
+          {isNew && linked.length > 0 && (
+            <p className="flex items-center gap-2 rounded-control bg-accent py-1 pl-3 pr-1 text-xs text-subtle">
+              <Link2 className="size-3.5 shrink-0" />
+              <span className="flex-1">{t("fromBooking.linked", { count: linked.length })}</span>
+              <Button variant="ghost" size="icon" className="size-7" aria-label={t("fromBooking.remove")} onClick={() => setLinked([])}>
+                <X className="size-3.5" />
+              </Button>
+            </p>
+          )}
           <div className="space-y-1.5">
             <Label>{t("drawer.name")}</Label>
             <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t("namePlaceholder")} />
           </div>
 
           <div className="space-y-1.5">
-            <Label>{t("drawer.amount", { currency })}</Label>
-            <AmountInput value={amountStr} onChange={setAmountStr} />
+            <Label htmlFor="contract-drawer-amount">{t(varies ? "drawer.usualAmount" : "drawer.amount", { currency })}</Label>
+            <AmountInput id="contract-drawer-amount" value={amountStr} onChange={setAmountStr} disabled={amountFollows} />
+          </div>
+
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5">
+              <Label htmlFor="contract-drawer-varies">{t("drawer.varies")}</Label>
+              <InfoTooltip text={t("drawer.variesInfo")} />
+            </div>
+            <Switch id="contract-drawer-varies" checked={varies} onCheckedChange={setVaries} />
           </div>
 
           <div className="space-y-1.5">

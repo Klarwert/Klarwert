@@ -20,7 +20,7 @@ Konten, Depots und Ausgaben an einem Ort, **auf deinem eigenen Rechner**: kein K
 ## Was Klarwert kann
 
 - **Konten automatisch aktualisieren**, kostenlos: DKB, C24 und viele weitere Banken, comdirect und Scalable Capital. Für Trade Republic und alle anderen genügt eine Export-Datei
-- **Depots auswerten**: Rendite (zeit- und geldgewichtet), Dividenden, Verkäufe, freier Vergleich beliebiger Wertpapiere, dazu Zielaufteilung, Sparpläne und Merkliste. Umzug von Portfolio Performance und Parqet
+- **Depots auswerten**: Rendite (zeit- und geldgewichtet), Dividenden, Verkäufe, freier Vergleich beliebiger Wertpapiere, Aufteilung nach Region, Land und Branche, dazu Zielaufteilung, Sparpläne und Merkliste. Umzug von Portfolio Performance und Parqet
 - **Vermögen im Blick**: Konten, Tagesgeld, ETFs, Aktien, Krypto und Sachwerte in einer Summe, dazu was diesen Monat noch verfügbar ist
 - **Anleitungen für 67 Banken, Broker und Apps**: Schritt für Schritt zur richtigen Datei, die Spalten erkennt Klarwert von selbst
 - Automatische Kategorisierung über Regeln + eine kuratierte, community-pflegbare Händler-Datenbank

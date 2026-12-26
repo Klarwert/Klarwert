@@ -104,8 +104,76 @@
     "period": "{{from}} bis {{to}}"
   },
   "allocation": {
-    "title": "Aufteilung nach Anlageklasse",
+    "title": "Aufteilung",
+    "by": "Aufteilen nach",
+    "views": {
+      "class": "Anlageklasse",
+      "region": "Region",
+      "country": "Land",
+      "sector": "Branche"
+    },
     "hint": "„Sonstiges“ kannst du genauer zuordnen: Klicke unten auf das Wertpapier."
+  },
+  "exposure": {
+    "title": "Region und Branche",
+    "change": "Ändern",
+    "unknown": "Ohne Angabe",
+    "not_equity": "Keine Aktien",
+    "more": "Weitere Länder",
+    "regions": {
+      "north_america": "Nordamerika",
+      "europe": "Europa",
+      "asia_pacific": "Asien-Pazifik (Industrieländer)",
+      "emerging": "Schwellenländer",
+      "rest": "Übrige Länder"
+    },
+    "sectors": {
+      "technology": "Technologie",
+      "financials": "Finanzen",
+      "health": "Gesundheit",
+      "industrials": "Industrie",
+      "consumer_cyclical": "Konsum: Autos, Handel, Freizeit",
+      "communication": "Medien und Telekom",
+      "consumer_defensive": "Konsum: täglicher Bedarf",
+      "energy": "Energie",
+      "materials": "Rohstoffe und Chemie",
+      "utilities": "Versorger",
+      "real_estate": "Immobilien"
+    },
+    "missing_one": "Für ein Wertpapier fehlt die Angabe. Klicke auf „Ohne Angabe“, um es zuzuordnen.",
+    "missing_other": "Für {{count}} Wertpapiere fehlt die Angabe. Klicke auf „Ohne Angabe“, um sie zuzuordnen.",
+    "unknownHint": "Klicke auf ein Wertpapier und trage Land oder Branche selbst ein.",
+    "notEquityHint": "Anleihen, Rohstoffe und Kryptowährungen haben keine Branche.",
+    "moreHint": "Länder mit kleinerem Anteil.",
+    "partsHint": "Welche Wertpapiere dahinterstecken.",
+    "origin": {
+      "manual": "Von dir festgelegt.",
+      "index": "Aufgeteilt wie der {{index}}, Stand {{date}}."
+    },
+    "mode": "Aufteilung",
+    "auto": "Automatisch",
+    "manual": "Selbst eintragen",
+    "like": "Wie {{index}}",
+    "saved": "Region und Branche gespeichert.",
+    "share": "Anteil in Prozent",
+    "remove": "Zeile entfernen",
+    "pick": {
+      "country": "Land wählen",
+      "sector": "Branche wählen"
+    },
+    "add": {
+      "country": "Land hinzufügen",
+      "sector": "Branche hinzufügen"
+    },
+    "open": "{{rest}} noch offen",
+    "tooMuch": "{{sum}} sind zu viel"
+  },
+  "splits": {
+    "title": "Aktiensplit fehlt: {{name}}",
+    "description": "Am {{date}} wurden aus deinen {{before}} Stück {{after}}. In deinen Buchungen steht das nicht, deshalb stimmen Stückzahl und Rendite nicht.",
+    "book": "Eintragen",
+    "dismiss": "Stimmt so",
+    "booked": "Aktiensplit eingetragen."
   },
   "assetClass": {
     "etf": "ETF",
@@ -220,7 +288,8 @@
     "symbolPlaceholder": "z. B. SAP.DE",
     "symbolHint": "Damit findet Klarwert den Kurs. Ändere es nur, wenn der Kurs fehlt oder nicht stimmt.",
     "symbolSaved": "Kurs gefunden",
-    "symbolFailed": "Unter {{symbol}} gibt es keinen Kurs. Prüfe die Schreibweise."
+    "symbolFailed": "Unter {{symbol}} gibt es keinen Kurs. Prüfe die Schreibweise.",
+    "range": "Tief und Hoch in 12 Monaten"
   },
   "consent": {
     "title": "Kurse automatisch laden?",
@@ -232,7 +301,11 @@
     "updated": "Kurse aktualisiert.",
     "failed_one": "Für ein Wertpapier gab es keinen Kurs: {{names}}",
     "failed_other": "Für {{count}} Wertpapiere gab es keinen Kurs: {{names}}",
-    "failedHint": "Klicke auf das Wertpapier und trage den Kurs von Hand ein."
+    "failedHint": "Klicke auf das Wertpapier und trage den Kurs von Hand ein.",
+    "progress": "Kurse werden geladen: {{done}} von {{total}}",
+    "paused_one": "Der Kursanbieter macht eine Pause. Der letzte Kurs folgt {{when}}",
+    "paused_other": "Der Kursanbieter macht eine Pause. {{count}} Kurse folgen {{when}}",
+    "throttled": "Der Kursanbieter lässt gerade keine Abfragen zu. Klarwert lädt den Rest {{when}} von selbst nach."
   },
   "positionShares": "{{shares}} Stück",
   "tabs": {
@@ -330,7 +403,7 @@
     "year": "{{rate}} im Jahr"
   },
   "search": {
-    "placeholder": "Name, ISIN oder Kürzel",
+    "placeholder": "Name, ISIN, WKN oder Kürzel",
     "failed": "Die Suche ist gerade nicht erreichbar.",
     "nothing": "Nichts gefunden. Mit der ISIN klappt es am sichersten.",
     "offline": "Schalte Kurse ein, um auch andere Wertpapiere zu finden."
@@ -345,6 +418,7 @@
     "empty": "Füge oben ein Wertpapier hinzu.",
     "noData": "Für diesen Zeitraum gibt es keine Kurse.",
     "noPrices": "keine Kurse",
+    "paused": "der Kursanbieter macht gerade eine Pause",
     "limited": "Der Vergleich beginnt am {{date}}, weil es für „{{name}}“ vorher keine Kurse gibt.",
     "missing": "„{{name}}“ fehlt: {{reason}}",
     "summary": "Rendite im Vergleich: {{list}}",
@@ -383,5 +457,76 @@
     "manual": "Bis dahin zählen sie mit ihrem Kaufpreis. Klicke auf ein Wertpapier, um das Kurssymbol oder einen Kurs selbst einzutragen.",
     "lookUp": "Kurssymbole nachschlagen"
   },
-  "noCost": "Kaufpreis fehlt"
+  "noCost": "Kaufpreis fehlt",
+  "ai": {
+    "button": "Für KI kopieren",
+    "title": "Depot mit einer KI besprechen",
+    "description": "Klarwert schreibt dein Depot als Text auf. Du kopierst ihn und fügst ihn selbst in ChatGPT, Claude oder eine andere KI ein. Klarwert verschickt nichts.",
+    "pick": "Was möchtest du wissen?",
+    "mine": "Mein Depot",
+    "own": "Mein Depot: {{value}} (zeitgewichtet, unabhängig von Einzahlungen)",
+    "ownQuestion": "Eigene Frage",
+    "ownPlaceholder": "Zum Beispiel: Ich möchte in zehn Jahren ein Haus kaufen. Passt das Depot dazu?",
+    "amounts": "Beträge und Stückzahlen mitgeben",
+    "amountsHint": "Sonst stehen im Text nur Anteile und Prozente.",
+    "preview": "Genau das wird kopiert",
+    "warning": "Was du einfügst, bekommt der Anbieter der KI. Namen, Konten und IBANs nimmt Klarwert nicht auf. Eine KI kann sich irren und ersetzt keine Anlageberatung.",
+    "copy": "Kopieren",
+    "copied": "Kopiert. Füge den Text jetzt in deine KI ein.",
+    "questions": {
+      "risks": "Wo habe ich Klumpenrisiken, auch innerhalb meiner ETFs?",
+      "costs": "Wo zahle ich mehr als nötig?",
+      "benchmark": "Warum lief mein Depot anders als der {{benchmark}}?",
+      "targets": "Wie komme ich näher an meine Zielaufteilung?",
+      "against": "Was spricht gegen meinen Plan?"
+    },
+    "intro": "Ich möchte mit dir über mein Wertpapierdepot sprechen. Die Zahlen kommen aus Klarwert, meiner App für Finanzen, Stand {{date}}.",
+    "sections": {
+      "questions": "Meine Fragen",
+      "rules": "Bitte beachte",
+      "allocation": "Aufteilung",
+      "positions": "Positionen",
+      "return": "Rendite vom {{from}} bis {{to}}",
+      "risk": "Risiko im selben Zeitraum",
+      "costs": "Kosten und Dividenden",
+      "targets": "Meine Zielaufteilung",
+      "plans": "Meine Sparpläne",
+      "notes": "Zu den Daten"
+    },
+    "rules": {
+      "honest": "Sag mir auch, was gegen meine Sicht spricht.",
+      "facts": "Trenne, was aus den Zahlen folgt, von dem, was du annimmst.",
+      "missing": "Erfinde keine Kurse oder Fakten. Fehlt dir etwas, frag nach.",
+      "decide": "Ich will verstehen und entscheide selbst."
+    },
+    "share": "{{share}} des Depotwerts",
+    "total": "Wert: {{amount}}",
+    "class": "Art",
+    "gain": "Seit Kauf",
+    "withYear": "{{total}}, pro Jahr {{year}}",
+    "benchmark": "{{name}} zum Vergleich: {{value}}",
+    "irr": "Verzinsung meines Geldes (interner Zinsfuß): {{value}} pro Jahr",
+    "gainAmount": "Gewinn vor Steuern: {{amount}}",
+    "volatility": "Schwankung (Volatilität): {{value}} pro Jahr",
+    "sharpe": "Sharpe-Ratio: {{value}} bei {{rate}} Zins ohne Risiko",
+    "fees": "Gebühren seit Beginn: {{value}}",
+    "taxes": "Steuern seit Beginn: {{value}}",
+    "dividends": "Dividenden der letzten zwölf Monate, vor Steuern: {{value}}",
+    "expected": "Bei gleicher Ausschüttung in den nächsten zwölf Monaten: {{value}}",
+    "target": "{{name}}: Ziel {{target}}, heute {{now}}",
+    "planAmount": "{{name}} ({{isin}}): {{amount}} {{interval}}",
+    "planShare": "{{name}} ({{isin}}): {{interval}}, {{share}} meiner Sparrate",
+    "planYear": "Zusammen im Jahr: {{value}}",
+    "notes": {
+      "scope": "Es geht nur um Wertpapiere. Andere Konten, Rücklagen und Schulden fehlen hier.",
+      "noAmounts": "Beträge habe ich weggelassen. Alle Anteile beziehen sich auf den heutigen Depotwert.",
+      "ongoingCosts": "Laufende Fondskosten (TER) stehen nicht in den Daten.",
+      "noHistory": "Käufe und Verkäufe sind nicht erfasst. Die Rendite unterstellt, dass ich den heutigen Bestand die ganze Zeit hatte.",
+      "incomplete": "Hier fehlen ältere Käufe, sie gelten als schon vorher vorhanden: {{names}}",
+      "unpriced": "Ohne aktuellen Kurs, zum Kaufpreis gerechnet: {{names}}",
+      "benchmarkLate": "Kurse für {{name}} gibt es erst ab {{date}}. Verglichen sind deshalb nur volle Jahre danach."
+    },
+    "byRegion": "Nach Region: {{list}}",
+    "bySector": "Nach Branche: {{list}}"
+  }
 }

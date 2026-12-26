@@ -12,6 +12,7 @@ import { Segmented } from "@/components/ui/segmented";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { countCategoryUsage, deleteCategory, getCategoryYearSums, restoreDefaultCategories, setCategoryHidden } from "@/db/repositories/categories";
 import { logSoftDelete } from "@/db/repositories/historyLog";
+import { getTransactionTotals } from "@/db/repositories/transactions";
 import type { Category } from "@/db/types";
 import { CategoryCards } from "@/features/kategorien/components/CategoryCards";
 import { CategoryDrawer } from "@/features/kategorien/components/CategoryDrawer";
@@ -22,6 +23,7 @@ import { SparzweckSection } from "@/features/kategorien/components/SparzweckSect
 import { TagSection } from "@/features/kategorien/components/TagSection";
 import { CategoryVisibilityDrawer } from "@/features/kategorien/components/CategoryVisibilityDrawer";
 import { translateCategoryName, useCategories } from "@/hooks/useCategories";
+import { matchCategory } from "@/lib/categorySearch";
 import { showErrorToast } from "@/lib/errorToast";
 import { useGlobalFilterStore } from "@/stores/globalFilterStore";
 
@@ -46,23 +48,36 @@ export function KategorienPage() {
   const [deleteTarget, setDeleteTarget] = useState<Category | null>(null);
 
   const year = new Date().getFullYear();
-  const { data: sums = new Map<number, number>() } = useQuery({
+  const { data: yearSums } = useQuery({
     queryKey: ["category-year-sums", year, selectedAccountId, selectedPersonId],
     queryFn: () => getCategoryYearSums(year, selectedAccountId, selectedPersonId),
   });
 
+  const system = categories.find((c) => c.is_system === 1);
+  const { data: open } = useQuery({
+    queryKey: ["transactions-count", "uncategorized", year, selectedAccountId, selectedPersonId],
+    queryFn: () => getTransactionTotals({ assetId: selectedAccountId, personId: selectedPersonId, dateFrom: `${year}-01-01`, dateTo: `${year}-12-31`, scope: { categoryIds: [null] } }),
+  });
+  const openCount = open?.count ?? 0;
+  const sums = useMemo(() => {
+    const all = new Map(yearSums);
+    if (system) all.set(system.id, open?.sumCents ?? 0);
+    return all;
+  }, [yearSums, system, open]);
+
   const groups = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    const matches = (c: Category) => [translateCategoryName(c), ...(c.aliases ?? [])].some((text) => text.toLowerCase().includes(query));
+    const matches = (c: Category) => matchCategory(c, translateCategoryName(c), translateCategoryName(c), search) !== null;
     return categories
       .filter((c) => c.parent_id === null)
       .map((main) => {
         const children = categories.filter((c) => c.parent_id === main.id && (scope === "all" || c.is_template === 0));
         // Passt die Hauptkategorie selbst, gehören alle ihre Unterkategorien zum Ergebnis.
-        return { main, children: matches(main) ? children : children.filter(matches), fits: matches(main) && (scope === "all" || main.is_template === 0) };
+        return { main, children: matches(main) ? children : children.filter(matches), fits: matches(main) && (scope === "all" || (main.is_template === 0 && main.is_system === 0)) };
       })
-      .filter((group) => group.fits || group.children.length > 0);
-  }, [categories, scope, search]);
+      .filter((group) => group.fits || group.children.length > 0)
+      // Gibt es etwas zuzuordnen, steht es ganz oben.
+      .sort((a, b) => (openCount > 0 ? b.main.is_system - a.main.is_system : 0));
+  }, [categories, scope, search, openCount]);
 
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: ["categories"] });
 
@@ -145,7 +160,7 @@ export function KategorienPage() {
             />
           </div>
           {groups.length > 0 ? (
-            <CategoryCards categories={categories} groups={groups} sums={sums} onSelect={setSelected} />
+            <CategoryCards categories={categories} groups={groups} sums={sums} openCount={openCount} onSelect={setSelected} />
           ) : (
             <p className="card p-5 text-sm text-subtle">{t(scope === "own" && !search ? "categories.noOwn" : "categories.noResults")}</p>
           )}

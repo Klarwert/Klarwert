@@ -1,8 +1,11 @@
 import { toUnitPriceCents } from "@/lib/money";
 import { z } from "zod";
 import type { AssetClass } from "@/db/types";
+import { sectorFrom, type Sector } from "@/lib/portfolio/sectors";
 import { httpRequest } from "@/lib/sync/native";
+import { isIsin, isWkn } from "./identifiers";
 import { euroSymbolsFor } from "./openFigi";
+import { yahooQueue, type Priority } from "./queue";
 import { QuoteError, type PriceProvider, type QuoteRequest, type QuoteSeries, type SecurityMatch } from "./types";
 
 /**
@@ -20,7 +23,7 @@ const BASE = "https://query2.finance.yahoo.com";
 const EUR_SUFFIXES = [".DE", ".F", ".SG", ".MU", ".DU", ".HM", ".HA", ".BE", ".AS", ".PA", ".MI", ".MC", ".VI", ".BR", ".LS", ".HE"];
 
 const SearchSchema = z.object({
-  quotes: z.array(z.object({ symbol: z.string(), quoteType: z.string().nullish(), longname: z.string().nullish(), shortname: z.string().nullish() })).default([]),
+  quotes: z.array(z.object({ symbol: z.string(), quoteType: z.string().nullish(), longname: z.string().nullish(), shortname: z.string().nullish(), sector: z.string().nullish() })).default([]),
 });
 type Listing = z.infer<typeof SearchSchema>["quotes"][number];
 
@@ -38,7 +41,12 @@ const ChartSchema = z.object({
             gmtoffset: z.number().nullish(),
           }),
           timestamp: z.array(z.number()).nullish(),
-          events: z.object({ dividends: z.record(z.string(), z.object({ amount: z.number(), date: z.number() })).nullish() }).nullish(),
+          events: z
+            .object({
+              dividends: z.record(z.string(), z.object({ amount: z.number(), date: z.number() })).nullish(),
+              splits: z.record(z.string(), z.object({ date: z.number(), numerator: z.number(), denominator: z.number() })).nullish(),
+            })
+            .nullish(),
           indicators: z.object({ quote: z.array(z.object({ close: z.array(z.number().nullable()).nullish() })) }),
         }),
       )
@@ -46,9 +54,10 @@ const ChartSchema = z.object({
   }),
 });
 
-async function get<T extends z.ZodType>(path: string, schema: T): Promise<z.infer<T>> {
-  const response = await httpRequest({ method: "GET", url: `${BASE}${path}`, headers: { Accept: "application/json" } }).catch((e: unknown) => {
-    throw new QuoteError("unavailable", String(e));
+async function get<T extends z.ZodType>(path: string, schema: T, priority: Priority = "price"): Promise<z.infer<T>> {
+  const request = () => httpRequest({ method: "GET", url: `${BASE}${path}`, headers: { Accept: "application/json" } });
+  const response = await yahooQueue.run(request, priority).catch((e: unknown) => {
+    throw e instanceof QuoteError ? e : new QuoteError("unavailable", String(e));
   });
   if (response.status === 404) throw new QuoteError("not_found", "HTTP 404");
   if (response.status !== 200) throw new QuoteError("unavailable", `HTTP ${response.status}`);
@@ -63,12 +72,8 @@ async function get<T extends z.ZodType>(path: string, schema: T): Promise<z.infe
   return parsed.data;
 }
 
-const search = async (query: string) =>
-  (await get(`/v1/finance/search?q=${encodeURIComponent(query)}&quotesCount=20&newsCount=0`, SearchSchema)).quotes;
-
-export function isIsin(value: string): boolean {
-  return /^[A-Z]{2}[A-Z0-9]{9}\d$/.test(value);
-}
+const search = async (query: string, priority?: Priority) =>
+  (await get(`/v1/finance/search?q=${encodeURIComponent(query)}&quotesCount=20&newsCount=0`, SearchSchema, priority)).quotes;
 
 /** Listings, die vermutlich in der gewünschten Währung notieren, beste zuerst. */
 export function rankListings(listings: Listing[], currency: string): string[] {
@@ -115,18 +120,31 @@ export function groupListings(listings: Listing[], currency: string): SecurityMa
 /**
  * Kurssymbole zu einer ISIN, die naheliegenden zuerst. Weitergesucht wird nur, wenn die bisherigen
  * nichts taugen: Das Verzeichnis erfährt also nichts von Wertpapieren, die Yahoo selbst kennt.
+ * Antwortet das Verzeichnis nicht, sucht Klarwert über den Namen weiter und meldet den Ausfall erst am Ende.
+ * Die Branche nennt Yahoo in derselben Antwort, `onSector` hebt sie auf.
  */
-async function* findCandidates({ isin, currency }: QuoteRequest, useDirectory: boolean): AsyncGenerator<string> {
+async function* findCandidates(request: QuoteRequest, useDirectory: boolean, onSector: (sector: Sector | null) => void): AsyncGenerator<string> {
+  const { isin, currency } = request;
   if (!isIsin(isin)) {
     yield* [`${isin}-${currency}`, isin];
     return;
   }
   const direct = await search(isin);
-  const home = direct[0];
+  onSector(sectorFrom(direct[0]?.sector));
   yield* rankListings(direct, currency);
-  if (currency === "EUR" && useDirectory) yield* await euroSymbolsFor(isin);
-  if (!home?.longname) {
-    if (home) yield home.symbol;
+  let outage: QuoteError | null = null;
+  if (currency === "EUR" && useDirectory) {
+    const symbols = await euroSymbolsFor(isin).catch((e: unknown) => e as QuoteError);
+    if (symbols instanceof QuoteError) outage = symbols;
+    else yield* symbols;
+  }
+  if (direct[0]) yield* findByName(direct[0], currency);
+  if (outage) throw outage;
+}
+
+async function* findByName(home: Listing, currency: string): AsyncGenerator<string> {
+  if (!home.longname) {
+    yield home.symbol;
     return;
   }
   const sameSecurity = async (query: string) =>
@@ -146,48 +164,61 @@ export class YahooFinanceProvider implements PriceProvider {
   constructor(private readonly useDirectory = false) {}
 
   async load(request: QuoteRequest, from: string): Promise<QuoteSeries> {
-    const candidates = request.symbol ? [request.symbol] : findCandidates(request, this.useDirectory);
+    let sector: Sector | null = null;
+    const candidates = request.symbol ? [request.symbol] : findCandidates(request, this.useDirectory, (found) => (sector = found));
     const tried = new Set<string>();
     let other: string | null = null;
     let thin: QuoteSeries | null = null;
-    for await (const symbol of candidates) {
-      if (tried.has(symbol)) continue;
-      if (tried.size >= MAX_LISTINGS) break;
-      tried.add(symbol);
-      const series = await this.loadChart(symbol, from).catch((e: unknown) => {
-        if (e instanceof QuoteError && e.reason === "not_found") return null;
-        throw e;
-      });
-      if (!series || series.quotes.length === 0) continue;
-      if (series.currency !== request.currency) other = series.currency;
-      else if (series.quotes.length > 1) return series;
-      // Manche Börsen melden nur den letzten Kurs, ohne Verlauf. Das ist besser als nichts, mehr nicht.
-      else thin ??= series;
+    try {
+      for await (const symbol of candidates) {
+        if (tried.has(symbol)) continue;
+        if (tried.size >= MAX_LISTINGS) break;
+        tried.add(symbol);
+        const series = await this.loadChart(symbol, from).catch((e: unknown) => {
+          if (e instanceof QuoteError && e.reason === "not_found") return null;
+          throw e;
+        });
+        if (!series || series.quotes.length === 0) continue;
+        if (series.currency !== request.currency) other = series.currency;
+        else if (series.quotes.length > 1) return { ...series, sector };
+        // Manche Börsen melden nur den letzten Kurs, ohne Verlauf. Das ist besser als nichts, mehr nicht.
+        else thin ??= series;
+      }
+    } catch (e) {
+      if (!thin) throw e;
+      return { ...thin, sector, isProvisional: true };
     }
-    if (thin) return thin;
+    if (thin) return { ...thin, sector };
     if (tried.size === 0) throw new QuoteError("not_found", "Yahoo kennt diese ISIN nicht");
     throw new QuoteError("not_found", other ? `Nur Kurse in ${other} gefunden` : "Kein Kurs gefunden");
   }
 
   async search(query: string, currency: string): Promise<SecurityMatch[]> {
-    const listings = await search(query);
+    const id = query.toUpperCase();
+    const listings = await search(isIsin(id) ? id : query, "search");
     const matches = groupListings(listings, currency);
-    // Manchmal kennt die Suche nur die Heimatbörse in fremder Währung. Der offizielle Name führt weiter.
+    // Manchmal kennt die Suche nur die Heimatbörse in fremder Währung, WKNs kennt sie gar nicht.
+    // Dann hilft das Verzeichnis, zuletzt der offizielle Name.
     const home = listings[0]?.longname;
-    if (matches.length === 0 && isIsin(query) && currency === "EUR" && this.useDirectory) {
-      for (const symbol of (await euroSymbolsFor(query)).slice(0, 3)) {
-        matches.push(...groupListings((await search(symbol)).filter((l) => l.symbol === symbol), currency));
+    if (matches.length === 0 && (isIsin(id) || isWkn(id)) && currency === "EUR" && this.useDirectory) {
+      for (const symbol of (await euroSymbolsFor(id, true)).slice(0, 3)) {
+        matches.push(...groupListings((await search(symbol, "search")).filter((l) => l.symbol === symbol), currency));
         if (matches.length > 0) break;
       }
     }
-    if (matches.length === 0 && home) matches.push(...groupListings(await search(home), currency));
-    return isIsin(query) ? matches.slice(0, 1).map((m) => ({ ...m, isin: query })) : matches;
+    if (matches.length === 0 && home) matches.push(...groupListings(await search(home, "search"), currency));
+    return isIsin(id) ? matches.slice(0, 1).map((m) => ({ ...m, isin: id })) : matches;
+  }
+
+  async sector(id: string): Promise<Sector | null> {
+    const listings = await search(id, "extra");
+    return sectorFrom((listings.find((l) => l.symbol === id) ?? listings[0])?.sector);
   }
 
   private async loadChart(symbol: string, from: string): Promise<QuoteSeries> {
     const start = Math.floor(Date.parse(`${from}T00:00:00Z`) / 1000);
     const end = Math.floor(Date.now() / 1000) + 86_400;
-    const { chart } = await get(`/v8/finance/chart/${encodeURIComponent(symbol)}?period1=${start}&period2=${end}&interval=1d&events=div`, ChartSchema);
+    const { chart } = await get(`/v8/finance/chart/${encodeURIComponent(symbol)}?period1=${start}&period2=${end}&interval=1d&events=div%7Csplit`, ChartSchema);
     const result = chart.result?.[0];
     if (!result) throw new QuoteError("not_found", "Kein Kursverlauf");
 
@@ -213,6 +244,10 @@ export class YahooFinanceProvider implements PriceProvider {
       dividends: Object.values(result.events?.dividends ?? {})
         .filter((d) => d.amount > 0)
         .map((d) => ({ date: day(d.date), priceCents: toUnitPriceCents(d.amount) })),
+      splits: Object.values(result.events?.splits ?? {})
+        .filter((s) => s.numerator > 0 && s.denominator > 0 && s.numerator !== s.denominator)
+        .map((s) => ({ date: day(s.date), ratio: s.numerator / s.denominator })),
+      sector: null,
       quotedAt: time ? new Date(time * 1000).toISOString() : null,
     };
   }

@@ -146,7 +146,10 @@ export const PROVIDERS: Provider[] = [
   {
     id: "paypal", name: "PayPal", group: "card", file: "account",
     steps: [["Melde dich im Browser an und öffne „Aktivitäten“.", "Sign in in your browser and open “Activity”."], ["Klicke auf das Download-Symbol und wähle „Benutzerdefiniert“.", "Click the download icon and choose “Custom”."], ["Wähle Aktivitätsbericht, Zeitraum und CSV. Ist der Bericht fertig, klicke auf „Herunterladen“.", "Choose the activity report, period and CSV. Once the report is ready, click “Download”."]],
-    note: ["Ein Bericht umfasst höchstens 12 Monate, zurück geht es bis zu 7 Jahre.", "One report covers at most 12 months, going back up to 7 years."],
+    note: [
+      "Bucht PayPal von deinem Bankkonto ab, trägt Klarwert mit dem Bericht bei diesen Buchungen den Laden nach. Sonst wird PayPal ein eigenes Konto. Ein Bericht umfasst höchstens 12 Monate, zurück geht es bis zu 7 Jahre.",
+      "If PayPal debits your bank account, Klarwert uses the report to add the shop to those transactions. Otherwise PayPal becomes an account of its own. One report covers at most 12 months, going back up to 7 years.",
+    ],
   },
   {
     id: "amex", name: "American Express", group: "card", file: "account", aliases: "Amex Payback",

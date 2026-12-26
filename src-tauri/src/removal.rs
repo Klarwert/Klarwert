@@ -157,7 +157,7 @@ fn show_program() {
 }
 
 #[cfg(any(target_os = "macos", test))]
-fn bundle_of(exe: &Path) -> Option<PathBuf> {
+pub fn bundle_of(exe: &Path) -> Option<PathBuf> {
     exe.ancestors().find(|p| p.extension() == Some(OsStr::new("app"))).map(Path::to_path_buf)
 }
 

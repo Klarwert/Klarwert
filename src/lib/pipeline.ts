@@ -17,10 +17,11 @@ interface PipelineTx {
   transfer_pair_id: number | null;
   depot_kind: DepotKind | null;
   extra_fields_json?: string | null;
+  real_payee?: string | null;
 }
 
 const PIPELINE_COLUMNS =
-  "id, asset_id, booking_date, counterparty, purpose, amount_cents, category_id, categorization_source, is_transfer, transfer_pair_id, depot_kind, extra_fields_json";
+  "id, asset_id, booking_date, counterparty, purpose, amount_cents, category_id, categorization_source, is_transfer, transfer_pair_id, depot_kind, extra_fields_json, real_payee";
 
 /** Baut aus einer PipelineTx die für conditionMatches/findMatchingRule benötigte SuggestTx. */
 function buildSuggestTx(tx: PipelineTx): SuggestTx {
@@ -77,7 +78,8 @@ async function getKontentransferCategoryId(db: Database): Promise<number | null>
   return rows[0]?.id ?? null;
 }
 
-import { normalize, findMatchingRule, evaluateConditionGroups, type SuggestTx } from "./pipeline/suggest-category";
+import { findMatchingRule, evaluateConditionGroups, type SuggestTx } from "./pipeline/suggest-category";
+import { isCapitalIncome, isSalary, keywordCategory } from "./pipeline/keywords";
 import {
   normalizeCounterparty,
   calculateSimilarity,
@@ -92,11 +94,13 @@ import {
   type PreparedPattern,
 } from "./merchant-match";
 import { logCategorization } from "@/db/repositories/merchants";
+import { OWN_ALIAS_PRIORITY } from "@/db/seedMerchants";
 import { normalizeFingerprint } from "@/db/repositories/transactions";
 import { removeWrongContracts } from "@/lib/contractDetection";
+import { loadOpenContracts, matchContract, type OpenContract } from "@/lib/contractMatching";
 import { listOwnNames } from "@/lib/ownAccountDetection";
 import { isValidIban, saveOwnIban } from "@/lib/ownIban";
-import { payeeName, splitTransferText } from "@/lib/payeeName";
+import { splitTransferText } from "@/lib/payeeName";
 import { addDays, daysBetween } from "@/lib/portfolio/performance";
 import {
   detectInvestment,
@@ -147,7 +151,7 @@ function loadAliases(lookups: Lookups): Promise<PreparedAlias[]> {
   return lookups.once("aliases", async () => {
     const rows = await lookups.select<(Omit<PreparedAlias, "pattern" | "rank"> & Pick<MerchantAlias, "match_type" | "match_field" | "match_value">)[]>(
       `select m.id as merchant_id, m.default_category_id, ma.match_type, ma.match_field, ma.match_value,
-         case when m.is_builtin = 1 and m.is_modified = 0 then 1 else 0 end as is_default
+         case when m.is_builtin = 1 and m.is_modified = 0 and ma.priority != ${OWN_ALIAS_PRIORITY} then 1 else 0 end as is_default
        from merchant_aliases ma
        join merchants m on m.id = ma.merchant_id
        where m.is_active = 1
@@ -164,7 +168,7 @@ function loadAliases(lookups: Lookups): Promise<PreparedAlias[]> {
 /** Viele Buchungen haben denselben Empfänger, gesucht wird je Empfänger und Zweck nur einmal. */
 function findMerchantMatch(tx: PipelineTx, lookups: Lookups): Promise<MerchantMatchWithAlternatives | null> {
   const iban = extractCounterpartyIban(tx)?.toLowerCase() ?? "";
-  return lookups.once(`merchant|${iban}|${tx.counterparty}|${tx.purpose ?? ""}`, () => searchMerchant(tx, iban, lookups));
+  return lookups.once(`merchant|${iban}|${tx.counterparty}|${tx.purpose ?? ""}|${tx.real_payee ?? ""}`, () => searchMerchant(tx, iban, lookups));
 }
 
 async function searchMerchant(tx: PipelineTx, iban: string, lookups: Lookups): Promise<MerchantMatchWithAlternatives | null> {
@@ -250,19 +254,10 @@ async function isUntouchedMerchant(match: MerchantMatchResult, lookups: Lookups)
 /** So viel Geld vom Supermarkt ist keine Erstattung, sondern eher das Gehalt. Das ordnet besser ein Mensch zu. */
 const LARGE_INCOME_CENTS = 50_000;
 
-const SALARY = /\b(lohn|gehalt|lohn[- ]?(?:und )?gehalt\w*|gehaltszahlung|bezuege|dienstbezuege|besoldung|arbeitsentgelt|monatslohn|monatsgehalt|salary|payroll)\b/;
-
-const CAPITAL_INCOME = /\b((haben|guthaben|spar|tagesgeld)?zins(en|gutschrift|ertrag|ertraege|zahlung)?|dividenden?(gutschrift|zahlung)?|ausschuettung|ertragsgutschrift|kapitalertrae?ge?|interest payment)\b/;
-
-/** Zinsen und Dividenden auf Konten, die nicht zu einem Depot gehören */
-const isCapitalIncome = (tx: PipelineTx) => tx.amount_cents > 0 && CAPITAL_INCOME.test(`${normalizeCounterparty(tx.purpose)} ${normalizeCounterparty(tx.counterparty)}`);
-
 /** Was Händler oder Ähnlichkeit geraten haben, weicht dem, was sicher ist: Eine Dividende von Apple ist kein Einkauf bei Apple. */
 const CERTAIN_CATEGORY = `category_id = case when categorization_source = 'none' then coalesce(category_id, (select id from categories where template_key = $1))
     else (select id from categories where template_key = $1) end,
   merchant_id = null, categorization_source = 'none', categorization_confidence = null`;
-
-const isSalary = (tx: PipelineTx) => tx.amount_cents > 0 && SALARY.test(`${normalizeCounterparty(tx.purpose)} ${normalizeCounterparty(tx.counterparty)}`);
 
 /** Je Händler zählt sein bester Treffer. Eigene und angepasste Händler gehen vor den mitgelieferten. */
 function dedupeByMerchant(candidates: MerchantMatchResult[]): MerchantMatchResult[] {
@@ -280,19 +275,56 @@ interface SimilarityMatch {
   alternatives: { category_id: number; confidence: number }[];
 }
 
+interface ManualRow {
+  counterparty: string;
+  purpose: string | null;
+  real_payee: string | null;
+  category_id: number;
+  amount_cents: number;
+  booking_date: string;
+}
+
+const loadManual = (lookups: Lookups): Promise<ManualRow[]> =>
+  lookups.once("manual-rows", () =>
+    lookups.select<ManualRow[]>(
+      `select counterparty, purpose, real_payee, category_id, amount_cents, booking_date from transactions
+       where is_deleted = 0 and categorization_source = 'manual' and category_id is not null`,
+    ),
+  );
+
+const MONTH_DAYS = 365.25 / 12;
+
+/** Liegen ganze Monate dazwischen? Wochenenden und kurze Monate verschieben eine Abbuchung um ein paar Tage. */
+function isMonthsApart(a: string, b: string): boolean {
+  const days = Math.abs(daysBetween(a, b));
+  const months = Math.round(days / MONTH_DAYS);
+  return months >= 1 && Math.abs(days - months * MONTH_DAYS) <= 4;
+}
+
+/**
+ * Ein Abo über PayPal, bei dem die Bank den Laden nicht nennt: Hast du denselben Betrag in einem früheren Monat
+ * schon selbst eingeordnet, gilt das auch hier. Waren es verschiedene Kategorien, bleibt es offen.
+ */
+async function findRepeatedPayment(tx: PipelineTx, lookups: Lookups): Promise<SimilarityMatch | null> {
+  if (tx.amount_cents >= 0) return null;
+  const sender = normalizeCounterparty(tx.counterparty);
+  const rows = (await loadManual(lookups)).filter(
+    (row) => row.amount_cents === tx.amount_cents && normalizeCounterparty(row.counterparty) === sender && isPaymentProvider(realCounterparty(row)) && isMonthsApart(row.booking_date, tx.booking_date),
+  );
+  const categories = new Set(rows.map((row) => row.category_id));
+  return categories.size === 1 ? { category_id: rows[0].category_id, confidence: 0.85, alternatives: [] } : null;
+}
+
 /** Hast du einen ähnlichen Empfänger schon selbst eingeordnet, gilt das auch hier. */
 async function findSimilarityMatch(tx: PipelineTx, lookups: Lookups): Promise<SimilarityMatch | null> {
   const name = realCounterparty(tx);
-  // „PayPal“ allein sagt nicht, was gekauft wurde.
-  if (isPaymentProvider(name)) return null;
+  // „PayPal“ allein sagt nicht, was gekauft wurde. Kommt derselbe Betrag jeden Monat, ist es trotzdem dasselbe.
+  if (isPaymentProvider(name)) return findRepeatedPayment(tx, lookups);
   const target = normalizeCounterparty(name);
   if (!target) return null;
   return lookups.once(`similar|${target}`, async () => {
     const known = await lookups.once("manual", async () => {
-      const rows = await lookups.select<{ counterparty: string; purpose: string | null; category_id: number }[]>(
-        `select counterparty, purpose, category_id from transactions
-         where is_deleted = 0 and categorization_source = 'manual' and category_id is not null`,
-      );
+      const rows = await loadManual(lookups);
       const unique = new Map<string, { category_id: number; normalized: string }>();
       for (const row of rows) {
         const merchant = realCounterparty(row);
@@ -314,19 +346,18 @@ async function findSimilarityMatch(tx: PipelineTx, lookups: Lookups): Promise<Si
   });
 }
 
-async function findMatchingContract(tx: PipelineTx, lookups: Lookups): Promise<{ id: number; category_id: number | null; status: string } | null> {
-  const contracts = await lookups.select<
-    { id: number; name: string; current_amount_cents: number; category_id: number | null; status: string }[]
-  >(
-    "select id, name, current_amount_cents, category_id, status from contracts where is_deleted = 0 and current_amount_cents != 0 and status in ('confirmed', 'price_changed')",
-  );
-  for (const c of contracts) {
-    const nameNormalized = normalize(c.name);
-    const namesMatch = [normalize(tx.counterparty), normalize(payeeName(tx.counterparty))].some((name) => name.includes(nameNormalized) || nameNormalized.includes(name));
-    const amountMatches = Math.abs(tx.amount_cents - c.current_amount_cents) <= Math.abs(c.current_amount_cents) * 0.05;
-    if (namesMatch && amountMatches) return { id: c.id, category_id: c.category_id, status: c.status };
-  }
-  return null;
+/** Unbestätigte Verträge ordnet erst die Vertragserkennung zu, sie sollen keine Kategorie bestimmen. */
+async function findMatchingContract(tx: PipelineTx, lookups: Lookups): Promise<OpenContract | null> {
+  const contracts = await lookups.once("contracts", async () => (await loadOpenContracts(lookups.db)).filter((c) => c.status === "confirmed" || c.status === "price_changed"));
+  return matchContract(contracts, tx);
+}
+
+/** Der Händler ist bekannt, der Verwendungszweck weiß es aber genauer: „Allianz“ mit „Hausrat“ ist die Hausratversicherung. */
+async function refineByPurpose(categoryId: number | null, tx: PipelineTx, lookups: Lookups): Promise<number | null> {
+  const key = keywordCategory(tx);
+  if (!key) return categoryId;
+  const rows = await lookups.select<{ id: number; parent_id: number | null }[]>("select id, parent_id from categories where template_key = $1 and is_deleted = 0", [key]);
+  return rows[0] && (categoryId === null || rows[0].parent_id === categoryId) ? rows[0].id : categoryId;
 }
 
 interface OwnContext {
@@ -613,7 +644,7 @@ async function applyRule(tx: PipelineTx, rule: RuleWithConditions, db: Database)
 /**
  * Kategorisierungs-Pipeline (Product Spec Kap. 3):
  * Manuell > sichere Umbuchung > Vertrag > Umbuchung nach Betrag > Benutzerregeln > eigener Name >
- * Geldanlage > Händler-DB > Ähnlichkeit > unkategorisiert.
+ * Geldanlage > Gehalt > Kapitalerträge > Händler-DB > Ähnlichkeit > Wörter im Verwendungszweck > unkategorisiert.
  * Läuft nach jedem Import sowie bei manueller Transaktionsanlage. Überschreibt nie manuelle Zuweisungen.
  *
  * Die frühere separate "Regel-Vorlagen"-Stufe (Text-Suchbegriff -> Kategorie) ist entfallen und in
@@ -778,31 +809,35 @@ export async function runPipelineForTransactions(
     if (merchantMatch && !(isDefault && (isOwnChoice || tx.amount_cents >= LARGE_INCOME_CENTS))) {
       const { best, alternatives } = merchantMatch;
       const resolved = await resolveMerchantCategory(best.merchant_id, tx, lookups, best.category_id);
-      await db.execute(
-        `update transactions set
-           merchant_id = $1,
-           category_id = coalesce($2, category_id),
-           categorization_source = 'merchant',
-           categorization_confidence = $3,
-           applied_rule_id = coalesce($4, applied_rule_id)
-         where id = $5`,
-        [best.merchant_id, resolved.categoryId, best.confidence, resolved.ruleId, id],
-      );
-      await logCategorization({
-        transaction_id: id,
-        matched_by: best.matched_by,
-        merchant_id: best.merchant_id,
-        rule_id: resolved.ruleId,
-        confidence: best.confidence,
-        alternatives: alternatives.map((a) => ({
-          matched_by: a.matched_by,
-          merchant_id: a.merchant_id,
-          category_id: a.category_id,
-          confidence: a.confidence,
-        })),
-      }, db);
-      if (best.category_id !== null) categorized += 1;
-      continue;
+      const categoryId = isDefault || resolved.categoryId === null ? await refineByPurpose(resolved.categoryId, tx, lookups) : resolved.categoryId;
+      // „PayPal“ ist ein Händler ohne Kategorie. Dann hilft vielleicht eine ähnliche Buchung.
+      if (categoryId !== null || !similarityMatch) {
+        await db.execute(
+          `update transactions set
+             merchant_id = $1,
+             category_id = coalesce($2, category_id),
+             categorization_source = 'merchant',
+             categorization_confidence = $3,
+             applied_rule_id = coalesce($4, applied_rule_id)
+           where id = $5`,
+          [best.merchant_id, categoryId, best.confidence, resolved.ruleId, id],
+        );
+        await logCategorization({
+          transaction_id: id,
+          matched_by: best.matched_by,
+          merchant_id: best.merchant_id,
+          rule_id: resolved.ruleId,
+          confidence: best.confidence,
+          alternatives: alternatives.map((a) => ({
+            matched_by: a.matched_by,
+            merchant_id: a.merchant_id,
+            category_id: a.category_id,
+            confidence: a.confidence,
+          })),
+        }, db);
+        if (categoryId !== null) categorized += 1;
+        continue;
+      }
     }
 
     // 7. Ähnlichkeits-Fallback (Ebene A Ähnlichkeit)
@@ -828,6 +863,13 @@ export async function runPipelineForTransactions(
       }, db);
       categorized += 1;
       continue;
+    }
+
+    // 8. Der Empfänger ist unbekannt, aber der Verwendungszweck sagt, worum es geht: „Kindergeld“, „Abschlag Strom“
+    const categoryId = tx.category_id ?? (await refineByPurpose(null, tx, lookups));
+    if (categoryId !== null && tx.category_id === null) {
+      await db.execute("update transactions set category_id = $1 where id = $2", [categoryId, id]);
+      categorized += 1;
     }
   }
 
@@ -947,13 +989,15 @@ export async function reapplySettlement(assetId: number, db: Database): Promise<
 }
 
 /**
- * Bewertet alle Transaktionen mit categorization_source IN ('none', 'rule') neu.
+ * Bewertet alle Transaktionen mit categorization_source IN ('none', 'rule') neu, dazu die mit bekanntem
+ * Händler, aber ohne oder nur mit grober Kategorie: Dort weiß der Verwendungszweck oft mehr.
  * Wird nach jeder Regel-Änderung (Anlegen/Bearbeiten/Löschen/Umsortieren) aufgerufen.
  */
 export async function reevaluateAllRuleBasedTransactions(): Promise<PipelineResult> {
   return runInTransaction(async (db) => {
     const rows = await db.select<{ id: number }[]>(
-      "select id from transactions where is_deleted = 0 and categorization_source in ('none', 'rule')",
+      `select id from transactions where is_deleted = 0 and (categorization_source in ('none', 'rule')
+         or (categorization_source = 'merchant' and (category_id is null or category_id in (select id from categories where parent_id is null))))`,
     );
     return runPipelineForTransactions(rows.map((r) => r.id), db);
   });
@@ -967,8 +1011,8 @@ export async function reapplyMerchant(merchantId: number): Promise<PipelineResul
       [merchantId],
     );
     const patterns = aliases.map(preparePattern);
-    const rows = await db.select<{ id: number; counterparty: string; purpose: string | null; merchant_id: number | null; categorization_source: string }[]>(
-      "select id, counterparty, purpose, merchant_id, categorization_source from transactions where is_deleted = 0 and categorization_source in ('none', 'merchant', 'similarity')",
+    const rows = await db.select<{ id: number; counterparty: string; purpose: string | null; real_payee: string | null; merchant_id: number | null; categorization_source: string }[]>(
+      "select id, counterparty, purpose, real_payee, merchant_id, categorization_source from transactions where is_deleted = 0 and categorization_source in ('none', 'merchant', 'similarity')",
     );
     const concerned = rows.filter((row) => row.categorization_source === "none" || row.merchant_id === merchantId || matchesAny(patterns, row));
     return runPipelineForTransactions(concerned.map((r) => r.id), db);

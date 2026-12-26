@@ -140,7 +140,7 @@ export function ShareSuggestionsDialog({ onClose }: { onClose: () => void }) {
     run(async () => {
       if (!release) return false;
       const merchants = release.merchants.filter((m) => selected.has(m.canonical_name));
-      await applyMerchantDataRelease({ ...release, merchants });
+      await applyMerchantDataRelease({ ...release, app_list: undefined, merchants }, { replaceOwn: true });
       toast.success(t("merchants.share.applied", { count: merchants.length }));
       void queryClient.invalidateQueries({ queryKey: ["merchants"] });
       void queryClient.invalidateQueries({ queryKey: ["merchant-aliases"] });

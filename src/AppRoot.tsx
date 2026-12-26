@@ -13,15 +13,15 @@ import { RecoveryCodeScreen } from "@/features/schutz/RecoveryCodeScreen";
 import { useRecoveryCodeNoted } from "@/features/schutz/useRecoveryCode";
 import { WaitingScreen } from "@/features/schutz/WaitingScreen";
 import { useApplyTheme } from "@/hooks/useTheme";
-import i18n from "@/i18n";
 import { createAutoBackup } from "@/lib/backups";
+import { detectContractsInAllAccounts } from "@/lib/contractDetection";
 import { errorText, NewerDatabaseError } from "@/lib/errors";
 import { ensureBuiltinBankProfiles } from "@/lib/import/bankProfiles";
 import { deleteAllSecrets } from "@/lib/sync/vault";
 import { reevaluateAllRuleBasedTransactions, rescanTransfersAndSavings } from "@/lib/pipeline";
 import { encryptOldBackups } from "@/lib/protection";
 import { queryClient } from "@/lib/queryClient";
-import { findUpdate } from "@/lib/updater";
+import { findUpdate, installUpdate, offerUpdate } from "@/lib/updater";
 import { useProtectionStore } from "@/stores/protectionStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 
@@ -93,7 +93,7 @@ function CodeFirst({ children }: { children: ReactNode }) {
 }
 
 /** Zählt mit jeder besseren Erkennung hoch, dann werden ältere Buchungen einmal neu geprüft. */
-const DETECTION_VERSION = "2";
+const DETECTION_VERSION = "3";
 
 /** Nach einem Update einmalig: Bessere Erkennung und neue mitgelieferte Händler gelten auch für Buchungen, die schon da sind. */
 async function improveOlderTransactions(): Promise<void> {
@@ -102,6 +102,7 @@ async function improveOlderTransactions(): Promise<void> {
     if ((await getSetting("detection_version")) === version) return;
     await rescanTransfersAndSavings();
     await reevaluateAllRuleBasedTransactions();
+    await detectContractsInAllAccounts();
     await setSetting("detection_version", version);
     await queryClient.invalidateQueries();
   } catch (e) {
@@ -114,7 +115,7 @@ async function announceUpdate(): Promise<void> {
   try {
     if ((await getSetting("check_updates_on_startup")) !== "1") return;
     const version = await findUpdate();
-    if (version) toast.info(i18n.t("app:start.updateAvailable", { version }));
+    if (version) offerUpdate(version);
   } catch {
     // Die Prüfung ist ein Extra und darf den Start nie stören.
   }
@@ -140,11 +141,31 @@ function StartError({ error, onAction, onRetry }: StartErrorProps) {
     setBusy(false);
   }
 
+  async function update() {
+    setBusy(true);
+    try {
+      const version = await findUpdate();
+      if (!version) toast.info(t("update.none"));
+      else if (needsUpdate) await installUpdate(version);
+      else offerUpdate(version);
+    } catch {
+      toast.info(t("update.offline"));
+    }
+    setBusy(false);
+  }
+
   const reset = async () => {
     await createAutoBackup();
     await resetDatabase();
     await deleteAllSecrets();
   };
+
+  // Liegt der Fehler an dieser Version, hilft vielleicht schon die nächste.
+  const search = (
+    <Button variant="outline" disabled={busy} onClick={() => void update()}>
+      {t("update.search")}
+    </Button>
+  );
 
   return (
     <div className="flex h-screen items-center justify-center bg-canvas p-6 text-ink">
@@ -155,8 +176,16 @@ function StartError({ error, onAction, onRetry }: StartErrorProps) {
           {errorText(error)}
         </div>
         {onRetry && (
-          <div className="flex justify-end">
+          <div className="flex justify-end gap-2">
+            {search}
             <Button onClick={() => void onRetry()}>{t("schutz:retry")}</Button>
+          </div>
+        )}
+        {needsUpdate && (
+          <div className="flex justify-end">
+            <Button disabled={busy} onClick={() => void update()}>
+              {t(busy ? "start.busy" : "update.install")}
+            </Button>
           </div>
         )}
         {!needsUpdate && !onRetry && (
@@ -164,6 +193,7 @@ function StartError({ error, onAction, onRetry }: StartErrorProps) {
             <Button variant="ghost" className="text-negative" disabled={busy} onClick={() => setConfirmReset(true)}>
               {t("start.reset")}
             </Button>
+            {search}
             <Button variant="outline" disabled={busy} onClick={() => setRestoring(true)}>
               {t("schutz:backups.open")}
             </Button>

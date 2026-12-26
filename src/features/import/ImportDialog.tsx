@@ -189,7 +189,9 @@ function HistoryRow({ file }: { file: ImportFileRow }) {
   }
 
   const detail =
-    file.status === "imported"
+    file.reason === "paypal"
+      ? [t("import.auto.reason.paypal"), file.rows_known > 0 && t("import.auto.paypalRows", { count: file.rows_known })].filter(Boolean).join(" · ")
+      : file.status === "imported"
       ? [file.asset_name, file.rows_new > 0 ? t("import.auto.rowsNew", { count: file.rows_new }) : t("import.auto.nothingNew")].filter(Boolean).join(" · ")
       : t(`import.auto.reason.${file.reason ?? "error"}`);
   const Icon = file.status === "imported" ? Check : file.status === "waiting" ? FileSpreadsheet : CircleAlert;

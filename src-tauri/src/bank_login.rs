@@ -1,20 +1,48 @@
-//! Eigenes Fenster für die Anmeldung auf der Seite der Bank.
+//! Eigenes Fenster für die Anmeldung bei der Bank.
 //!
 //! Das Fenster ist privat (keine gespeicherten Cookies) und hat keinen Zugriff auf Klarwert-Befehle.
-//! Zugangsdaten tippt der Nutzer direkt bei der Bank ein, Klarwert liest am Ende nur die
-//! Rücksprungadresse mit dem einmaligen Code.
+//! Seine Zugangsdaten tippt der Nutzer auf der Seite von Enable Banking oder der Bank ein, Klarwert liest
+//! am Ende nur die Rücksprungadresse mit dem einmaligen Code.
 
-use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use std::time::Duration;
+
+use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
 use crate::ensure_main_window;
 
 const LABEL: &str = "bank-login";
+/// So schmal, dass es bei 1512 Punkten Bildschirmbreite (MacBook) noch neben den Dialog passt
+const SIZE: LogicalSize<f64> = LogicalSize { width: 490.0, height: 780.0 };
+/// Von der Mitte des Hauptfensters bis neben den Dialog mit der Anleitung (520 breit)
+const BESIDE_DIALOG: f64 = 276.0;
+
+/// Kommt die Freigabe in der Banking-App nicht an, wartet die Seite von Enable Banking ohne Ende und
+/// ohne Meldung. So lange braucht auch niemand, der erst sein Telefon sucht.
+const LIMIT: Duration = Duration::from_secs(600);
 
 fn is_redirect(target: &Url, redirect: &Url) -> bool {
     target.scheme() == redirect.scheme()
         && target.host_str() == redirect.host_str()
         && target.port_or_known_default() == redirect.port_or_known_default()
         && target.path().trim_end_matches('/') == redirect.path().trim_end_matches('/')
+}
+
+/// Neben dem Dialog, damit seine Hinweise lesbar bleiben, aber nie über den Rand des Bildschirms.
+fn beside_dialog(main: (LogicalPosition<f64>, LogicalSize<f64>), screen: (LogicalPosition<f64>, LogicalSize<f64>)) -> LogicalPosition<f64> {
+    let ((at, size), (edge, space)) = (main, screen);
+    let x = at.x + size.width / 2.0 + BESIDE_DIALOG;
+    let y = at.y + (size.height - SIZE.height) / 2.0;
+    LogicalPosition {
+        x: x.min(edge.x + space.width - SIZE.width).max(edge.x),
+        y: y.min(edge.y + space.height - SIZE.height).max(edge.y),
+    }
+}
+
+fn position(main: &WebviewWindow) -> Option<LogicalPosition<f64>> {
+    let scale = main.scale_factor().ok()?;
+    let window = (main.outer_position().ok()?.to_logical(scale), main.outer_size().ok()?.to_logical(scale));
+    let monitor = main.current_monitor().ok()??;
+    Some(beside_dialog(window, (monitor.position().to_logical(scale), monitor.size().to_logical(scale))))
 }
 
 /// Liefert die Rücksprungadresse oder `None`, wenn das Fenster vorher geschlossen wurde.
@@ -27,21 +55,21 @@ pub async fn open_bank_login(
     title: String,
 ) -> Result<Option<String>, String> {
     ensure_main_window(&webview)?;
-    let start = Url::parse(&url).map_err(|e| e.to_string())?;
-    let redirect = Url::parse(&redirect_url).map_err(|e| e.to_string())?;
+    let start = Url::parse(&url).map_err(|e| format!("login_failed: {e}"))?;
+    let redirect = Url::parse(&redirect_url).map_err(|e| format!("login_failed: {e}"))?;
     if start.scheme() != "https" {
-        return Err("Die Anmeldeseite muss verschlüsselt sein (https)".to_string());
+        return Err("login_failed: Die Anmeldeseite muss verschlüsselt sein (https)".to_string());
     }
     if let Some(open) = app.get_webview_window(LABEL) {
         let _ = open.set_focus();
-        return Err("Es ist bereits eine Anmeldung geöffnet".to_string());
+        return Err("login_failed: Es ist bereits eine Anmeldung geöffnet".to_string());
     }
 
     let (sender, mut receiver) = tauri::async_runtime::channel::<Option<String>>(4);
     let on_redirect = sender.clone();
-    let window = WebviewWindowBuilder::new(&app, LABEL, WebviewUrl::External(start))
+    let mut builder = WebviewWindowBuilder::new(&app, LABEL, WebviewUrl::External(start))
         .title(title)
-        .inner_size(560.0, 780.0)
+        .inner_size(SIZE.width, SIZE.height)
         .incognito(true)
         .on_navigation(move |target| {
             if is_redirect(target, &redirect) {
@@ -55,18 +83,31 @@ pub async fn open_bank_login(
             if let Some(host) = payload.url().host_str() {
                 let _ = window.set_title(host);
             }
-        })
-        .build()
-        .map_err(|e| e.to_string())?;
+        });
+    if let Some(main) = app.get_webview_window("main") {
+        if let Some(LogicalPosition { x, y }) = position(&main) {
+            builder = builder.position(x, y);
+        }
+        // Bleibt vor dem Hauptfenster. Sonst verschwindet es beim ersten Klick dahinter.
+        builder = builder.parent(&main).map_err(|e| format!("login_failed: {e}"))?;
+    }
+    let window = builder.build().map_err(|e| format!("login_failed: {e}"))?;
     window.on_window_event(move |event| {
         if matches!(event, WindowEvent::Destroyed) {
             let _ = sender.try_send(None);
         }
     });
 
-    let result = receiver.recv().await.flatten();
+    let result = tokio::time::timeout(LIMIT, receiver.recv()).await;
     let _ = window.close();
-    Ok(result)
+    result.map(Option::flatten).map_err(|_| "login_timeout".to_string())
+}
+
+/// Bricht die laufende Anmeldung ab. `open_bank_login` liefert dann `None`.
+#[tauri::command]
+pub fn close_bank_login(app: AppHandle, webview: tauri::Webview) -> Result<(), String> {
+    ensure_main_window(&webview)?;
+    app.get_webview_window(LABEL).map_or(Ok(()), |window| window.close()).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
@@ -80,5 +121,22 @@ mod tests {
         let miss = Url::parse("https://localhost.example.org/klarwert/callback?code=1").unwrap();
         assert!(is_redirect(&hit, &redirect));
         assert!(!is_redirect(&miss, &redirect));
+    }
+
+    #[test]
+    fn das_fenster_bleibt_neben_dem_dialog_und_auf_dem_bildschirm() {
+        let rect = |x, y, width, height| (LogicalPosition { x, y }, LogicalSize { width, height });
+        let at = |main, screen| {
+            let LogicalPosition { x, y } = beside_dialog(main, screen);
+            (x, y)
+        };
+        // Großer Bildschirm: rechts neben dem Dialog
+        assert_eq!(at(rect(100.0, 50.0, 1200.0, 800.0), rect(0.0, 0.0, 2560.0, 1440.0)), (976.0, 60.0));
+        // Kleiner Bildschirm: am rechten Rand, oben nicht abgeschnitten
+        assert_eq!(at(rect(0.0, 0.0, 1440.0, 700.0), rect(0.0, 0.0, 1440.0, 900.0)), (950.0, 0.0));
+        // MacBook: Der Dialog endet bei 1016 und bleibt ganz frei
+        assert_eq!(at(rect(116.0, 66.0, 1280.0, 820.0), rect(0.0, 0.0, 1512.0, 982.0)), (1022.0, 86.0));
+        // Zweiter Bildschirm links vom ersten
+        assert_eq!(at(rect(-1500.0, 100.0, 1200.0, 900.0), rect(-1920.0, 0.0, 1920.0, 1080.0)), (-624.0, 160.0));
     }
 }

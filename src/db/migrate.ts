@@ -155,6 +155,7 @@ const ESSENTIAL_COLUMNS: Record<string, Record<string, string>> = {
     contract_id: "integer",
     recurring_payment_id: "integer",
     depot_kind: "text",
+    real_payee: "text",
     is_deleted: "integer default 0",
   },
   import_profiles: {

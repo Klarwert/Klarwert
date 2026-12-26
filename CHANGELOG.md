@@ -3,6 +3,53 @@
 Alle relevanten Änderungen an Klarwert werden in dieser Datei dokumentiert.
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionsschema nach [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.3] – 2026-12-27
+
+### Hinzugefügt
+- **Aktualisieren auf Knopfdruck:** Klarwert lädt die neue Version, prüft ihre Unterschrift, ersetzt sich und startet neu. Kein Browser, kein Installieren, keine neue Freigabe in macOS.
+- **Umzug nach „Programme“ (Mac):** Startest du Klarwert direkt aus dem Installationsfenster, bietet es an, sich an den richtigen Platz zu legen. Danach wirft es das Installationsfenster aus.
+- **Depot mit einer KI besprechen:** „Für KI kopieren“ auf der Depot-Seite schreibt Aufteilung, Rendite im Vergleich zum Index, Risiko, Kosten, Ziele und Sparpläne als Text auf, dazu deine Fragen. Du siehst vorher genau, was kopiert wird, und fügst es selbst in ChatGPT, Claude oder eine andere KI ein. Klarwert verschickt nichts. Beträge stehen nur drin, wenn du sie einschaltest.
+- **Frage nach Updates:** Klarwert fragt einmal, ob es beim Start nach neuen Versionen suchen soll. Bisher stand der Schalter nur in den Einstellungen, und ohne ihn blieben Updates unbemerkt.
+- **Hilfe beim Warten auf die Bank:** Klarwert sagt, was jetzt in der Banking-App zu tun ist, und nach einer Minute, woran es liegen kann. Du kannst jederzeit abbrechen.
+- **Vertrag aus einer Buchung anlegen:** Öffne eine Buchung und wähle „Als Vertrag anlegen“, oder suche unter „Vertrag anlegen“ nach dem Absender. Klarwert übernimmt Name, Rhythmus, Kategorie und den üblichen Betrag und verknüpft die übrigen Buchungen desselben Absenders.
+- **Verträge mit schwankendem Betrag:** Gehalt, Strom oder Provisionen erkennt Klarwert am Absender und am Rhythmus, auch wenn der Betrag jeden Monat anders ist. Im Vertrag steht der übliche Betrag. Den Schalter „Betrag schwankt“ gibt es auch für vorhandene Verträge.
+- **Kategorien unter anderen Namen finden:** „Dividende“ führt zu Kapitaleinkommen, „Aktien“ und „ETF“ zur Wertpapieranlage, „Essen“ zu Lebensmitteln und Restaurants. Das gilt auf der Seite „Kategorien“, in der Schnellsuche und in der Auswahl. Dort steht daneben, welches Wort gepasst hat.
+- **PayPal-Buchungen kennen ihren Laden:** Nennt die Bank ihn im Verwendungszweck, steht er in der Liste, etwa „Zalando über PayPal“, und die Buchung bekommt die passende Kategorie. Steht nur „PayPal“ da, lies den Aktivitätsbericht von PayPal ein. Klarwert trägt den Laden bei den Buchungen deiner Bank nach, ohne etwas doppelt zu zählen.
+- **Doppelte Händler zusammenführen:** Unter „Kategorien → Händler“ zeigt Klarwert eigene Händler, die es mitgeliefert schon gibt. Name und Kategorie des mitgelieferten bleiben, deine Schreibweisen, Ausnahmen und Buchungen kommen dazu. Andere Paare führst du beim Bearbeiten eines Händlers zusammen.
+- **Händler aus einer Buchung füllen:** Beim Anlegen und Bearbeiten suchst du nach einer Buchung und übernimmst Name, Schreibweise und Kategorie.
+- **Depot nach Region, Land und Branche:** Die Karte „Aufteilung“ lässt sich umschalten. Ein Klick zeigt, welche Wertpapiere hinter einem Land oder einer Branche stecken. Bei ETFs auf große Indizes wie MSCI World, FTSE All-World, S&P 500 oder DAX liegt die Zusammensetzung der App bei, Klarwert fragt dafür niemanden. Bei Aktien kommt das Land aus der ISIN und die Branche vom Kursanbieter. Was Klarwert nicht sicher weiß, steht als „Ohne Angabe“ da. Im Fenster eines Wertpapiers trägst du es selbst ein oder wählst „Wie MSCI World“.
+- **Fehlende Aktiensplits:** Hat deine Bank einen Split nicht gebucht, stimmen Stückzahl und Rendite nicht. Klarwert merkt das am Kurs und trägt ihn auf Klick nach.
+- **Tief und Hoch der letzten 12 Monate** stehen im Fenster eines Wertpapiers.
+- **Mehr Spalten bei den Transaktionen:** Konto, Verwendungszweck, Händler, Vertrag, Wertstellung, Tags und alles, was deine Bank sonst mitliefert. Das Konto ist von Anfang an zu sehen, den Rest wählst du über „Spalten“.
+- **Unkategorisiertes auf einen Blick:** Die Seite „Kategorien“ zeigt oben, wie viele Buchungen noch keine Kategorie haben, und führt dich hin.
+
+### Geändert
+- **Mehr Buchungen bekommen von selbst eine Kategorie:** Klarwert liest jetzt auch den Verwendungszweck, etwa Miete, Kindergeld, Kfz-Steuer oder Hausratversicherung. Wertpapierkäufe, Dividenden, Steuern auf Erträge und Depotgebühren erkennt es auch auf dem Girokonto. Ältere Buchungen ohne Kategorie prüft es nach dem Update einmal neu. Was du selbst eingeordnet hast, bleibt.
+- **Bank verbinden, eine Anmeldung weniger:** Klarwert lässt dich eine neue Bank wie C24 oder DKB erst bei Enable Banking freischalten und dann anmelden. Bisher war die erste Anmeldung umsonst. Zwei bleiben beim Einrichten nötig, Klarwert erklärt dir beide.
+- „Unkategorisiert“ steht nicht mehr als Kategorie zur Auswahl und ist in der Buchungsliste blass gesetzt. Es bedeutet nur, dass noch keine gewählt ist.
+- **Gemeinsame Händlerliste:** Sie enthält jetzt alle 1.266 Händler der App statt 16. In den Einstellungen steht, wie viele Klarwert insgesamt kennt.
+- **Kurse kommen der Reihe nach:** Klarwert stellt alle Abfragen an und bleibt so unter den Grenzen der Anbieter, auch bei großen Depots. Auf der Depot-Seite steht, wie weit es ist. Bremst ein Anbieter trotzdem, macht Klarwert eine Pause und holt den Rest danach von selbst.
+- Das Anmeldefenster öffnet sich neben der Anleitung und bleibt vorn.
+- Der Hinweis auf ein Update beim Start hat jetzt einen Knopf zum Installieren und bleibt stehen, bis du ihn schließt.
+
+### Behoben
+- Gehalt fehlte bei den Verträgen, wenn der Betrag schwankte oder du es selbst eingeordnet hattest.
+- Neue Zahlungen kamen nicht zu Verträgen, die du noch nicht bestätigt oder die du umbenannt hattest. Gelöschte Verträge schlägt Klarwert nicht noch einmal vor.
+- Bei vielen Wertpapieren auf einmal fehlten Kurse, weil das Verzeichnis OpenFIGI zu viele Anfragen ablehnte. Klarwert fragt jetzt gebündelt und findet Wertpapiere auch über die WKN. Für Hebelprodukte gibt es weiterhin keine freie Kursquelle, dort trägst du den Kurs selbst ein.
+- Kam die Bestätigung aus der Banking-App nicht an, wartete Klarwert ohne Ende. Jetzt hört es nach zehn Minuten auf und nennt dir den nächsten Schritt.
+- Klarwert behauptete, du gibst deine Zugangsdaten nur auf der Seite deiner Bank ein. Bei vielen Banken, etwa C24 und DKB, tippst du sie bei Enable Banking ein, das sie an die Bank weiterreicht. Klarwert bekommt sie weiterhin nie zu sehen.
+- „Transaktionen aufräumen“ legte für PayPal eine Regel an, die jeden Einkauf über PayPal in dieselbe Kategorie steckte. Jetzt merkt es sich den Laden.
+- Nach einem Aktiensplit passten die gespeicherten Kurse davor nicht mehr zu den neuen. Klarwert lädt den Verlauf dann neu.
+- Manche Wertpapiere hatten nur einen einzigen Kurs und keinen Verlauf, wenn beim ersten Abruf ein Dienst ausgefallen war. Klarwert sucht für sie jetzt noch einmal.
+- Einen Vertrag zu speichern konnte Kategorien ändern, die du selbst gewählt hattest.
+- Buchungen auf einem Konto ließen Verträge auf einem anderen als beendet erscheinen.
+- Ein Vertrag über PayPal gab seine Kategorie an ähnlich teure Käufe in anderen Läden weiter.
+- Im CSV-Export blieb die Spalte mit der Buchungs-ID leer.
+- Die gemeinsame Händlerliste konnte einen eigenen Händler mit demselben Namen überschreiben.
+
+### Sicherheit
+- Nach Updates sucht nur noch der native Teil. Die Oberfläche darf GitHubs Schnittstelle nicht mehr aufrufen.
+
 ## [0.2.2] – 2026-12-26
 
 ### Hinzugefügt

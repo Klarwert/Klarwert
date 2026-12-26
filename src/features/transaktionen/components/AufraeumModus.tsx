@@ -14,6 +14,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { showErrorToast } from "@/lib/errorToast";
 import { useTranslation } from "react-i18next";
+import { canLearnFrom, learnCategory } from "@/lib/learnCategory";
+import { isPaymentProvider, realCounterparty, shownPayee } from "@/lib/merchant-match";
 import { normalizeString } from "@/lib/stringNormalization";
 
 interface AufraeumModusProps {
@@ -72,7 +74,9 @@ export function AufraeumModus({ open, dateFrom, dateTo, assetId, personId, onOpe
       
       const groupsMap = new Map<string, TransactionWithTags[]>();
       for (const item of rows) {
-        const key = normalizeString(item.counterparty);
+        // Bei PayPal zählt der Laden. Kennt ihn niemand, gehört höchstens derselbe Betrag zusammen.
+        const payee = realCounterparty(item);
+        const key = normalizeString(isPaymentProvider(payee) ? `${payee} ${item.amount_cents}` : payee);
         if (!groupsMap.has(key)) groupsMap.set(key, []);
         groupsMap.get(key)!.push(item);
       }
@@ -102,6 +106,7 @@ export function AufraeumModus({ open, dateFrom, dateTo, assetId, personId, onOpe
         asset_id: tx.asset_id,
         counterparty: tx.counterparty,
         purpose: tx.purpose,
+        real_payee: tx.real_payee,
         amount_cents: tx.amount_cents
       }).then((catId) => {
         setSuggestedCategoryId(catId);
@@ -133,16 +138,22 @@ export function AufraeumModus({ open, dateFrom, dateTo, assetId, personId, onOpe
     try {
       if (phase === "stapel" && currentGroup) {
         // Apply to whole group
+        const remember = createRuleChecked && canLearnFrom(currentGroup[0]);
+        // Eine Regel „Empfänger enthält PayPal“ träfe jeden Einkauf, deshalb wird der Laden dort zum Händler.
+        const direct = remember ? currentGroup.find((tx) => !isPaymentProvider(tx.counterparty)) : undefined;
+        const viaProvider = remember ? currentGroup.find((tx) => isPaymentProvider(tx.counterparty)) : undefined;
+        const followsRule = (tx: TransactionWithTags) => direct !== undefined && tx.counterparty.toLowerCase().includes(direct.counterparty.toLowerCase());
         for (const tx of currentGroup) {
           await updateTransaction(tx.id, {
             category_id: categoryId,
-            categorization_source: categoryId ? (createRuleChecked ? "rule" : "manual") : "none",
+            categorization_source: categoryId ? (followsRule(tx) ? "rule" : "manual") : "none",
           });
           if (categoryId) setCategorizedCount((c) => c + 1);
         }
-        if (categoryId && createRuleChecked) {
+        if (categoryId && viaProvider) await learnCategory(viaProvider, categoryId);
+        if (categoryId && direct) {
           await createRule(
-            [{ field: "counterparty", operator: "contains", value: currentGroup[0].counterparty }],
+            [{ field: "counterparty", operator: "contains", value: direct.counterparty }],
             {
               category_id: categoryId,
               tag_id: null,
@@ -151,8 +162,8 @@ export function AufraeumModus({ open, dateFrom, dateTo, assetId, personId, onOpe
               sparzweck_id: null,
             },
           );
-          setRulesCreatedCount((c) => c + 1);
         }
+        if (categoryId && remember) setRulesCreatedCount((c) => c + 1);
         if (categoryId) {
           setRecentCategoryIds((prev) => [categoryId, ...prev.filter((id) => id !== categoryId)].slice(0, 6));
         }
@@ -219,7 +230,7 @@ export function AufraeumModus({ open, dateFrom, dateTo, assetId, personId, onOpe
                 {phase === "einzeln" && currentSingle && (
                   <>
                     <p className="text-xs text-subtle">{formatDate(currentSingle.booking_date, dateDisplayFormat)}</p>
-                    <h2 className="font-semibold tracking-tight text-2xl text-ink">{currentSingle.counterparty}</h2>
+                    <h2 className="font-semibold tracking-tight text-2xl text-ink">{shownPayee(currentSingle).name}</h2>
                     {currentSingle.purpose && <p className="mt-1 text-sm text-subtle">{currentSingle.purpose}</p>}
                     <p className="num mt-2 text-xl text-ink">{formatEur(currentSingle.amount_cents)}</p>
                   </>
@@ -227,9 +238,10 @@ export function AufraeumModus({ open, dateFrom, dateTo, assetId, personId, onOpe
                 {phase === "stapel" && currentGroup && (
                   <>
                     <p className="text-xs font-semibold text-brand mb-1">{t("cleanup.uncategorizedCount", { count: currentGroup.length })}</p>
-                    <h2 className="font-semibold tracking-tight text-2xl text-ink">{currentGroup[0].counterparty}</h2>
+                    <h2 className="font-semibold tracking-tight text-2xl text-ink">{shownPayee(currentGroup[0]).name}</h2>
+                    {!canLearnFrom(currentGroup[0]) && <p className="num mt-1 text-xl text-ink">{formatEur(currentGroup[0].amount_cents)}</p>}
                     <p className="mt-1 text-sm text-subtle">{t("cleanup.examplePurpose")}: {currentGroup[0].purpose || t("cleanup.noPurpose")}</p>
-                    <div className="mt-4 flex items-center justify-center gap-2">
+                    {canLearnFrom(currentGroup[0]) && <div className="mt-4 flex items-center justify-center gap-2">
                       <Checkbox 
                         id="createRule" 
                         checked={createRuleChecked} 
@@ -238,7 +250,7 @@ export function AufraeumModus({ open, dateFrom, dateTo, assetId, personId, onOpe
                       <Label htmlFor="createRule" className="cursor-pointer">
                         {t("cleanup.createRule")}
                       </Label>
-                    </div>
+                    </div>}
                   </>
                 )}
               </div>

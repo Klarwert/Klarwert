@@ -91,6 +91,10 @@ export function CompareTab({ compare, onChange, onAdd, securities, history }: Pr
   }, [compare.items, compare.withDepot, prices, history, from, to, once, monthly]);
 
   const nameOf = (key: string) => (key === DEPOT ? t("chart.portfolioSeries") : (compare.items.find((i) => i.isin === key)?.name ?? key));
+  const reasonFor = (isin: string) => {
+    const failure = loaded?.failed.find((f) => f.isin === isin);
+    return failure?.reason === "throttled" ? t("compare.paused") : (failure?.detail ?? t("compare.noPrices"));
+  };
   const colorOf = (key: string): ChartColor => (key === DEPOT ? 1 : (compare.items.find((i) => i.isin === key)?.slot ?? "other"));
   const missing = isFetching ? [] : compare.items.filter((i) => comparison && !comparison.rows.some((r) => r.key === i.isin));
 
@@ -157,7 +161,7 @@ export function CompareTab({ compare, onChange, onAdd, securities, history }: Pr
         <div className="mt-3 space-y-1 text-xs text-subtle">
           {comparison?.limitedBy && <p>{t(comparison.limitedBy === DEPOT ? "compare.limitedDepot" : "compare.limited", { date: formatDate(comparison.from, dateFormat), name: nameOf(comparison.limitedBy) })}</p>}
           {missing.map((item) => (
-            <p key={item.isin}>{t("compare.missing", { name: item.name, reason: loaded?.failed.find((f) => f.isin === item.isin)?.detail ?? t("compare.noPrices") })}</p>
+            <p key={item.isin}>{t("compare.missing", { name: item.name, reason: reasonFor(item.isin) })}</p>
           ))}
         </div>
       </Card>

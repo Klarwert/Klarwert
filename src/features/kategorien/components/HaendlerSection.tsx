@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { deleteMerchant, getMerchantUsage, listAllMerchants, listMerchantAliases, listUnknownPayees, type UnknownPayee } from "@/db/repositories/merchants";
 import type { Merchant } from "@/db/types";
+import { DuplicateMerchants } from "@/features/kategorien/components/DuplicateMerchants";
 import { MerchantEditorModal } from "@/features/kategorien/components/MerchantEditorModal";
 import { MerchantUpdateCheckDialog } from "@/features/kategorien/components/MerchantUpdateCheckDialog";
 import { translateCategoryName, useCategories } from "@/hooks/useCategories";
@@ -79,6 +80,8 @@ export function HaendlerSection() {
   return (
     <div className="space-y-4">
       <p className="max-w-2xl text-sm text-subtle">{t("merchants.info", { count: merchants?.length ?? 0, number: (merchants?.length ?? 0).toLocaleString(i18n.language) })}</p>
+
+      {!query && <DuplicateMerchants categories={categories ?? []} />}
 
       {unknown.length > 0 && !query && (
         <section className="card px-5 py-4">

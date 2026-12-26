@@ -3,9 +3,8 @@ import { useTranslation } from "react-i18next";
 import { ArrowDown, ArrowUp, ChevronRight, TrendingDown, TrendingUp } from "lucide-react";
 import { BigNumber } from "@/components/BigNumber";
 import { Card } from "@/components/Card";
-import { WEALTH_COLORS } from "@/components/charts/colors";
-import { Donut } from "@/components/charts/Donut";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AllocationCard } from "@/features/depot/components/AllocationCard";
 import { PerformanceCard } from "@/features/depot/components/PerformanceCard";
 import type { SecurityValue } from "@/features/depot/components/SecurityFields";
 import { formatDate } from "@/lib/dates";
@@ -31,13 +30,7 @@ export function OverviewTab({ report, securities, onSelect }: Props) {
         <PositionTable positions={report.positions} onSelect={onSelect} />
       </Card>
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card title={t("allocation.title")}>
-          <Donut
-            centerLabel={t("figures.value")}
-            items={report.classes.map((c) => ({ key: c.assetClass, label: t(`assetClass.${c.assetClass}`), cents: c.cents, color: WEALTH_COLORS[c.assetClass] }))}
-          />
-          {report.classes.some((c) => c.assetClass === "other") && <p className="mt-3 text-xs text-subtle">{t("allocation.hint")}</p>}
-        </Card>
+        <AllocationCard report={report} onSelect={onSelect} />
         <Card title={t("breakdown.title")}>
           <Breakdown report={report} onSelect={onSelect} />
         </Card>

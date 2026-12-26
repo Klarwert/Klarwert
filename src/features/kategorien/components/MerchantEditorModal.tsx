@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Plus, Trash2, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { BookingPicker } from "@/components/BookingPicker";
 import { CategorySelect } from "@/components/CategorySelect";
 import { InfoTooltip } from "@/components/InfoTooltip";
 import { Button } from "@/components/ui/button";
@@ -23,11 +24,14 @@ import {
   type AliasDraft,
 } from "@/db/repositories/merchants";
 import { createMerchantRule, deleteMerchantRule, listRulesForMerchant, updateMerchantRule, type RuleWithConditions } from "@/db/repositories/rules";
+import type { TransactionWithTags } from "@/db/repositories/transactions";
 import type { Merchant } from "@/db/types";
+import { MergeMerchant } from "@/features/kategorien/components/MergeMerchant";
 import { RuleConditionGroupsEditor, cleanRuleGroups, newRuleCondition, ruleGroupsToDraft } from "@/features/kategorien/components/RuleConditionGroupsEditor";
 import { useDebounced } from "@/hooks/useDebounced";
 import { showErrorToast } from "@/lib/errorToast";
-import { matchesAny, preparePattern, suggestMerchantName } from "@/lib/merchant-match";
+import { isPaymentProvider, matchesAny, preparePattern, suggestMerchantName, type PayeeText } from "@/lib/merchant-match";
+import { findBuiltinByName } from "@/lib/merchantDuplicates";
 import { reapplyMerchant } from "@/lib/pipeline";
 import { cn } from "@/lib/utils";
 
@@ -35,7 +39,7 @@ interface MerchantEditorModalProps {
   /** null = neu anlegen */
   merchantId: number | null;
   /** Buchung, aus der ein neuer Händler entstehen soll */
-  from?: { counterparty: string; purpose?: string | null };
+  from?: PayeeText;
   defaultCategoryId?: number | null;
   onClose: () => void;
 }
@@ -89,6 +93,8 @@ function Editor({ merchant, initialAliases, initialRules, from, defaultCategoryI
   const [rules, setRules] = useState<DraftRule[]>(() => initialRules.map((rule) => ({ id: rule.id, groups: ruleGroupsToDraft(rule), category_id: rule.category_id })));
   const [active, setActive] = useState(merchant?.is_active !== 0);
   const [submitting, setSubmitting] = useState(false);
+  /** Bezahldienst, bei dem die gewählte Buchung keinen Laden nennt */
+  const [onlyProvider, setOnlyProvider] = useState<string | null>(null);
 
   const isUnsafe = draft.match_type === "regex" && draft.match_value.trim() !== "" && !isRegexPatternSafe(draft.match_value.trim());
   const nameAlias: AliasDraft = { ...EMPTY, match_value: name.trim() };
@@ -103,6 +109,17 @@ function Editor({ merchant, initialAliases, initialRules, from, defaultCategoryI
     if (!isUsable(alias)) return;
     setAliases([...aliases, ...withAlias(alias).slice(allAliases.length)]);
     setDraft({ ...draft, match_value: "" });
+  }
+
+  /** Name, Schreibweise und Kategorie einer Buchung. Was schon ausgefüllt ist, bleibt. */
+  function takeFrom(booking: TransactionWithTags) {
+    const shop = suggestMerchantName(booking);
+    const unknown = isPaymentProvider(shop);
+    setOnlyProvider(unknown ? shop : null);
+    if (unknown) return;
+    if (!name.trim()) setName(shop);
+    addAlias({ ...EMPTY, match_value: shop });
+    setCategoryId((current) => current ?? booking.category_id);
   }
 
   async function handleSave() {
@@ -128,6 +145,19 @@ function Editor({ merchant, initialAliases, initialRules, from, defaultCategoryI
     }
   }
 
+  const bookingPicker = (
+    <div className="space-y-1.5">
+      <BookingPicker
+        label={t(merchant ? "merchants.fromBooking.add" : "merchants.fromBooking.label")}
+        placeholder={t("merchants.fromBooking.placeholder")}
+        none={t("merchants.fromBooking.none")}
+        filter={{ transfer: "without", depot: "without" }}
+        onPick={takeFrom}
+      />
+      {onlyProvider && <p className="text-xs text-warning">{t("merchants.fromBooking.onlyProvider", { name: onlyProvider })}</p>}
+    </div>
+  );
+
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="flex max-h-[85vh] max-w-[540px] flex-col">
@@ -137,6 +167,7 @@ function Editor({ merchant, initialAliases, initialRules, from, defaultCategoryI
         </DialogHeader>
 
         <div className="-mx-1 space-y-5 overflow-y-auto px-1 pb-1">
+          {!merchant && !from && bookingPicker}
           <div className="space-y-1.5">
             <Label htmlFor="merchant-name">{t("merchants.displayName")}</Label>
             <Input id="merchant-name" autoFocus={!merchant} value={name} placeholder={t("merchants.namePlaceholder")} onChange={(e) => setName(e.target.value)} />
@@ -147,6 +178,8 @@ function Editor({ merchant, initialAliases, initialRules, from, defaultCategoryI
             <Label>{t("merchants.defaultCategory")}</Label>
             <CategorySelect value={categoryId} onChange={setCategoryId} allowNone={merchant !== null} />
           </div>
+
+          {merchant && bookingPicker}
 
           <Matches aliases={allAliases} similarTo={merchant ? "" : name} onAdd={(match_value) => addAlias({ ...EMPTY, match_value })} />
 
@@ -254,6 +287,8 @@ function Editor({ merchant, initialAliases, initialRules, from, defaultCategoryI
                 </Button>
               </div>
 
+              {merchant && <MergeMerchant merchant={merchant} onMerged={onClose} />}
+
               {merchant && (
                 <label className="flex items-center justify-between gap-4 border-t border-border pt-4 text-sm text-ink">
                   {t("merchants.recognise")}
@@ -281,9 +316,18 @@ function Editor({ merchant, initialAliases, initialRules, from, defaultCategoryI
 function AlreadyKnown({ name, onOpen }: { name: string; onOpen: (id: number) => void }) {
   const { t } = useTranslation("kategorien");
   const value = useDebounced(name.trim(), 300);
-  const { data } = useQuery({ queryKey: ["merchant-aliases", "known", value], queryFn: () => checkAliasCollisions(value, "counterparty"), enabled: value.length > 1, gcTime: 0 });
-  const known = value.length > 1 ? data?.[0] : undefined;
-  if (!known) return null;
+  const { data: known } = useQuery({
+    queryKey: ["merchant-aliases", "known", value],
+    queryFn: async () => {
+      const [same] = await checkAliasCollisions(value, "counterparty");
+      if (same) return same;
+      const builtin = await findBuiltinByName(value);
+      return builtin && { merchantId: builtin.id, merchantName: builtin.display_name };
+    },
+    enabled: value.length > 1,
+    gcTime: 0,
+  });
+  if (!known || value.length < 2) return null;
   return (
     <p className="text-xs text-subtle">
       {t("merchants.alreadyKnown", { name: known.merchantName })}{" "}

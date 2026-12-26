@@ -2,7 +2,10 @@ import { runInTransaction } from "@/db/client";
 import { getSetting, setSetting } from "@/db/repositories/settings";
 
 /** Hochzählen, wenn sich die Listen hier ändern. Dann übernimmt der nächste Start sie einmal. */
-const VERSION = "4";
+export const MERCHANT_LIST_VERSION = "5";
+
+/** Diesen Rang haben nur Schreibweisen des Nutzers. Updates lassen sie stehen, auch bei mitgelieferten Händlern. */
+export const OWN_ALIAS_PRIORITY = 100;
 
 /**
  * Bekannte Händler, die jede Installation mitbringt, je Kategorie (`template_key`): Name und weitere
@@ -255,15 +258,15 @@ const MERCHANTS: Record<string, string[]> = {
 /** Dahinter kann alles stecken, eine feste Kategorie wäre oft falsch. */
 const PAYMENT_SERVICES = ["PayPal", "Klarna"];
 
-/** Läden ohne bekannten Namen: Das Wort steht oft mitten im Namen („Löwenapotheke“). Bekannte Händler gehen vor. */
-const KINDS: Record<string, [name: string, pattern: string]> = {
+/** Läden ohne bekannten Namen: Das Wort steht oft mitten im Namen („Löwenapotheke“). Bekannte Händler gehen vor. Ein Muster darf 200 Zeichen lang sein. */
+const KINDS: Record<string, [name: string, ...patterns: string[]]> = {
   "gesundheit_wellness.arznei_heilmittel": ["Apotheke", "apotheke|sanit(ä|ae)tshaus"],
-  "gesundheit_wellness.arztbesuch_krankenhaus": ["Arztpraxis", "zahn(arzt|(ä|ae)rzt)|arztpraxis|hausarzt|facharzt|klinikum|krankenhaus|physiotherap|psychotherap|kieferorthop|\\bpraxis\\b|optiker|h(ö|oe)rakustik"],
+  "gesundheit_wellness.arztbesuch_krankenhaus": ["Arztpraxis", "(zahn|augen|haut|frauen|kinder)(arzt|(ä|ae)rzt)|arztpraxis|hausarzt|facharzt|klinikum|krankenhaus|physiotherap|psychotherap|kieferorthop|\\bpraxis\\b", "ergotherap|logop(ä|ae)d|heilpraktik|osteopath|\\bmvz\\b|optiker|augenoptik|h(ö|oe)rakustik"],
   "gesundheit_wellness.wellness_beauty": ["Friseur", "fris(eu|ö|oe)r|barbershop|haarstudio|hairstyl|kosmetik|nagelstudio|massage|thermalbad|\\btherme\\b|tattoo"],
-  "freizeit_hobbies_soziales.restaurant_cafe_bar": ["Restaurant", "restaurant|pizz|ristorante|trattoria|gastst(ä|ae)tte|gasthaus|gasthof|wirtshaus|brauhaus|biergarten|imbiss|bistro|\\bcaf(e|é)|eiscaf(e|é)|d(ö|oe)ner|kebab|sushi|kantine|\\bmensa\\b"],
+  "freizeit_hobbies_soziales.restaurant_cafe_bar": ["Restaurant", "restaurant|pizz|ristorante|trattoria|gastst(ä|ae)tte|gasthaus|gasthof|wirtshaus|brauhaus|biergarten|imbiss|bistro|\\bcaf(e|é)|eiscaf(e|é)|d(ö|oe)ner|kebab|sushi|kantine|\\bmensa\\b", "steakhaus|eisdiele|gelateria|osteria|brasserie|weinstube|kaffeer(ö|oe)sterei|cocktailbar"],
   "freizeit_hobbies_soziales.freizeitaktivitaeten": ["Kino und Freizeit", "\\bkino|theater|museum|tierpark|\\bzoo\\b|freibad|hallenbad|schwimmbad|kletterhalle|bowling|minigolf|freizeitpark|volkshochschule|musikschule"],
   "freizeit_hobbies_soziales.sport_fitness": ["Fitnessstudio", "fitness|sportverein|turnverein|\\byoga|pilates|tanzschule|boulderhalle|golfclub|tennisclub|reitverein"],
-  "lebenshaltung.lebensmittel_getraenke": ["Bäckerei und Metzgerei", "b(ä|ae)ckerei|konditorei|metzgerei|fleischerei|getr(ä|ae)nkemarkt|supermarkt|hofladen|wochenmarkt|reformhaus|weinhandlung"],
+  "lebenshaltung.lebensmittel_getraenke": ["Bäckerei und Metzgerei", "b(ä|ae)ckerei|konditorei|metzgerei|fleischerei|getr(ä|ae)nkemarkt|supermarkt|hofladen|wochenmarkt|reformhaus|weinhandlung", "bioladen|naturkost|feinkost|backstube|backshop|k(ä|ae)serei|\\bkiosk\\b|sp(ä|ae)tkauf"],
   "lebenshaltung.haustier_bedarf": ["Tierarzt", "tierarzt|tier(ä|ae)rzt|tierklinik"],
   "mobilitaet.tanken": ["Tankstelle", "tankstelle|autohof|ladestation|lades(ä|ae)ule"],
   "mobilitaet.kfz_sonstige": ["Autohaus und Parken", "autohaus|kfz-?werkstatt|autowerkstatt|reifenservice|autoteile|autowaschanlage|waschpark|waschstra(ß|ss)e|parkhaus|tiefgarage|fahrschule|zulassungsstelle"],
@@ -277,6 +280,7 @@ const KINDS: Record<string, [name: string, pattern: string]> = {
   "reisen.transport": ["Flughafen", "flughafen"],
   "wohnen.miete_wohngeld": ["Vermieter und Hausverwaltung", "hausverwaltung|wohnungsgenossenschaft|wohnungsbaugenossenschaft|wohnungsbaugesellschaft|baugenossenschaft|wohnbaugesellschaft|bauverein"],
   "wohnen.haushaltsdienstleistungen": ["Handwerker und Reinigung", "schl(ü|ue)sseldienst|geb(ä|ae)udereinigung|textilreinigung|w(ä|ae)scherei|umzugsservice|sanit(ä|ae)rtechnik|heizungsbau|elektroinstallation|malerbetrieb|dachdecker"],
+  "wohnen.moebel_haushaltsgeraete": ["Möbelhaus", "m(ö|oe)belhaus|einrichtungshaus|k(ü|ue)chenstudio|bettenhaus|matratzen"],
   "wohnen.heimwerken_garten": ["Baumarkt und Gärtnerei", "baumarkt|gartencenter|g(ä|ae)rtnerei|baumschule|blumenhaus|blumenladen"],
   "shopping_unterhaltung.bekleidung_schuhe_accessoires": ["Juwelier und Mode", "juwelier|goldschmied|schuhhaus|modehaus|textilhaus"],
 };
@@ -320,13 +324,13 @@ export function defaultMerchants(): DefaultMerchant[] {
   };
   for (const entry of PAYMENT_SERVICES) parse(entry, null);
   for (const [key, entries] of Object.entries(MERCHANTS)) for (const entry of entries) parse(entry, key);
-  for (const [categoryKey, [display, value]] of Object.entries(KINDS)) add({ canonical: slug(display), display, categoryKey, aliases: [{ type: "regex", value, priority: 90 }] });
+  for (const [categoryKey, [display, ...patterns]] of Object.entries(KINDS)) add({ canonical: slug(display), display, categoryKey, aliases: patterns.map((value) => ({ type: "regex", value, priority: 90 })) });
   return [...list.values()];
 }
 
 /** Übernimmt die Liste, wenn sie sich geändert hat. Eigene und angepasste Händler bleiben, wie sie sind. */
 export async function seedDefaultMerchants(): Promise<void> {
-  if ((await getSetting("merchant_list_version")) === VERSION) return;
+  if ((await getSetting("merchant_list_version")) === MERCHANT_LIST_VERSION) return;
   await runInTransaction(async (db) => {
     const existing = await db.select<{ id: number; canonical_name: string; is_builtin: number; is_modified: number }[]>("select id, canonical_name, is_builtin, is_modified from merchants");
     const known = new Map(existing.map((m) => [m.canonical_name, m]));
@@ -341,16 +345,16 @@ export async function seedDefaultMerchants(): Promise<void> {
         const result = await db.execute(
           `insert into merchants (canonical_name, display_name, default_category_id, source_version, is_builtin, is_active)
            values ($1, $2, $3, $4, 1, 1)`,
-          [item.canonical, item.display, (item.categoryKey && categoryIds.get(item.categoryKey)) || null, VERSION],
+          [item.canonical, item.display, (item.categoryKey && categoryIds.get(item.categoryKey)) || null, MERCHANT_LIST_VERSION],
         );
         id = Number(result.lastInsertId);
-      } else await db.execute("delete from merchant_aliases where merchant_id = $1", [id]);
+      } else await db.execute("delete from merchant_aliases where merchant_id = $1 and priority != $2", [id, OWN_ALIAS_PRIORITY]);
       for (const alias of item.aliases) {
         await db.execute("insert into merchant_aliases (merchant_id, match_type, match_field, match_value, priority) values ($1, $2, 'counterparty', $3, $4)", [
           id, alias.type, alias.value, alias.priority,
         ]);
       }
     }
-    await setSetting("merchant_list_version", VERSION);
+    await setSetting("merchant_list_version", MERCHANT_LIST_VERSION);
   });
 }

@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { Lock, Trash2, Plus, ChevronDown, Store } from "lucide-react";
+import { Lock, Trash2, Plus, ChevronDown, FileSignature, Store } from "lucide-react";
 import { InfoTooltip } from "@/components/InfoTooltip";
 import { Segmented } from "@/components/ui/segmented";
 import { CategorySelect } from "@/components/CategorySelect";
@@ -42,14 +42,20 @@ import { todayIso, formatDate } from "@/lib/dates";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { listCollections, addTransactionsToCollection, removeTransactionFromCollection, getTransactionCollectionIds } from "@/db/repositories/collections";
+import { useNavigationStore } from "@/stores/navigationStore";
 import { useSettingsStore } from "@/stores/settingsStore";
+import { useUiStore } from "@/stores/uiStore";
 import { useCustomFields } from "@/hooks/useCustomFields";
 import { useTransactionCustomValues } from "@/hooks/useTransactionCustomValues";
 import { setCustomValue } from "@/db/repositories/customFields";
 import { cn } from "@/lib/utils";
 import { canLearnFrom } from "@/lib/learnCategory";
+import { isPaymentProvider, shownPayee } from "@/lib/merchant-match";
+import { getPaymentItem } from "@/lib/paymentDetails";
+import { CreateContractFromTransactionsModal } from "@/features/transaktionen/components/CreateContractFromTransactionsModal";
 import { LearnDialog } from "@/features/transaktionen/components/LearnDialog";
 import { useCategories } from "@/hooks/useCategories";
+import { useContracts } from "@/hooks/useContracts";
 import { getCategorizationLogForTransaction, listMerchants } from "@/db/repositories/merchants";
 import { listRules } from "@/db/repositories/rules";
 import type { CategorizationAlternative, CategorizationLog } from "@/db/types";
@@ -81,6 +87,14 @@ function parseAlternatives(json: string | null | undefined): CategorizationAlter
   }
 }
 
+/** Nicht jede Zuordnung steht im Protokoll. Woher sie kam, lässt sich trotzdem sagen. */
+function stageWithoutLog(tx: TransactionWithTags) {
+  if (tx.categorization_source === "manual") return "manual";
+  if (tx.category_id === null) return "none";
+  if (tx.categorization_source === "contract") return "contract";
+  return tx.depot_kind ? "depot" : "purpose";
+}
+
 interface TransactionDrawerProps {
   transaction: TransactionWithTags | null;
   onOpenChange: (open: boolean) => void;
@@ -103,6 +117,11 @@ export function TransactionDrawer({ transaction, onOpenChange, onSaved }: Transa
     queryFn: () => getCategorizationLogForTransaction(transaction!.id),
     enabled: !!transaction,
   });
+  const { data: paymentItem } = useQuery({
+    queryKey: ["transactions", "payment-item", transaction?.id],
+    queryFn: () => getPaymentItem(transaction!.id),
+    enabled: !!transaction?.real_payee,
+  });
   const { data: allMerchants } = useQuery({ queryKey: ["merchants", "all-for-transparency"], queryFn: listMerchants });
   const { data: allRules } = useQuery({ queryKey: ["rules"], queryFn: listRules });
   const { data: allCategoriesFlat } = useCategories();
@@ -110,6 +129,10 @@ export function TransactionDrawer({ transaction, onOpenChange, onSaved }: Transa
   const [newTagName, setNewTagName] = useState("");
   const [ruleEditorOpen, setRuleEditorOpen] = useState(false);
   const [merchantEditorOpen, setMerchantEditorOpen] = useState(false);
+  const [contractModalOpen, setContractModalOpen] = useState(false);
+  const { data: contracts } = useContracts();
+  const navigate = useNavigationStore((s) => s.navigate);
+  const setContractId = useUiStore((s) => s.setContractId);
   const [learnDialogState, setLearnDialogState] = useState<{
     original: TransactionWithTags;
     newCategoryId: number;
@@ -163,7 +186,13 @@ export function TransactionDrawer({ transaction, onOpenChange, onSaved }: Transa
   if (!transaction) return null;
   const isImported = transaction.source === "import";
   // Umbuchungen und Depotbuchungen haben keinen Händler, bei „PayPal“ allein wäre es der falsche.
-  const merchantPossible = !!transaction.merchant_id || (kind === "normal" && !transaction.depot_kind && canLearnFrom(transaction));
+  const payee = shownPayee(transaction);
+  // „PayPal“ ist als Händler nur der Weg. Mit einer Kategorie daran bekäme sie jeder Einkauf.
+  const merchantId = transaction.merchant_id && !isPaymentProvider(merchantLabel(transaction.merchant_id)) ? transaction.merchant_id : null;
+  const merchantPossible = merchantId !== null || (kind === "normal" && !transaction.depot_kind && canLearnFrom(transaction));
+
+  const contract = transaction.contract_id ? contracts?.find((c) => c.id === transaction.contract_id) : undefined;
+  const contractPossible = !transaction.contract_id && kind !== "transfer" && !transaction.depot_kind && transaction.amount_cents !== 0;
 
   let extraFields: Record<string, string> = {};
   if (transaction.extra_fields_json) {
@@ -197,6 +226,7 @@ export function TransactionDrawer({ transaction, onOpenChange, onSaved }: Transa
   }
 
   function stageLabel({ matched_by, rule_id, merchant_id }: CategorizationLog): string {
+    if (transaction?.category_id === null) return t("drawer.stage.none");
     if (matched_by === "user_rule") return ruleLabel(rule_id);
     if (matched_by === "merchant_iban" || matched_by === "merchant_alias") return t("drawer.stage.merchant", { name: merchantLabel(merchant_id) });
     return t(`drawer.stage.${matched_by}`, { defaultValue: t("drawer.stage.none") });
@@ -300,7 +330,12 @@ export function TransactionDrawer({ transaction, onOpenChange, onSaved }: Transa
 
           {isImported ? (
             <div className="space-y-1 text-sm">
-              <div className="font-medium text-ink">{transaction.counterparty}</div>
+              <div className="font-medium text-ink">
+                {payee.name}
+                {payee.via && <span className="font-normal text-subtle"> {t("viaProvider", { name: payee.via })}</span>}
+              </div>
+              {paymentItem && <div className="text-ink">{paymentItem}</div>}
+              {payee.via && <div className="text-subtle">{transaction.counterparty}</div>}
               {transaction.purpose && <div className="text-subtle">{transaction.purpose}</div>}
               <div className="flex items-center gap-2 text-xs text-subtle">
                 <span>{formatDate(transaction.booking_date, dateDisplayFormat)}</span>
@@ -401,7 +436,7 @@ export function TransactionDrawer({ transaction, onOpenChange, onSaved }: Transa
             </div>
             {!categoryLocked && (
               <p className="text-xs text-subtle">
-                {categorizationLog ? stageLabel(categorizationLog) : t(transaction.categorization_source === "manual" ? "drawer.stage.manual" : "drawer.stage.none")}
+                {categorizationLog ? stageLabel(categorizationLog) : t(`drawer.stage.${stageWithoutLog(transaction)}`)}
               </p>
             )}
             {!categoryLocked && alternatives.length > 0 && (
@@ -547,10 +582,30 @@ export function TransactionDrawer({ transaction, onOpenChange, onSaved }: Transa
           </div>
 
           <div className="space-y-2 pt-2">
+            {contract && (
+              <Button
+                variant="outline"
+                className="w-full"
+                onClick={() => {
+                  onOpenChange(false);
+                  setContractId(contract.id);
+                  navigate("vertraege");
+                }}
+              >
+                <FileSignature />
+                <span className="truncate">{t("drawer.openContract", { name: contract.name })}</span>
+              </Button>
+            )}
+            {contractPossible && (
+              <Button variant="outline" className="w-full" onClick={() => setContractModalOpen(true)}>
+                <FileSignature />
+                {t("drawer.createContract")}
+              </Button>
+            )}
             {merchantPossible && (
               <Button variant="outline" className="w-full" onClick={() => setMerchantEditorOpen(true)}>
                 <Store />
-                <span className="truncate">{transaction.merchant_id ? t("drawer.editMerchant", { name: merchantLabel(transaction.merchant_id) }) : t("drawer.createMerchant")}</span>
+                <span className="truncate">{merchantId ? t("drawer.editMerchant", { name: merchantLabel(merchantId) }) : t("drawer.createMerchant")}</span>
               </Button>
             )}
             <Button variant="outline" className="w-full" onClick={() => setRuleEditorOpen(true)}>
@@ -560,14 +615,24 @@ export function TransactionDrawer({ transaction, onOpenChange, onSaved }: Transa
         </div>
 
         {merchantEditorOpen && (
-          <MerchantEditorModal merchantId={transaction.merchant_id ?? null} from={transaction} defaultCategoryId={categoryId} onClose={() => setMerchantEditorOpen(false)} />
+          <MerchantEditorModal merchantId={merchantId} from={transaction} defaultCategoryId={categoryId} onClose={() => setMerchantEditorOpen(false)} />
         )}
+        <CreateContractFromTransactionsModal
+          open={contractModalOpen}
+          onOpenChange={setContractModalOpen}
+          selectedIds={[transaction.id]}
+          onCompleted={() => {
+            onSaved();
+            onOpenChange(false);
+          }}
+        />
         <RuleEditorModal
           open={ruleEditorOpen}
           rule={null}
           defaultCategoryId={categoryId}
           defaultConditions={[
-            { field: "counterparty", operator: "equals", value: counterparty },
+            // Bei PayPal träfe der Empfänger jeden Einkauf.
+            payee.via && transaction.purpose?.includes(payee.name) ? { field: "purpose", operator: "contains", value: payee.name } : { field: "counterparty", operator: "equals", value: counterparty },
           ]}
           onOpenChange={setRuleEditorOpen}
           onSaved={() => {

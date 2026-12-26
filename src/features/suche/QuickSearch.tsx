@@ -10,6 +10,7 @@ import { SETTINGS_ENTRIES } from "@/features/suche/settingsEntries";
 import { useAssets } from "@/hooks/useAssets";
 import { translateCategoryName, useCategories } from "@/hooks/useCategories";
 import { useDebounced } from "@/hooks/useDebounced";
+import { categorySynonyms } from "@/lib/categorySearch";
 import { formatDate } from "@/lib/dates";
 import { formatEur } from "@/lib/money";
 import { cn } from "@/lib/utils";
@@ -71,7 +72,7 @@ export function QuickSearch({ onClose }: { onClose: () => void }) {
     );
     const categoryEntries: Entry[] = (categories ?? []).map((c) => {
       const label = translateCategoryName(c);
-      return { id: `c${c.id}`, icon: Tags, label, run: () => openTransactions({ label, scope: { categoryIds: [c.id] } }) };
+      return { id: `c${c.id}`, icon: Tags, label, keywords: categorySynonyms(c).join(" "), run: () => openTransactions({ label, scope: { categoryIds: [c.id] } }) };
     });
     const found: Entry[] = (debounced === text ? (bookings ?? []) : []).map((b) => ({
       id: `b${b.id}`,

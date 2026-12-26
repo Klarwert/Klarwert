@@ -43,20 +43,22 @@
     "cancelBy": "Cancel by (optional)",
     "cancelByInfo": "Enter the last day on which you can cancel. Klarwert reminds you on the overview from 30 days before.",
     "cancelByRemove": "Remove",
-    "deleteTitle": "Delete “{{name}}”?"
+    "deleteTitle": "Delete “{{name}}”?",
+    "usualAmount": "Usual amount ({{currency}})",
+    "varies": "Amount varies",
+    "variesInfo": "As with a salary or electricity: Klarwert recognises the payment by its sender, even if it is higher or lower at times. The contract shows the usual amount of the latest transactions."
   },
   "fromTransactions": {
     "title": "Summarise as contract",
-    "description": "Create a new contract from {{count}} selected transactions.",
     "contractName": "Contract name",
-    "namePlaceholder": "e.g. Netflix, Rent...",
-    "intervalPlaceholder": "Choose interval",
     "categoryOptional": "Category (optional)",
-    "categoryPlaceholder": "Choose contract category",
-    "categoryApplied": "Will be applied to all selected transactions.",
-    "createBtn": "Create & Link",
-    "createdSuccess": "Contract created and transactions linked.",
-    "nameRequired": "Please enter a name."
+    "categoryApplied": "Applies to all transactions of this contract.",
+    "createBtn": "Add contract",
+    "createdSuccess": "Contract added and transactions linked",
+    "description_one": "Klarwert filled in the contract from this transaction. Please check the details.",
+    "description_other": "Klarwert filled in the contract from {{count}} transactions. Please check the details.",
+    "others_one": "Link one more matching transaction",
+    "others_other": "Link {{count}} more matching transactions"
   },
   "namePlaceholder": "e.g. Netflix",
   "info": "Expenses: keep running until you cancel, such as rent, phone or Netflix.\n\nIncome: arrives regularly, such as salary or child benefit.\n\nIrregular: same amount but no fixed rhythm.",
@@ -83,7 +85,7 @@
   "usage_other": "{{count}} times, last {{date}}",
   "empty": {
     "expenses": "No running contracts yet. Klarwert detects them once equal amounts repeat regularly.",
-    "income": "No regular income such as salary, rent or child benefit detected yet.",
+    "income": "No regular income such as salary, rent or child benefit detected yet. Use “Add contract” to copy one from your transactions.",
     "irregular": "No payments that repeat without a fixed rhythm.",
     "archive": "Ended contracts end up here."
   },
@@ -95,5 +97,14 @@
     "show_one": "Show one savings plan or standing order to yourself",
     "show_other": "Show {{count}} savings plans and standing orders to yourself",
     "info": "This money is not spent, it just moves elsewhere. That is why it does not count as a contract."
+  },
+  "varies": "amount varies",
+  "fromBooking": {
+    "label": "Copy from a transaction",
+    "placeholder": "Search sender or recipient",
+    "none": "No matching transaction found.",
+    "linked_one": "One transaction belongs to it",
+    "linked_other": "{{count}} transactions belong to it",
+    "remove": "Do not link transactions"
   }
 }

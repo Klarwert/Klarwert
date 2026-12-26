@@ -110,6 +110,11 @@ export async function seedDemoDepot(assetId: number, today: string, outer?: Data
     }
     await rebuildLedgerPositions(db, assetId);
 
+    // Regionen und Branchen, die Klarwert bei echten Wertpapieren am Namen und an der ISIN erkennt.
+    await db.execute("update securities set index_key = case isin when $1 then 'msci_world' else 'msci_em' end where isin in ($1, $2)", [WORLD.isin, EMERGING.isin]);
+    await db.execute("update securities set sector = 'financials' where isin = $1", [STOCK.isin]);
+    await db.execute("insert into security_exposure (isin, kind, key, weight_bp) values ($1, 'country', 'DE', 10000)", [STOCK.isin]);
+
     // Damit auch der Reiter „Planung“ etwas zeigt: Ziele, eine Merkliste und ein fälliger Sparplan.
     await db.execute("insert into portfolio_targets (kind, key, weight_bp) values ('class', 'etf', 8000), ('class', 'stock', 2000)");
     await db.execute("insert into watchlist (isin, name) values ($1, $2)", [WATCHED.isin, WATCHED.name]);

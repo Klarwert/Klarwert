@@ -113,6 +113,7 @@ export type SyncErrorCode =
   | "accounts_not_linked"
   | "login_cancelled"
   | "login_failed"
+  | "login_timeout"
   | "tan_timeout"
   | "tan_locked"
   | "not_installed"

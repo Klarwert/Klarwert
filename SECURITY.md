@@ -27,7 +27,7 @@ Details und verworfene Wege: [ADR-011](docs/adr/011-verschluesselung.md). Was be
 
 Relevant sind insbesondere:
 - Schwachstellen, die lokale Daten (die SQLite-Datenbank, Backups) für andere Prozesse/Nutzer auf demselben Gerät zugänglich machen könnten
-- Wege, über den Hinweis auf neue Versionen fremde Adressen zu öffnen oder Programme zu starten
+- Wege, Klarwert ein Update unterzuschieben, das nicht vom Projekt unterschrieben ist, oder eine ältere Version
 - Import- oder Backup-Dateien, die mehr tun, als Daten zu liefern (Abstürze, veränderte fremde Daten, ausgeführter Code)
 - Schwachstellen, durch die beim Vorschlagen von Händlern mehr als Name, Schreibweisen und Kategorie nach außen gelangt
 - Wege, ohne Passwort, Schlüsselbund oder Wiederherstellungscode an Daten, Schlüssel oder Zugangsdaten zu kommen
@@ -45,9 +45,11 @@ Dies ist ein Open-Source-Projekt eines Einzelentwicklers, keine kommerzielle Gar
 
 ## Updates
 
-Klarwert aktualisiert sich nicht selbst. Wer es einschaltet, bekommt einen Hinweis, wenn es auf GitHub eine neue Version gibt. Der Knopf öffnet die Download-Seite im Browser. Die App lädt und startet keine Programme, deshalb gibt es auch keinen Weg, ihr ein gefälschtes Update unterzuschieben.
+Klarwert sucht nur auf Klick oder, wenn du es einschaltest, beim Start nach einer neuen Version. Installiert wird nie ohne deinen Klick.
 
-Sollte später ein eingebauter Updater dazukommen, gilt: Er ist nur aktiv, wenn ein öffentlicher Schlüssel in `tauri.conf.json` steht, und lehnt alles ab, was nicht damit signiert ist.
+Jedes Paket ist mit dem Schlüssel des Projekts unterschrieben, samt Versionsnummer. Der öffentliche Teil steckt fest in der App. Passt die Unterschrift oder die Version nicht, installiert Klarwert nichts. Auch wer die Release-Seite oder die Verbindung kontrolliert, kann damit weder ein fremdes Programm noch eine ältere Version unterschieben. Wege daran vorbei bitte melden.
+
+Legt Klarwert sich auf dem Mac selbst in „Programme“, entfernt es an dieser Kopie die Markierung „aus dem Internet geladen“. Das Original hast du da in macOS schon freigegeben, sonst liefe es nicht. Details: [ADR-013](docs/adr/013-updates-in-der-app.md).
 
 ## Signatur der Installationsdateien
 

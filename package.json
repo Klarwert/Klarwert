@@ -1,7 +1,7 @@
 {
   "name": "klarwert",
   "private": true,
-  "version": "0.2.2",
+  "version": "0.2.3",
   "type": "module",
   "engines": {
     "node": ">=24"
@@ -19,6 +19,7 @@
     "generate-sbom": "npm sbom --sbom-format cyclonedx --omit dev > bom.json",
     "generate-perf-data": "npx tsx src/test/generatePerformanceFixture.ts",
     "bump-version": "node scripts/bump-version.mjs",
+    "update-key": "node scripts/update-key.mjs",
     "check-i18n": "node scripts/check-i18n-completeness.mjs",
     "check-rust": "node scripts/check-rust-advisories.mjs",
     "verify": "tsc --noEmit && npm run lint && npm run test && vite build"

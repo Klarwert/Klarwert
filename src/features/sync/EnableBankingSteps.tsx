@@ -5,10 +5,12 @@ import { ExternalLink, FileKey, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { listBankConnections } from "@/db/repositories/bankConnections";
 import type { PendingConnection } from "@/lib/sync/connect";
-import { openBankLogin } from "@/lib/sync/native";
+import { closeBankLogin, openBankLogin } from "@/lib/sync/native";
 import {
   appIdFromFileName,
+  confirmsInApp,
   EnableBankingClient,
   ENABLE_BANKING_PRIVACY_URL,
   ENABLE_BANKING_REDIRECT_URL,
@@ -30,19 +32,50 @@ interface Props {
   onConnected: (pending: PendingConnection) => void;
 }
 
+const bankKey = (name: string) => name.toLowerCase();
+
+/** Banken, von denen schon einmal Konten ankamen. Die Schnittstelle selbst nennt die freigeschalteten Banken nicht. */
+async function listUnlockedBanks(): Promise<string[]> {
+  return (await listBankConnections()).filter((c) => c.provider === "enable_banking").map((c) => bankKey(c.name));
+}
+
 export function EnableBankingSteps({ bankName, renewing = false, onConnected }: Props) {
   /** Rücksprungadresse des hinterlegten Zugangs, null ohne Zugang */
   const [redirectUrl, setRedirectUrl] = useState<string | null | undefined>(undefined);
+  const [unlocked, setUnlocked] = useState<string[]>([]);
 
   useEffect(() => {
-    void getVaultOverview()
-      .then((vault) => setRedirectUrl(vault.enableBanking?.redirectUrl ?? null))
+    void Promise.all([getVaultOverview(), listUnlockedBanks()])
+      .then(([vault, banks]) => {
+        setUnlocked(banks);
+        setRedirectUrl(vault.enableBanking?.redirectUrl ?? null);
+      })
       .catch(() => setRedirectUrl(null));
   }, []);
 
   if (redirectUrl === undefined) return null;
-  if (redirectUrl === null) return <Setup bankName={bankName} onReady={setRedirectUrl} />;
-  return <BankLogin redirectUrl={redirectUrl} bankName={bankName} renewing={renewing} onConnected={onConnected} onResetSetup={() => setRedirectUrl(null)} />;
+  if (redirectUrl === null) {
+    return (
+      <Setup
+        bankName={bankName}
+        onReady={(url) => {
+          // Zur Einrichtung gehört, diese Bank freizuschalten.
+          if (bankName) setUnlocked((banks) => [...banks, bankKey(bankName)]);
+          setRedirectUrl(url);
+        }}
+      />
+    );
+  }
+  return (
+    <BankLogin
+      redirectUrl={redirectUrl}
+      bankName={bankName}
+      renewing={renewing}
+      initiallyUnlocked={unlocked}
+      onConnected={onConnected}
+      onResetSetup={() => setRedirectUrl(null)}
+    />
+  );
 }
 
 /** Ein Feld im fremden Formular: links seine Beschriftung, darunter, was hineingehört. */
@@ -165,25 +198,65 @@ function Setup({ bankName, onReady }: { bankName: string | null; onReady: (redir
   );
 }
 
+/** So lange dauert eine Freigabe in der App höchstens, wenn alles klappt. */
+const SLOW_AFTER_MS = 60_000;
+
+/** Während der Anmeldung: was jetzt zu tun ist und nach einer Weile, woran es liegen kann. */
+function WaitingHelp({ inApp }: { inApp: boolean }) {
+  const { t } = useTranslation("sync");
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), SLOW_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  if (!inApp) return slow && <p className="text-sm text-subtle">{t("enableBanking.login.slow")}</p>;
+  return (
+    <div className="space-y-2 rounded-control bg-fill px-3 py-2 text-sm text-ink" role="status">
+      <p>{t("enableBanking.login.confirm")}</p>
+      {slow && <p>{t("enableBanking.login.slowInApp")}</p>}
+    </div>
+  );
+}
+
 interface BankLoginProps extends Props {
   redirectUrl: string;
+  initiallyUnlocked: string[];
   onResetSetup: () => void;
 }
 
 /** Womit sich Kunden bei ihrer Bank anmelden, wenn das nicht auf der Hand liegt. */
 const LOGIN_HINTS = { c24: "enableBanking.login.hint.c24" } as const;
 
-function BankLogin({ redirectUrl, bankName, renewing = false, onConnected, onResetSetup }: BankLoginProps) {
+function BankLogin({ redirectUrl, bankName, renewing = false, initiallyUnlocked, onConnected, onResetSetup }: BankLoginProps) {
   const { t } = useTranslation("sync");
   const [banks, setBanks] = useState<EnableBankingBank[] | null>(null);
   const [search, setSearch] = useState("");
   const [bank, setBank] = useState<EnableBankingBank | null>(null);
+  const [unlocked, setUnlocked] = useState(initiallyUnlocked);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<SyncError | null>(null);
   /** Anmeldung im normalen Browser: der Nutzer fügt die Adresse ein, auf der er am Ende landet. */
   const [browserLogin, setBrowserLogin] = useState<{ state: string } | null>(null);
   const [redirected, setRedirected] = useState("");
-  const [showLink, setShowLink] = useState(false);
+
+  /** Zählt jede Anmeldung und jeden Abbruch. Was zu einer älteren Nummer gehört, darf nichts mehr öffnen oder melden. */
+  const current = useRef(0);
+
+  // Ohne den Dialog wartet niemand mehr auf das Ergebnis.
+  useEffect(
+    () => () => {
+      current.current += 1;
+      void closeBankLogin().catch(() => undefined);
+    },
+    [],
+  );
+
+  function cancelLogin() {
+    current.current += 1;
+    setError(new SyncError("login_cancelled"));
+    setBusy(false);
+    void closeBankLogin().catch(() => undefined);
+  }
 
   useEffect(() => {
     let active = true;
@@ -200,8 +273,9 @@ function BankLogin({ redirectUrl, bankName, renewing = false, onConnected, onRes
     };
   }, [bankName]);
 
-  async function finish(url: string, state: string, selected: EnableBankingBank) {
+  async function finish(url: string, state: string, selected: EnableBankingBank, isCurrent: () => boolean) {
     const session = await new EnableBankingClient().finishLogin(url, state);
+    if (!isCurrent()) return;
     onConnected({
       provider: "enable_banking",
       name: selected.name,
@@ -212,32 +286,46 @@ function BankLogin({ redirectUrl, bankName, renewing = false, onConnected, onRes
     });
   }
 
-  async function attempt(action: () => Promise<void>) {
+  async function attempt(action: (isCurrent: () => boolean) => Promise<void>) {
+    const own = (current.current += 1);
+    const isCurrent = () => current.current === own;
     setBusy(true);
     setError(null);
     try {
-      await action();
+      await action(isCurrent);
     } catch (e) {
+      if (!isCurrent()) return;
       const failure = toSyncError(e);
       setError(failure);
       // Der Code aus der Adresse gilt nur einmal, ein zweiter Versuch braucht eine neue Anmeldung.
-      if (failure.code === "accounts_not_linked") setBrowserLogin(null);
+      if (failure.code === "accounts_not_linked") {
+        setBrowserLogin(null);
+        setUnlocked((banks) => banks.filter((name) => name !== bankKey(bank?.name ?? "")));
+      }
     } finally {
-      setBusy(false);
+      if (isCurrent()) setBusy(false);
     }
   }
 
   const loginInWindow = (selected: EnableBankingBank) =>
-    attempt(async () => {
-      const { url, state } = await new EnableBankingClient().startLogin(selected, redirectUrl);
-      const redirect = await openBankLogin(url, redirectUrl, t("enableBanking.login.windowTitle", { bank: selected.name }));
+    attempt(async (isCurrent) => {
+      const { url, state, authorizationId } = await new EnableBankingClient().startLogin(selected, redirectUrl);
+      if (!isCurrent()) return;
+      const redirect = await openBankLogin(url, redirectUrl, t("enableBanking.login.windowTitle", { bank: selected.name })).catch((e) => {
+        const failure = toSyncError(e);
+        throw failure.code === "login_timeout" && authorizationId
+          ? new SyncError("login_timeout", t("enableBanking.login.reference", { id: authorizationId }))
+          : failure;
+      });
+      if (!isCurrent()) return;
       if (!redirect) throw new SyncError("login_cancelled");
-      await finish(redirect, state, selected);
+      await finish(redirect, state, selected, isCurrent);
     });
 
   const loginInBrowser = (selected: EnableBankingBank) =>
-    attempt(async () => {
+    attempt(async (isCurrent) => {
       const { url, state } = await new EnableBankingClient().startLogin(selected, redirectUrl);
+      if (!isCurrent()) return;
       setRedirected("");
       setBrowserLogin({ state });
       await openUrl(url);
@@ -286,41 +374,63 @@ function BankLogin({ redirectUrl, bankName, renewing = false, onConnected, onRes
     );
   }
 
-  const loginHint = LOGIN_HINTS[bank.name.toLowerCase() as keyof typeof LOGIN_HINTS];
-  const notLinked = error?.code === "accounts_not_linked";
-  return (
-    <div className="space-y-4">
-      {renewing && <p className="text-sm text-ink">{t("enableBanking.login.renewText")}</p>}
-      <p className={renewing ? "text-sm text-subtle" : "text-sm text-ink"}>{t("enableBanking.login.description", { bank: bank.name })}</p>
-      {loginHint && <p className="rounded-control bg-fill px-3 py-2 text-sm text-ink">{t(loginHint)}</p>}
-      {error && <ErrorNote error={error} />}
-      {notLinked || showLink ? (
+  const inApp = confirmsInApp(bank);
+  const loginHint = LOGIN_HINTS[bankKey(bank.name) as keyof typeof LOGIN_HINTS];
+  const hint = loginHint && <p className="rounded-control bg-fill px-3 py-2 text-sm text-ink">{t(loginHint)}</p>;
+  const otherBank = (
+    <button type="button" className="text-subtle underline" disabled={busy} onClick={() => setBank(null)}>
+      {t("enableBanking.login.otherBank")}
+    </button>
+  );
+
+  // Erst freischalten, dann anmelden. Andersherum ist die Anmeldung umsonst: Es kommen keine Konten an.
+  if (!unlocked.includes(bankKey(bank.name))) {
+    return (
+      <div className="space-y-4">
+        {error && <ErrorNote error={error} />}
+        <p className="text-sm text-ink">{t("enableBanking.link.twice", { bank: bank.name })}</p>
         <section className="space-y-2.5 rounded-control border border-border p-3">
           <h3 className="text-sm font-medium text-ink">{t("enableBanking.link.title", { bank: bank.name })}</h3>
           <LinkBank bank={bank.name} />
+          {hint}
           <Button type="button" variant="outline" size="sm" onClick={() => void openUrl(ENABLE_BANKING_SIGNUP_URL)}>
             <ExternalLink />
             {t("enableBanking.setup.open")}
           </Button>
         </section>
-      ) : (
-        !renewing && (
-          <p className="text-xs text-subtle">
-            {t("enableBanking.link.reminder", { bank: bank.name })}{" "}
-            <button type="button" className="text-brand hover:underline" onClick={() => setShowLink(true)}>
-              {t("enableBanking.link.how")}
-            </button>
-          </p>
-        )
+        <Button
+          className="w-full"
+          onClick={() => {
+            setError(null);
+            setUnlocked((banks) => [...banks, bankKey(bank.name)]);
+          }}
+        >
+          {t("enableBanking.link.done", { bank: bank.name })}
+        </Button>
+        <div className="text-xs">{otherBank}</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {!busy && !browserLogin && (
+        <>
+          <p className="text-sm text-ink">{t(renewing ? "enableBanking.login.renewText" : "enableBanking.login.why")}</p>
+          <p className="text-sm text-subtle">{t(inApp ? "enableBanking.login.descriptionInApp" : "enableBanking.login.description", { bank: bank.name })}</p>
+        </>
       )}
+      {hint}
+      {error && <ErrorNote error={error} />}
       {browserLogin ? (
         <form
           className="space-y-3"
           onSubmit={(e) => {
             e.preventDefault();
-            void attempt(() => finish(redirected, browserLogin.state, bank));
+            void attempt((isCurrent) => finish(redirected, browserLogin.state, bank, isCurrent));
           }}
         >
+          <WaitingHelp inApp={inApp} />
           <div className="space-y-1.5">
             <Label htmlFor="eb-redirect">{t("enableBanking.login.pasteLabel")}</Label>
             <Input id="eb-redirect" value={redirected} onChange={(e) => setRedirected(e.target.value)} className="font-mono text-xs" />
@@ -331,22 +441,32 @@ function BankLogin({ redirectUrl, bankName, renewing = false, onConnected, onRes
             {t("enableBanking.login.finish")}
           </Button>
         </form>
+      ) : busy ? (
+        <>
+          <WaitingHelp inApp={inApp} />
+          <div className="flex items-center justify-between gap-3">
+            <p className="flex items-center gap-2 text-sm text-subtle">
+              <Loader2 className="size-4 animate-spin" />
+              {t("enableBanking.login.waiting")}
+            </p>
+            <Button variant="outline" size="sm" onClick={cancelLogin}>
+              {t("enableBanking.login.cancel")}
+            </Button>
+          </div>
+        </>
       ) : (
-        <Button className="w-full" disabled={busy} onClick={() => void loginInWindow(bank)}>
-          {busy && <Loader2 className="animate-spin" />}
-          {busy ? t("enableBanking.login.waiting") : t(notLinked ? "enableBanking.login.retry" : "enableBanking.login.start", { bank: bank.name })}
+        <Button className="w-full" onClick={() => void loginInWindow(bank)}>
+          {t("enableBanking.login.start", { bank: bank.name })}
         </Button>
       )}
-      <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
-        {!browserLogin && (
-          <button type="button" className="text-subtle underline" disabled={busy} onClick={() => void loginInBrowser(bank)}>
-            {t("enableBanking.login.useBrowser")}
+      {!busy && (
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+          <button type="button" className="text-subtle underline" onClick={() => (browserLogin ? setBrowserLogin(null) : void loginInBrowser(bank))}>
+            {t(browserLogin ? "enableBanking.login.useWindow" : "enableBanking.login.useBrowser")}
           </button>
-        )}
-        <button type="button" className="text-subtle underline" disabled={busy} onClick={() => setBank(null)}>
-          {t("enableBanking.login.otherBank")}
-        </button>
-      </div>
+          {!renewing && otherBank}
+        </div>
+      )}
     </div>
   );
 }

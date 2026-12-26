@@ -372,6 +372,9 @@ export async function seedTemplateCategories(): Promise<void> {
       console.warn("Template category seed notice:", def.key, e);
     }
   }
+
+  // Bis 0.2.2 fehlte „Unkategorisiert“ die Kennzeichnung. Es ließ sich löschen, ausblenden und wie eine Kategorie wählen.
+  await db.execute("update categories set is_system = 1, is_hidden = 0, is_deleted = 0 where template_key = 'unkategorisiert' and is_system = 0");
 }
 
 /**

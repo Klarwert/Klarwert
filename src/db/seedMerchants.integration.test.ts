@@ -56,6 +56,10 @@ describe("mitgelieferte Händler", () => {
     ["DB Vertrieb GmbH", "mobilitaet.taxi_oepnv_sharing"],
     ["UBER *EATS", "freizeit_hobbies_soziales.restaurant_cafe_bar"],
     ["Löwenapotheke Köln", "gesundheit_wellness.arznei_heilmittel"],
+    ["Augenarzt Dr. Muster", "gesundheit_wellness.arztbesuch_krankenhaus"],
+    ["Eisdiele Venezia", "freizeit_hobbies_soziales.restaurant_cafe_bar"],
+    ["Bioladen am Markt", "lebenshaltung.lebensmittel_getraenke"],
+    ["Möbelhaus Muster", "wohnen.moebel_haushaltsgeraete"],
     ["Stadtwerke Musterstadt", "wohnen.wohnnebenkosten"],
     ["Mueller Handels GmbH", "lebenshaltung.drogerie"],
     // Der kurze Name meint den Laden, nicht den längeren Namen, der genauso anfängt.

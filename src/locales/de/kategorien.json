@@ -33,7 +33,11 @@
     "visibility": "Ein- und ausblenden",
     "visibilityHint": "Ausgeblendete Kategorien stehen nicht mehr zur Auswahl. Ihre Buchungen bleiben, wie sie sind.",
     "amountsFrom": "Beträge aus {{year}}",
-    "noOwn": "Noch keine eigenen Kategorien. Mit „+ Kategorie“ legst du eine an."
+    "noOwn": "Noch keine eigenen Kategorien. Mit „+ Kategorie“ legst du eine an.",
+    "open_one": "Eine Buchung wartet auf eine Kategorie",
+    "open_other": "{{count}} Buchungen warten auf eine Kategorie",
+    "allAssigned": "Alles zugeordnet",
+    "openHint": "Hier landet, was Klarwert nicht einordnen konnte. Sobald du einer Buchung eine Kategorie gibst, verschwindet sie von hier."
   },
   "rules": {
     "title": "Regeln",
@@ -213,7 +217,30 @@
     "scopeUsed": "Bei dir",
     "unknownTitle": "Noch ohne Händler",
     "unknownHint": "Diese Empfänger kommen öfter vor. Einmal anlegen, dann ordnet Klarwert sie immer ein.",
-    "noResults": "Nichts gefunden. Mit „+ Händler“ legst du ihn an."
+    "noResults": "Nichts gefunden. Mit „+ Händler“ legst du ihn an.",
+    "duplicates": {
+      "title": "Doppelte Händler",
+      "hint": "Diese kennt Klarwert schon. Beim Zusammenführen bleiben Name und Kategorie des mitgelieferten Händlers, deine Schreibweisen, Ausnahmen und Buchungen kommen dazu.",
+      "becomes": "wird zu",
+      "newCategory": "künftig in „{{category}}“",
+      "merge": "Zusammenführen",
+      "mergeAll": "Alle {{count}} zusammenführen",
+      "keepBoth": "Beide behalten",
+      "merged": "Zusammengeführt zu „{{name}}“",
+      "mergedAll_one": "{{count}} Händler zusammengeführt",
+      "mergedAll_other": "{{count}} Händler zusammengeführt",
+      "byHand": "Mit einem anderen Händler zusammenführen",
+      "confirm": "„{{source}}“ geht in „{{target}}“ auf. Name und Kategorie von „{{target}}“ bleiben, Schreibweisen, Ausnahmen und Buchungen kommen dazu.",
+      "other": "Anderen wählen",
+      "noHit": "Kein anderer Händler heißt so."
+    },
+    "fromBooking": {
+      "label": "Aus einer Buchung übernehmen",
+      "add": "Schreibweise aus einer Buchung übernehmen",
+      "placeholder": "Empfänger, Verwendungszweck oder Betrag",
+      "none": "Keine Buchung gefunden.",
+      "onlyProvider": "Bei dieser Buchung steht nur „{{name}}“, nicht der Laden. Wähle eine andere."
+    }
   },
   "sparzwecke": {
     "title": "Sparzwecke",

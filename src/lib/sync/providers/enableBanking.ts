@@ -79,12 +79,12 @@ export class EnableBankingClient {
     return aspsps;
   }
 
-  /** Startet die Anmeldung bei der Bank. `url` öffnet deren Anmeldeseite. */
-  async startLogin(bank: EnableBankingBank, redirectUrl: string): Promise<{ url: string; state: string }> {
+  /** Startet die Anmeldung bei der Bank. Zur `authorizationId` findet Enable Banking den Vorgang in seinen Protokollen. */
+  async startLogin(bank: EnableBankingBank, redirectUrl: string): Promise<{ url: string; state: string; authorizationId: string | null }> {
     const state = crypto.randomUUID();
     // Eine Stunde Abstand zum Höchstwert: die genaue Obergrenze lehnen manche Banken ab.
     const seconds = Math.max(3600, (bank.maximum_consent_validity ?? 90 * 86_400) - 3600);
-    const { url } = await this.call("POST", "/auth", z.object({ url: z.string() }), {
+    const { url, authorization_id } = await this.call("POST", "/auth", LoginSchema, {
       access: { valid_until: new Date(Date.now() + seconds * 1000).toISOString(), balances: true, transactions: true },
       aspsp: { name: bank.name, country: bank.country },
       state,
@@ -92,7 +92,7 @@ export class EnableBankingClient {
       psu_type: "personal",
       language: "de",
     });
-    return { url, state };
+    return { url, state, authorizationId: authorization_id ?? null };
   }
 
   async finishLogin(redirectedUrl: string, state: string): Promise<{ sessionId: string; validUntil: string | null; accounts: SyncAccount[] }> {
@@ -188,8 +188,18 @@ const BankSchema = z.object({
   name: z.string(),
   country: z.string(),
   maximum_consent_validity: z.number().nullish(),
+  auth_methods: z.array(z.object({ psu_type: z.string(), approach: z.string() })).nullish(),
 });
 export type EnableBankingBank = z.infer<typeof BankSchema>;
+
+const LoginSchema = z.object({ url: z.string(), authorization_id: z.string().nullish() });
+
+/**
+ * Bei vielen Banken (DKB, C24, Volksbanken) fragt Enable Banking selbst nach den Zugangsdaten und wartet, bis der
+ * Kunde in seiner Banking-App zustimmt. Bei den anderen geht es auf die Seite der Bank weiter („REDIRECT“).
+ */
+export const confirmsInApp = (bank: EnableBankingBank): boolean =>
+  (bank.auth_methods ?? []).some((method) => method.psu_type === "personal" && method.approach !== "REDIRECT");
 
 const AccountSchema = z.object({
   uid: z.string().nullish(),

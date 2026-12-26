@@ -285,7 +285,8 @@
         "pdf": "Ein PDF kann Klarwert nicht lesen. Lade die Umsätze als CSV herunter.",
         "size": "Die Datei ist größer als 20 MB.",
         "empty": "In der Datei stehen keine Buchungen.",
-        "error": "Die Datei ließ sich nicht lesen."
+        "error": "Die Datei ließ sich nicht lesen.",
+        "paypal": "Läden zu deinen PayPal-Buchungen"
       },
       "offer": "Beim nächsten Mal von selbst einlesen",
       "offerHint": "Klarwert findet neue Kontoauszüge dann im Ordner „Downloads“.",
@@ -293,7 +294,13 @@
       "byFile": "Mit einer Datei",
       "connectText": "Verbinde deine Bank einmal, danach kommen neue Buchungen und Depotstände von selbst. Kostenlos, nur lesend und ohne Klarwert-Server.",
       "connectOther": "Andere Bank oder anderes Depot",
-      "connectMore": "Weitere Bank verbinden"
+      "connectMore": "Weitere Bank verbinden",
+      "paypal_one": "Eine PayPal-Buchung kennt jetzt ihren Laden",
+      "paypal_other": "{{count}} PayPal-Buchungen kennen jetzt ihren Laden",
+      "paypalNone": "Bericht gelesen. Noch passt keine Buchung deiner Bank dazu, neue ergänzt Klarwert von selbst.",
+      "paypalAccount": "Lieber als Konto",
+      "paypalRows_one": "eine Buchung ergänzt",
+      "paypalRows_other": "{{count}} Buchungen ergänzt"
     }
   },
   "periods": {
@@ -317,8 +324,29 @@
     "resetText": "Alle Konten, Buchungen und Regeln werden entfernt. Vorher legt Klarwert eine Kopie deiner Daten im Backup-Ordner an.",
     "resetConfirm": "Zurücksetzen",
     "cancel": "Abbrechen",
-    "updateAvailable": "Klarwert {{version}} ist da. Du findest es unter Einstellungen.",
     "openText": "Deine Daten sind noch da, Klarwert kommt nur gerade nicht an sie heran."
+  },
+  "update": {
+    "question": "Soll Klarwert beim Start nach Updates suchen?",
+    "questionHint": "Es fragt dafür GitHub und holt einmal pro Woche neue Händler und Bankformate. GitHub sieht dabei deine IP-Adresse, aber nichts aus deinen Daten. Installiert wird erst, wenn du zustimmst.",
+    "yes": "Ja, suchen",
+    "no": "Nein",
+    "available": "Klarwert {{version}} ist da.",
+    "install": "Jetzt aktualisieren",
+    "loading": "Klarwert {{version}} wird geladen: {{percent}} %",
+    "installing": "Klarwert wird aktualisiert und startet gleich neu …",
+    "failed": "Das Update hat nicht geklappt. Klarwert ist unverändert.",
+    "download": "Zum Download",
+    "none": "Es gibt noch keine neuere Version.",
+    "search": "Nach Update suchen",
+    "offline": "Klarwert kann gerade nicht nach Updates suchen. Prüf deine Internetverbindung."
+  },
+  "move": {
+    "title": "Klarwert in „Programme“ legen?",
+    "text": "Klarwert läuft gerade direkt aus dem Installationsfenster. Dort findet dein Mac es später nicht wieder, und Updates sind nicht möglich. Klarwert zieht um und startet neu, deine Daten bleiben.",
+    "confirm": "In „Programme“ legen",
+    "later": "Später",
+    "failed": "Das hat nicht geklappt. Zieh Klarwert im Installationsfenster selbst auf „Programme“. ({{error}})"
   },
   "quickSearch": {
     "title": "Suchen",

@@ -3,6 +3,7 @@ import { getDb, __setTestDatabase } from "@/db/client";
 import { runMigrations } from "@/db/migrate";
 import { createAsset, listAssets } from "@/db/repositories/assets";
 import { listDepotPositions } from "@/db/repositories/depot";
+import { bookSplit } from "@/db/repositories/exposure";
 import { getCurrentBalances } from "@/db/repositories/networth";
 import { createSqliteTestDatabase } from "@/test/sqliteTestDb";
 import { applyCashSync } from "./applyCashSync";
@@ -91,6 +92,24 @@ describe("applyDepotSync", () => {
     expect(await applyDepotSync(id, { positions: null, transactions: trades }, "import")).toMatchObject({ transactionsNew: 0, transactionsKnown: 2 });
     const [position] = await listDepotPositions(id);
     expect(position).toMatchObject({ shares_amount: "6", purchase_price_cents: 10_000, source: "ledger" });
+  });
+
+  it("zählt einen selbst eingetragenen Split nicht noch einmal, wenn die Bank ihn später meldet", async () => {
+    const row = (date: string, type: SyncDepotTransaction["type"], shares: number): SyncDepotTransaction => ({
+      ...({ externalId: null, isin: "US67066G1040", name: "Nvidia", feeCents: 0, taxCents: 0, currency: "EUR", assetClass: "stock" } as const),
+      ...{ date, type, shares, amountCents: type === "buy" ? -300_000 : 0 },
+    });
+    const buy = row("2024-01-10", "buy", 3);
+    const reports = [[row("2024-06-11", "split", 27)], [row("2024-06-10", "transfer_in", 27)], [row("2024-06-12", "transfer_out", 3), row("2024-06-12", "transfer_in", 30)]];
+    for (const report of reports) {
+      const id = await account("depot");
+      await applyDepotSync(id, { positions: null, transactions: [buy] }, "import");
+      await bookSplit({ isin: "US67066G1040", name: "Nvidia", assetId: id, date: "2024-06-10", ratio: 10, before: 3, after: 30 });
+      for (let i = 0; i < 2; i += 1) {
+        await applyDepotSync(id, { positions: null, transactions: [buy, ...report] }, "import");
+        expect((await listDepotPositions(id)).map((p) => Number(p.shares_amount))).toEqual([30]);
+      }
+    }
   });
 
   it("übernimmt den Bestand des Anbieters samt Kurs", async () => {

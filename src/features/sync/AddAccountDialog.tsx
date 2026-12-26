@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ImportWizard } from "@/features/import/ImportWizard";
+import { useFileImport } from "@/features/import/useFileImport";
 import { useFeedbackStore } from "@/stores/feedbackStore";
 import { PROVIDERS, searchProviders, type Provider, type ProviderGroup, type Text } from "@/lib/providers/guides";
 import type { ConnectTarget } from "@/stores/syncStore";
@@ -39,6 +40,7 @@ interface Props {
 export function AddAccountDialog({ open, providerId, onOpenChange, onCreateManually }: Props) {
   const { t } = useTranslation("sync");
   const { reload } = useSyncActions();
+  const { receivePaypal } = useFileImport();
   const openFeedback = useFeedbackStore((s) => s.open);
   const [query, setQuery] = useState("");
   const [provider, setProvider] = useState<Provider | null>(null);
@@ -53,6 +55,12 @@ export function AddAccountDialog({ open, providerId, onOpenChange, onCreateManua
     onOpenChange(false);
     setProvider(null);
     setQuery("");
+  }
+
+  /** Der Bericht von PayPal nennt meist nur die Läden zu den Buchungen der Bank. Erst sonst wird er ein Konto. */
+  async function openFiles(chosen: Provider, files: File[]) {
+    const done = chosen.id === "paypal" && (await receivePaypal(files[0]).catch(() => false));
+    if (!done) setJob({ provider: chosen, files });
   }
 
   const createManually = (prefill: AssetCreatePrefill) => {
@@ -80,7 +88,7 @@ export function AddAccountDialog({ open, providerId, onOpenChange, onCreateManua
               }}
               onFiles={(files) => {
                 close();
-                setJob({ provider, files });
+                void openFiles(provider, files);
               }}
               onCreateManually={createManually}
               onReport={(text) => {

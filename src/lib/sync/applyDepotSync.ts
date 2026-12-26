@@ -9,9 +9,10 @@ import {
 } from "@/db/repositories/depotTransactions";
 import { logOperation } from "@/db/repositories/operations";
 import { saveDetectedSecurity } from "@/db/repositories/securities";
-import type { DepotPosition } from "@/db/types";
+import type { DepotPosition, DepotTransaction } from "@/db/types";
 import { todayIso } from "@/lib/dates";
 import { formatSharesForStorage, SHARE_EPSILON } from "@/lib/portfolio/ledger";
+import { coversSplit } from "@/lib/portfolio/missingSplits";
 import type { SyncDepotPosition, SyncDepotTransaction } from "./types";
 
 export interface DepotSyncResult {
@@ -62,7 +63,7 @@ async function addTransactions(
     if (row.external_id === null) withoutId.set(row.fingerprint, (withoutId.get(row.fingerprint) ?? 0) + 1);
   }
 
-  let added = 0;
+  const fresh: SyncDepotTransaction[] = [];
   let known = 0;
   for (const tx of transactions) {
     if (tx.externalId && ids.has(tx.externalId)) {
@@ -92,9 +93,21 @@ async function addTransactions(
     }
     await insertDepotTransaction(db, input, source);
     if (tx.externalId) ids.add(tx.externalId);
-    added += 1;
+    fresh.push(tx);
   }
-  return { added, known };
+  await replaceOwnSplits(db, assetId, fresh);
+  return { added: fresh.length, known };
+}
+
+/** Meldet die Bank einen Split, den der Nutzer schon selbst eingetragen hat, gilt ihre Buchung. Beide zusammen zählten doppelt. */
+async function replaceOwnSplits(db: Database, assetId: number, fresh: SyncDepotTransaction[]): Promise<void> {
+  const own = await db.select<DepotTransaction[]>("select * from depot_transactions where asset_id = $1 and type = 'split' and source = 'manual'", [assetId]);
+  for (const split of own) {
+    const rows = fresh.filter((tx) => tx.isin === split.isin);
+    if (!coversSplit(rows, { date: split.trade_date, added: Number(split.shares) })) continue;
+    await db.execute("delete from depot_transactions where id = $1", [split.id]);
+    await logOperation(db, "delete", "depot_transactions", split.id, {}, split);
+  }
 }
 
 async function replacePositions(db: Database, assetId: number, positions: SyncDepotPosition[]): Promise<void> {

@@ -19,6 +19,7 @@ import { RecurringPaymentDrawer } from "@/features/vertraege/components/Recurrin
 import { useCategories } from "@/hooks/useCategories";
 import { useContracts, useRecurringPayments } from "@/hooks/useContracts";
 import { listOwnMoneyPatterns } from "@/lib/contractDetection";
+import { isVarying } from "@/lib/contractPatterns";
 import { formatDate, todayIso } from "@/lib/dates";
 import { formatEur, formatEurSigned } from "@/lib/money";
 import { nextDueDate } from "@/lib/monthOutlook";
@@ -94,7 +95,7 @@ export function VertraegePage() {
     if (c.status === "ended") return c.last_payment_date ? t("lastPayment", { date: formatDate(c.last_payment_date, dateFormat) }) : t(`interval.${c.interval}`);
     const due = nextDueDate(c.last_payment_date, c.interval);
     const next = due && due >= today ? t(c.current_amount_cents > 0 ? "nextIncome" : "nextPayment", { date: formatDate(due, dateFormat) }) : null;
-    return [t(`interval.${c.interval}`), next].filter(Boolean).join(" · ");
+    return [t(`interval.${c.interval}`), isVarying(c) && t("varies"), next].filter(Boolean).join(" · ");
   };
 
   const contractRow = (c: ContractWithPayment) => (

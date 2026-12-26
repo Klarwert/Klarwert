@@ -1,11 +1,11 @@
+import { fold } from "@/lib/categorySearch";
+
 /** Ein Ziel der Schnellsuche. `keywords` sind weitere Wörter, unter denen man es sucht. */
 export interface SearchEntry {
   id: string;
   label: string;
   keywords?: string;
 }
-
-const fold = (text: string) => text.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 
 /** 0 Name beginnt so, 1 ein Wort im Namen beginnt so, 2 steht irgendwo im Namen, 3 nur ein Stichwort passt. */
 export function rankEntry(entry: SearchEntry, query: string): number {

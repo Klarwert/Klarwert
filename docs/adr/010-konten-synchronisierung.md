@@ -40,7 +40,12 @@ braucht keinen Klarwert-Server, und sie nutzt nur Wege, die der Anbieter selbst 
 ## Konsequenzen
 
 - Die Einrichtung über Enable Banking dauert einmalig etwa zehn Minuten, weil jeder Nutzer seinen eigenen Zugang anlegt.
-- **Enable Banking sieht die Kontodaten**, die es weiterleitet. Das steht im Einrichtungsdialog. Wer das nicht möchte,
-  bleibt beim Dateiimport.
+- **Zwei Anmeldungen je Bank beim Einrichten.** Ein kostenloser Zugang gibt nur Konten heraus, die ihr Inhaber im Portal
+  verknüpft hat, und das Verknüpfen ersetzt die Freigabe für den Abruf nicht. Klarwert verlangt deshalb erst das Verknüpfen:
+  Andersherum ist die Anmeldung umsonst. Danach genügt eine pro Freigabe, bei C24 und DKB alle 180 Tage.
+- **Enable Banking sieht die Kontodaten**, die es weiterleitet. Bei Banken ohne eigene Anmeldeseite (`DECOUPLED`, etwa C24
+  und DKB) gehen auch die Zugangsdaten über seine Seite. Beides steht im Dialog. Wer das nicht möchte, bleibt beim Dateiimport.
+- **Warten hat ein Ende.** Kommt die Bestätigung aus der Banking-App nicht an, fragt die Seite von Enable Banking endlos nach,
+  ohne Meldung und ohne Knopf zum Abbrechen. Das Fenster schließt deshalb nach zehn Minuten.
 - comdirect sperrt den Zugang nach mehreren unbestätigten TAN-Anfragen. Klarwert zählt mit und stoppt vorher.
 - „Es verlassen nie Daten das Gerät“ gilt nur noch ohne eingerichtete Verbindung. README und SECURITY sagen das so.
