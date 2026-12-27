@@ -92,13 +92,16 @@ jobs:
 
       # Tauri packt die Datei für das Mac-Update nur, wenn es einen Schlüssel bekommt. Dieser hier gilt nur für diesen
       # Lauf, seine Unterschriften bleiben liegen. Tauri warnt deshalb, dass er nicht zu dem in der App passt.
-      - name: Build Tauri app
+      - name: Create a throwaway key
         shell: bash
+        run: npx tauri signer generate --ci --password wegwerf --write-keys "$RUNNER_TEMP/wegwerf.key" > /dev/null
+
+      # Ohne „shell: bash“: Unter Windows fände OpenSSL dort das Perl von Git, und dem fehlt ein Modul.
+      - name: Build Tauri app
         env:
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
-        run: |
-          npx tauri signer generate --ci --password "" --write-keys "$RUNNER_TEMP/wegwerf.key" > /dev/null
-          TAURI_SIGNING_PRIVATE_KEY=$(cat "$RUNNER_TEMP/wegwerf.key") npx tauri build --config src-tauri/tauri.release.conf.json ${{ matrix.args }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ runner.temp }}/wegwerf.key
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: wegwerf
+        run: npx tauri build --config src-tauri/tauri.release.conf.json ${{ matrix.args }}
 
       - name: Collect the packages
         shell: bash
@@ -107,7 +110,8 @@ jobs:
           EXPECTED: ${{ matrix.packages }}
         run: |
           mkdir pakete
-          find src-tauri/target -type f \( -path '*/bundle/dmg/*.dmg' -o -path '*/bundle/macos/*.app.tar.gz' -o -path '*/bundle/nsis/*-setup.exe' \
+          # Tauri legt seine Hilfsprogramme zum Teil neben die Pakete.
+          find src-tauri/target -type f -name 'Klarwert*' \( -path '*/bundle/dmg/*.dmg' -o -path '*/bundle/macos/*.app.tar.gz' -o -path '*/bundle/nsis/*-setup.exe' \
             -o -path '*/bundle/deb/*.deb' -o -path '*/bundle/rpm/*.rpm' -o -path '*/bundle/appimage/*.AppImage' \) -exec cp {} pakete/ \;
           if [ -f pakete/Klarwert.app.tar.gz ]; then mv pakete/Klarwert.app.tar.gz "pakete/Klarwert_${VERSION}_universal.app.tar.gz"; fi
           ls -l pakete

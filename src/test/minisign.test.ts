@@ -86,4 +86,12 @@ describe("Release-Ablauf", () => {
     expect(jobs.build).not.toMatch(/permissions:|secrets\.|environment:/);
     expect(release).toMatch(/\npermissions:\n {2}contents: read\n/);
   });
+
+  // Daran scheiterte der erste Probelauf: In der Bash fehlt OpenSSL unter Windows ein Teil von Perl, und neben den Paketen lagen fremde Programme.
+  it("baut nicht in der Bash und sammelt nur eigene Pakete ein", () => {
+    const build = jobs.build.split("- name: ").find((step) => step.startsWith("Build Tauri app"));
+    expect(build).toContain("npx tauri build");
+    expect(build).not.toContain("shell: bash");
+    expect(jobs.build).toContain("-type f -name 'Klarwert*'");
+  });
 });
