@@ -108,6 +108,10 @@ async fn is_healthy(db: &mut SqliteConnection) -> Result<bool, sqlx::Error> {
 /// Schreibt eine mit `new` verschlüsselte Kopie und prüft sie gegen das Original.
 async fn copy_encrypted(source: &Path, old: Option<&Secret>, target: &Path, new: &Secret) -> Result<(), sqlx::Error> {
     let mut db = connect(source, old).await?;
+    // Von einer beschädigten Seite kämen Nullen in die Kopie, und dort fiele es niemandem mehr auf.
+    if old.is_some() && !is_healthy(&mut db).await? {
+        return Err(sqlx::Error::Protocol("Die Datei ist beschädigt".to_string()));
+    }
     // Im WAL-Modus stehen die letzten Änderungen in einer eigenen Datei. Danach steht alles in einer.
     db.execute("pragma wal_checkpoint(truncate)").await?;
     db.execute("pragma journal_mode = delete").await?;
@@ -486,6 +490,10 @@ pub mod tests {
             assert!(!other.path().join("klarwert.db.sicherung").exists());
             fs::write(&database, &damaged).unwrap();
             assert!(!is_intact(&database, &secret).await, "Seite {page}");
+
+            // Auch ein neuer Schlüssel macht aus einem Schaden keine gesunde Datei.
+            assert!(encrypt_in_place(&path, Some(&secret), &Secret::random().unwrap()).await.is_err(), "Seite {page}");
+            assert_eq!(fs::read(&path).unwrap(), damaged);
         }
 
         fs::write(&path, &good[..good.len() / 2]).unwrap();

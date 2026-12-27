@@ -235,7 +235,7 @@
     "copies": "Kopien, die Klarwert nicht erreicht, bleiben beim alten Code: ein Stick, der gerade nicht steckt, oder ältere Fassungen in deiner Cloud.",
     "confirm": "Code erneuern",
     "busy": "Klarwert verschlüsselt neu …",
-    "failed": "Das hat nicht geklappt. Es gilt weiter der alte Code: {{error}}",
+    "failed": "Das hat nicht geklappt. Dein bisheriger Code gilt, bis Klarwert dir einen neuen zeigt. Grund: {{error}}",
     "reload": "Weiter"
   }
 }

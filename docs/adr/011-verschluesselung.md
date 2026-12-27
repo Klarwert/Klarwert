@@ -31,7 +31,9 @@ an die Datei kam (Cloud-Ordner, USB-Stick, verkaufter Rechner, anderes Programm)
   vier Zeichen ab. Holt jemand auf einem neuen Gerät eine Sicherung zurück, gilt der alte Code dort weiter.
 - **Der Code lässt sich erneuern** (seit 0.2.4). Ein neues Geheimnis ersetzt das alte in Datenbank, Zugangsdaten und Sicherungen. Es liegt
   dabei zuerst in `codewechsel.tresor`, verschlüsselt mit dem alten. Am üblichen Ort steht bis zum Schluss das alte. So findet jeder
-  Start nach einem Abbruch den Weg weiter, egal wie weit der Wechsel war.
+  Start nach einem Abbruch den Weg weiter, egal wie weit der Wechsel war. `codewechsel.tresor` verschwindet erst, wenn alles
+  umgestellt ist oder die Datenbank nachweislich noch zum alten Geheimnis gehört. Bis dahin lehnt Klarwert einen zweiten Wechsel
+  und ein neues App-Passwort ab.
 - **Zugangsdaten zu Banken** liegen in `zugaenge.tresor`, verschlüsselt mit AES-256-GCM. Der Schlüssel ist aus demselben
   Geheimnis abgeleitet, Zweck `vault`. In Sicherungen sind sie nicht. Lässt sich die Datei nicht lesen, benennt Klarwert sie um, bevor es
   eine neue anlegt.

@@ -247,7 +247,7 @@ pub async fn check_newest(folders: &[PathBuf], secret: &Secret) -> Option<Checke
 }
 
 /// Lässt sich eine der Sicherungen mit diesem Schlüssel öffnen?
-async fn any_opens(backups: &[PathBuf], secret: &Secret) -> bool {
+pub async fn any_opens(backups: &[PathBuf], secret: &Secret) -> bool {
     for backup in backups {
         if kind(backup) == Ok(Kind::Encrypted) && database_file::opens(backup, secret).await {
             return true;

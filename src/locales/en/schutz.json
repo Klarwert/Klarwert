@@ -235,7 +235,7 @@
     "copies": "Copies that Klarwert cannot reach keep the old code: a drive that is not plugged in, or older versions in your cloud.",
     "confirm": "Renew code",
     "busy": "Klarwert is re-encrypting …",
-    "failed": "That did not work. The old code still applies: {{error}}",
+    "failed": "That did not work. Your current code applies until Klarwert shows you a new one. Reason: {{error}}",
     "reload": "Continue"
   }
 }

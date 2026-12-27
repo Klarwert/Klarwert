@@ -171,6 +171,7 @@ Der direkte Weg zur Bank ist vorbereitet, aber abgeschaltet, siehe [ADR-012](adr
 | Schlüsselbund gesperrt oder leer | nichts wird überschrieben, der Code hilft | `ein_gesperrter_schluesselbund_ueberschreibt_nichts` |
 | Alter Wiederherstellungscode in fremden Händen | nach „Erneuern“ öffnet er nichts mehr | `der_alte_code_oeffnet_nach_dem_wechsel_nichts_mehr` |
 | Stromausfall beim Erneuern des Codes | der nächste Start bringt es zu Ende | `ein_unterbrochener_wechsel_verliert_nichts` |
+| Datei beim Erneuern des Codes gesperrt oder nicht lesbar | beide Schlüssel bleiben liegen, bis alles umgestellt ist | `der_naechste_start_holt_nach_was_beim_wechsel_nicht_ging`, `eine_kurz_nicht_lesbare_datenbank_kostet_nicht_das_neue_geheimnis` |
 | Datei mit Zugangsdaten unlesbar | wird aufgehoben, nie überschrieben | `eine_unlesbare_datei_wird_nie_ueberschrieben` |
 | Oberfläche will Zugangsdaten auslesen | bekommt nur, was hinterlegt ist | `die_uebersicht_verraet_keine_geheimnisse` |
 | Aufruf einer fremden Adresse, Order oder Überweisung | abgelehnt | `verbietet_fremde_ziele_und_umgehungen`, `verbietet_orders_und_ueberweisungen` |

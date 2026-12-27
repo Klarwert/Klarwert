@@ -18,7 +18,7 @@ use tauri_plugin_sql::DatabaseKey;
 
 use crate::auth;
 use crate::backups;
-use crate::database_file::{self, encrypt_in_place, kind, opens, restrict_access, Kind, DATABASE};
+use crate::database_file::{self, encrypt_in_place, is_readable, kind, opens, restrict_access, Kind, DATABASE};
 use crate::ensure_main_window;
 use crate::fints;
 use crate::keychain;
@@ -28,6 +28,7 @@ use crate::vault;
 const FILE: &str = "schutz.json";
 /// Solange der Wiederherstellungscode wechselt, steht hier das neue Geheimnis, lesbar nur mit dem alten.
 const CHANGE_FILE: &str = "codewechsel.tresor";
+const CHANGE_OPEN: &str = "Der letzte Wechsel des Wiederherstellungscodes ist noch nicht fertig. Starte Klarwert neu.";
 pub const KEYCHAIN_NAME: &str = "recovery-code";
 /// So lange darf das Öffnen einer Sicherung dauern.
 const BACKUP_TIMEOUT: Duration = Duration::from_secs(20);
@@ -137,6 +138,11 @@ fn keep(folder: &Path, store: &dyn Store, secret: &Secret) -> Result<Place, Stri
     Ok(Place::File)
 }
 
+/// Solange ein Wechsel offen ist, muss am üblichen Ort das alte Geheimnis bleiben. Nur damit kommt der nächste Start ans neue.
+pub fn no_open_change(folder: &Path) -> Result<(), String> {
+    if folder.join(CHANGE_FILE).exists() { Err(CHANGE_OPEN.to_string()) } else { Ok(()) }
+}
+
 fn place(folder: &Path) -> Place {
     match read_stored(folder) {
         Ok(Some(Stored::File { .. })) => Place::File,
@@ -221,7 +227,9 @@ async fn unlock_with_code(folder: &Path, store: &dyn Store, code: &str, backups:
     let found = kind(&database)?;
     match open_or_encrypt(&database, found, secret).await? {
         Prepared::Ready(secret) => {
-            keep(folder, store, &secret)?;
+            if no_open_change(folder).is_ok() {
+                keep(folder, store, &secret)?;
+            }
             Ok(Some(secret))
         }
         _ => Ok(None),
@@ -246,6 +254,7 @@ fn start_over(folder: &Path, store: &dyn Store) -> Result<Secret, String> {
 
 /// Erst liegt das Geheimnis am neuen Ort, dann verschwindet es am alten.
 fn change_password(folder: &Path, store: &dyn Store, secret: &Secret, password: Option<&str>) -> Result<Place, String> {
+    no_open_change(folder)?;
     let Some(password) = password else {
         return keep(folder, store, secret);
     };
@@ -276,8 +285,12 @@ async fn change_backups(backups: &[PathBuf], old: &Secret, new: &Secret) -> usiz
                 unreachable = backup.parent();
                 left += 1;
             }
-            // Schon umgestellt, unverschlüsselt oder von einem anderen Gerät
-            Ok(false) => {}
+            // Entweder schon umgestellt, unverschlüsselt oder von einem anderen Gerät. Oder sie lässt sich hier nur lesen, nicht ändern.
+            Ok(false) => {
+                if kind(backup).is_err() || is_readable(backup, old).await {
+                    left += 1;
+                }
+            }
             Ok(true) => {
                 if let Err(e) = encrypt_in_place(backup, Some(old), new).await {
                     eprintln!("Sicherung nicht umgestellt: {e}");
@@ -305,19 +318,30 @@ async fn change_everything(
             return Err(changed.err().unwrap_or_else(|| "Die Datenbank ließ sich nicht neu verschlüsseln".to_string()));
         }
     }
-    if let Err(e) = vault::change_key(folder, old, new) {
-        eprintln!("Zugangsdaten nicht umgestellt: {e}");
-    }
+    let vault = vault::change_key(folder, old, new);
     let left = change_backups(backups, old, new).await;
-    let kept = match password {
-        Some(password) => new.seal(password).and_then(|sealed| write_stored(folder, &Stored::Password(sealed))),
-        None => keep(folder, store, new).map(|_| ()),
-    };
-    // Klappt das nicht, liegt am üblichen Ort noch das alte Geheimnis. Dann bleibt diese Datei, und der nächste Start holt es nach.
-    if let Err(e) = kept.and_then(|()| database_file::remove_if_present(&folder.join(CHANGE_FILE))) {
-        eprintln!("Neuer Schlüssel noch nicht abgelegt: {e}");
+    // Erst wenn auch die Zugangsdaten umgestellt sind, darf das alte Geheimnis weg. Klappt etwas davon nicht, bleiben
+    // beide liegen, und der nächste Start holt es nach.
+    let finished = vault
+        .and_then(|()| match password {
+            Some(password) => new.seal(password).and_then(|sealed| write_stored(folder, &Stored::Password(sealed))),
+            None => keep(folder, store, new).map(|_| ()),
+        })
+        .and_then(|()| database_file::remove_if_present(&folder.join(CHANGE_FILE)));
+    if let Err(e) = finished {
+        eprintln!("Der Wechsel ist noch nicht fertig: {e}");
     }
     Ok(left)
+}
+
+/// Nach einem Fehler. Das neue Geheimnis verschwindet nur, wenn die Datenbank nachweislich noch zum alten gehört. Lässt sie
+/// sich gerade gar nicht lesen, kann sie schon umgestellt sein.
+async fn give_up_change(folder: &Path, old: &Secret) -> Result<bool, String> {
+    let unchanged = opens(&folder.join(DATABASE), old).await;
+    if unchanged {
+        database_file::remove_if_present(&folder.join(CHANGE_FILE))?;
+    }
+    Ok(unchanged)
 }
 
 /// Ein neuer Wiederherstellungscode. Der alte öffnet danach weder Datenbank noch Zugangsdaten noch die erreichbaren Sicherungen.
@@ -331,12 +355,13 @@ async fn change_secret(
     password: Option<&str>,
     backups: &[PathBuf],
 ) -> Result<(Secret, usize), String> {
+    no_open_change(folder)?;
     let new = Secret::random()?;
     write_private(&folder.join(CHANGE_FILE), &old.encrypt(&new.code())?)?;
     match change_everything(folder, store, (old, &new), password, backups).await {
         Ok(left) => Ok((new, left)),
         Err(e) => {
-            database_file::remove_if_present(&folder.join(CHANGE_FILE))?;
+            give_up_change(folder, old).await?;
             Err(e)
         }
     }
@@ -354,9 +379,10 @@ async fn finish_change(folder: &Path, store: &dyn Store, secret: Secret, passwor
         return match change_everything(folder, store, (&secret, &new), password, backups).await {
             Ok(_) => Ok(new),
             Err(e) => {
-                eprintln!("Der Code bleibt der alte: {e}");
-                database_file::remove_if_present(&path)?;
-                Ok(secret)
+                eprintln!("Der Wechsel ist noch nicht fertig: {e}");
+                // Mit dem Geheimnis, das hier herauskommt, holt der Nutzer notfalls eine Sicherung zurück.
+                let converted = !give_up_change(folder, &secret).await? && backups::any_opens(backups, &new).await;
+                Ok(if converted { new } else { secret })
             }
         };
     }
@@ -534,6 +560,8 @@ pub async fn protection_set_password(
 #[tauri::command]
 pub async fn protection_encrypt_old_backups(app: AppHandle, webview: tauri::Webview) -> Result<(), String> {
     ensure_main_window(&webview)?;
+    let state = app.state::<Unlocked>();
+    let _turn = state.turn.lock().await;
     encrypt_old_backups(backups::folders(&app), required(&app)?).await;
     Ok(())
 }
@@ -558,6 +586,9 @@ pub async fn protection_renew_code(app: AppHandle, webview: tauri::Webview, pass
         return Ok(None);
     }
     let password = password.filter(|_| place(&folder) == Place::Password);
+    // Bis der Wechsel fertig ist, kommt niemand an das alte Geheimnis und schreibt damit. Nach einem Fehler bleibt es dabei:
+    // Dann liest das Neuladen alles frisch von der Platte.
+    set_current(&app, None)?;
     tauri_plugin_sql::close_all(&app).await;
     let own = backups::list(&backups::folders(&app));
     let (new, left) = change_secret(&folder, &Keychain, &old, password.as_deref(), &own).await?;
@@ -747,11 +778,15 @@ mod tests {
         open
     }
 
-    const PASSWORDS: [Option<&str>; 2] = [None, Some("Drei Wörter hintereinander")];
+    /// Einmal ohne und einmal mit App-Passwort
+    fn passwords() -> [Option<String>; 2] {
+        [None, Some(Secret::random().unwrap().code())]
+    }
 
     #[tokio::test]
     async fn der_alte_code_oeffnet_nach_dem_wechsel_nichts_mehr() {
-        for password in PASSWORDS {
+        for password in passwords() {
+            let password = password.as_deref();
             let (folder, store) = (TestFolder::new(), Fake::default());
             let (old, backups) = filled(folder.path(), &store).await;
             let before = change_password(folder.path(), &store, &old, password).unwrap();
@@ -772,7 +807,8 @@ mod tests {
 
     #[tokio::test]
     async fn ein_unterbrochener_wechsel_verliert_nichts() {
-        for (step, password) in (0..4).flat_map(|step| PASSWORDS.map(|password| (step, password))) {
+        for (step, password) in (0..4).flat_map(|step| passwords().map(|password| (step, password))) {
+            let password = password.as_deref();
             let (folder, store) = (TestFolder::new(), Fake::default());
             let (old, backups) = filled(folder.path(), &store).await;
             change_password(folder.path(), &store, &old, password).unwrap();
@@ -820,5 +856,96 @@ mod tests {
         assert_eq!(opened(folder.path(), &backups, &old).await, [true; 4]);
         assert!(!folder.path().join(CHANGE_FILE).exists());
         assert!(secret_of(prepare(folder.path(), &store, &backups).await.unwrap()) == old);
+    }
+
+    /// Alles ist umgestellt, nur das neue Geheimnis liegt noch nicht am üblichen Ort. Jetzt ist die Datenbank einmal nicht lesbar.
+    #[tokio::test]
+    async fn eine_kurz_nicht_lesbare_datenbank_kostet_nicht_das_neue_geheimnis() {
+        for password in passwords() {
+            let password = password.as_deref();
+            let (folder, store) = (TestFolder::new(), Fake::default());
+            let (old, backups) = filled(folder.path(), &store).await;
+            change_password(folder.path(), &store, &old, password).unwrap();
+            let (database, aside) = (folder.path().join(DATABASE), folder.path().join("beiseite"));
+            let new = Secret::random().unwrap();
+            write_private(&folder.path().join(CHANGE_FILE), &old.encrypt(&new.code()).unwrap()).unwrap();
+            encrypt_in_place(&database, Some(&old), &new).await.unwrap();
+            vault::change_key(folder.path(), &old, &new).unwrap();
+            assert_eq!(change_backups(&backups, &old, &new).await, 0);
+
+            fs::rename(&database, &aside).unwrap();
+            fs::write(&database, [42u8; 9000]).unwrap();
+            // Die Sicherungen gehören schon zum neuen. Nur damit ließe sich jetzt eine zurückholen.
+            assert!(finish_change(folder.path(), &store, old.clone(), password, &backups).await.unwrap() == new);
+            assert!(finish_change(folder.path(), &store, old.clone(), password, &[]).await.unwrap() == old);
+            assert!(folder.path().join(CHANGE_FILE).exists());
+
+            fs::rename(&aside, &database).unwrap();
+            assert!(unlock_with_code(folder.path(), &store, &old.code(), &backups).await.unwrap() == Some(new.clone()));
+            assert!(!folder.path().join(CHANGE_FILE).exists());
+            assert!(secret_of(prepare(folder.path(), &store, &backups).await.unwrap()) == new);
+        }
+    }
+
+    #[tokio::test]
+    async fn der_naechste_start_holt_nach_was_beim_wechsel_nicht_ging() {
+        // So lassen sich einmal die Zugangsdaten und einmal das neue Geheimnis nicht schreiben.
+        let [_, password] = passwords();
+        let password = password.as_deref();
+        for blocked in ["zugaenge.neu", "schutz.neu"] {
+            let (folder, store) = (TestFolder::new(), Fake::default());
+            let (old, backups) = filled(folder.path(), &store).await;
+            change_password(folder.path(), &store, &old, password).unwrap();
+            fs::create_dir(folder.path().join(blocked)).unwrap();
+            let (new, left) = change_secret(folder.path(), &store, &old, password, &backups).await.unwrap();
+            assert_eq!(left, 0);
+            assert!(folder.path().join(CHANGE_FILE).exists());
+
+            // Bis dahin darf nichts das alte Geheimnis verdrängen: kein zweiter Wechsel, kein anderes Passwort, nicht der Code.
+            assert!(change_secret(folder.path(), &store, &new, password, &backups).await.is_err());
+            assert!(change_password(folder.path(), &store, &new, None).is_err());
+            if blocked == "zugaenge.neu" {
+                assert!(unlock_with_code(folder.path(), &store, &old.code(), &backups).await.unwrap() == Some(new.clone()));
+            }
+            assert!(unlock_with_password(folder.path(), password.unwrap()).unwrap() == Some(old.clone()));
+
+            fs::remove_dir(folder.path().join(blocked)).unwrap();
+            assert!(finish_change(folder.path(), &store, old.clone(), password, &backups).await.unwrap() == new);
+            assert_eq!(opened(folder.path(), &backups, &new).await, [true; 4], "{blocked}");
+            assert_eq!(opened(folder.path(), &backups, &old).await, [false; 4], "{blocked}");
+            assert!(!folder.path().join(CHANGE_FILE).exists());
+            assert!(unlock_with_password(folder.path(), password.unwrap()).unwrap() == Some(new));
+        }
+    }
+
+    #[tokio::test]
+    async fn ohne_schluesselbund_liegt_auch_der_neue_code_in_der_datei() {
+        let (folder, store) = (TestFolder::new(), Fake::default());
+        store.set_broken(true);
+        let (old, backups) = filled(folder.path(), &store).await;
+        let (new, _) = change_secret(folder.path(), &store, &old, None, &backups).await.unwrap();
+        assert_eq!(place(folder.path()), Place::File);
+        assert_eq!(opened(folder.path(), &backups, &old).await, [false; 4]);
+        assert!(secret_of(prepare(folder.path(), &store, &backups).await.unwrap()) == new);
+    }
+
+    /// Im WAL-Modus braucht SQLite zum Öffnen Hilfsdateien daneben, und die lassen sich hier nicht anlegen.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn zaehlt_sicherungen_die_sich_nur_lesen_lassen() {
+        use std::os::unix::fs::PermissionsExt;
+        let folder = TestFolder::new();
+        let (old, new) = (Secret::random().unwrap(), Secret::random().unwrap());
+        let backup = folder.path().join("Backups").join("klarwert-2026-12-01T08-00-00-000Z.db");
+        let within = |mode| fs::set_permissions(backup.parent().unwrap(), fs::Permissions::from_mode(mode)).unwrap();
+        fs::create_dir(backup.parent().unwrap()).unwrap();
+        database_file::tests::encrypted_database(&backup, &old, "stand").await;
+        within(0o555);
+        let left = change_backups(std::slice::from_ref(&backup), &old, &new).await;
+        within(0o755);
+        assert_eq!(left, 1);
+        assert_eq!(change_backups(std::slice::from_ref(&backup), &old, &new).await, 0);
+        assert_eq!(change_backups(std::slice::from_ref(&backup), &old, &new).await, 0);
+        assert!(opens(&backup, &new).await);
     }
 }

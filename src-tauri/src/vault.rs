@@ -108,7 +108,11 @@ fn change(path: &Path, secret: &Secret, change: impl FnOnce(&mut Entries)) -> Re
     let _turn = TURN.lock().map_err(|e| e.to_string())?;
     let mut entries = match load(path, secret)? {
         Some(entries) => entries,
-        None => set_aside(path)?,
+        None => {
+            // Mitten im Wechsel des Codes gehört die Datei noch zum alten. Der nächste Start stellt sie um.
+            path.parent().map_or(Ok(()), protection::no_open_change)?;
+            set_aside(path)?
+        }
     };
     change(&mut entries);
     store(path, secret, &entries)
@@ -396,5 +400,17 @@ mod tests {
             assert!(load(&path, &old).unwrap().is_none());
             assert_eq!(load(&path, &new).unwrap().unwrap()[SYNC], "zugang");
         }
+    }
+
+    /// Dann gehört die Datei noch zum alten Code. Beiseite gelegt fände sie der nächste Start nicht mehr.
+    #[test]
+    fn mitten_im_wechsel_weicht_die_datei_keiner_neuen() {
+        let folder = TestFolder::new();
+        let path = folder.path().join(FILE);
+        let (old, new) = (Secret::random().unwrap(), Secret::random().unwrap());
+        change(&path, &old, |e| drop(e.insert(SYNC.to_string(), "zugang".to_string()))).unwrap();
+        fs::write(folder.path().join("codewechsel.tresor"), "").unwrap();
+        assert!(change(&path, &new, Entries::clear).is_err());
+        assert_eq!(load(&path, &old).unwrap().unwrap()[SYNC], "zugang");
     }
 }
