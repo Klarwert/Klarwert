@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -85,6 +85,16 @@ describe("Release-Ablauf", () => {
     expect(jobs.build).toContain("npm ci");
     expect(jobs.build).not.toMatch(/permissions:|secrets\.|environment:/);
     expect(release).toMatch(/\npermissions:\n {2}contents: read\n/);
+  });
+
+  it("legt nie aus Versehen einen neuen Schlüssel an, wenn die Datei fehlt", () => {
+    const config = path.join(root, "src-tauri/tauri.conf.json");
+    const before = readFileSync(config, "utf8");
+    const run = spawnSync(process.execPath, [path.join(root, "scripts/update-key.mjs")], { env: { ...process.env, HOME: folder, USERPROFILE: folder }, input: "", encoding: "utf8" });
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain("klarwert-mit-passwort.key");
+    expect(run.stdout).not.toContain("Neues Passwort");
+    expect(readFileSync(config, "utf8")).toBe(before);
   });
 
   // Daran scheiterte der erste Probelauf: In der Bash fehlt OpenSSL unter Windows ein Teil von Perl, und neben den Paketen lagen fremde Programme.

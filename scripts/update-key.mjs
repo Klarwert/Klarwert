@@ -2,9 +2,9 @@
 /**
  * Der Schlüssel, mit dem Releases unterschrieben werden. Klarwert installiert nur Updates, die dazu passen.
  *
- * Gibt es die Schlüsseldatei schon, legt das Skript sie mit Passwort bei GitHub ab: in der Umgebung `release`, an die
- * nur der Schritt zum Unterschreiben kommt, und der erst nach einer Freigabe. Gibt es sie noch nicht, legt es ein neues
- * Paar an und trägt den öffentlichen Teil in `tauri.conf.json` ein.
+ * Das Skript legt die Schlüsseldatei mit Passwort bei GitHub ab: in der Umgebung `release`, an die nur der Schritt zum
+ * Unterschreiben kommt, und der erst nach einer Freigabe. Nur wenn du ausdrücklich eine Datei nennst, die es noch nicht
+ * gibt, legt es ein neues Paar an und trägt den öffentlichen Teil in `tauri.conf.json` ein.
  *
  * Geht der geheime Teil oder das Passwort verloren, kann niemand mehr ein Update für schon installierte Versionen
  * ausliefern.
@@ -22,7 +22,11 @@ import { changePassword, isKeyFor } from "./minisign.mjs";
 const REPO = "Klarwert/Klarwert";
 const root = path.resolve(import.meta.dirname, "..");
 const configFile = path.join(root, "src-tauri/tauri.conf.json");
-const keyFile = path.resolve(process.argv[2] ?? path.join(homedir(), ".tauri/klarwert.key"));
+const withPassword = (file) => file.replace(/(\.key)?$/, "-mit-passwort.key");
+const given = process.argv[2] && path.resolve(process.argv[2]);
+const usual = path.join(homedir(), ".tauri/klarwert.key");
+// Die Datei ohne Passwort darf weg sein, sobald es die mit Passwort gibt.
+const keyFile = given || (existsSync(withPassword(usual)) ? withPassword(usual) : usual);
 
 const stop = (message) => {
   console.error(message);
@@ -49,6 +53,8 @@ async function newPassword() {
 const config = JSON.parse(readFileSync(configFile, "utf8"));
 
 if (!existsSync(keyFile)) {
+  // Ein neues Paar aus Versehen: Installierte Versionen nähmen kein Update mehr an.
+  if (!given) stop(`Hier liegt kein Schlüssel. Hol die Datei aus deinem Passwortmanager und leg sie dorthin: ${withPassword(usual)}`);
   const password = await newPassword();
   mkdirSync(path.dirname(keyFile), { recursive: true });
   // Tauri nimmt das Passwort nur als Argument, dort könnte es jedes Programm lesen. Deshalb kommt es erst danach dazu.
@@ -88,7 +94,7 @@ let key = readFileSync(file, "utf8").trim();
 let password;
 if (opens(key, "")) {
   // Die alte Datei bleibt, bis die neue sicher liegt.
-  file = keyFile.replace(/(\.key)?$/, "-mit-passwort.key");
+  file = withPassword(keyFile);
   if (existsSync(file)) key = readFileSync(file, "utf8").trim();
   else {
     password = await newPassword();
