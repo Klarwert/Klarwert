@@ -1,4 +1,4 @@
--- klarwert - migration 011: community-datenbanken (händler-db & bankformat-templates)
+-- thesarium - migration 011: community-datenbanken (händler-db & bankformat-templates)
 
 create table if not exists merchants (
   id integer primary key

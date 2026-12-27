@@ -10,7 +10,7 @@
     "unreviewed": "Unreviewed",
     "transfers": "Transfers",
     "savings": "Saved",
-    "info": "Uncategorised: Klarwert could not assign the transaction.\n\nUnreviewed: Klarwert assigned it, but you have not confirmed it yet.\n\nTransfers: money between your own accounts. It counts neither as income nor as spending.\n\nSaved: money you have put aside or invested.",
+    "info": "Uncategorised: Thesarium could not assign the transaction.\n\nUnreviewed: Thesarium assigned it, but you have not confirmed it yet.\n\nTransfers: money between your own accounts. It counts neither as income nor as spending.\n\nSaved: money you have put aside or invested.",
     "depot_one": "Show one portfolio booking",
     "depot_other": "Show {{count}} portfolio bookings"
   },

@@ -22,7 +22,7 @@ export interface TransactionScope {
   savingPurposeId?: number | null;
   /** Nur Umbuchungen, die noch bestätigt werden wollen */
   suggestedTransfers?: boolean;
-  /** Seit diesem Zeitpunkt (UTC) in Klarwert */
+  /** Seit diesem Zeitpunkt (UTC) in Thesarium */
   addedSince?: string;
   contractId?: number;
   recurringPaymentId?: number;

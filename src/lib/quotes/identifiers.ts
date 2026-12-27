@@ -1,5 +1,5 @@
 /**
- * Die ISIN ist in Klarwert der Schlüssel eines Wertpapiers. Sie benennt Aktien, ETFs, Fonds, Anleihen,
+ * Die ISIN ist in Thesarium der Schlüssel eines Wertpapiers. Sie benennt Aktien, ETFs, Fonds, Anleihen,
  * Zertifikate und Optionsscheine weltweit eindeutig, aber nicht den Börsenplatz: Den nennt erst das
  * Kurssymbol. Kryptowährungen und Indizes haben keine ISIN, bei ihnen steht das Kürzel an ihrer Stelle.
  */

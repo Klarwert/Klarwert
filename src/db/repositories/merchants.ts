@@ -99,7 +99,7 @@ export async function updateMerchant(
  * Bearbeitet einen Händler unabhängig von seiner Herkunft (kuratiert oder eigen) – kuratierte
  * Händler waren bisher gesperrt, jetzt erzeugt eine Bearbeitung eine lokale Überschreibung
  * (`is_modified = 1`), das Original bleibt für künftige "Regel-Update prüfen"-Diffs erhalten
- * (siehe klarwert-haendler-regel-konzept-v2.md, Abschnitt 3).
+ * (siehe thesarium-haendler-regel-konzept-v2.md, Abschnitt 3).
  */
 export async function updateMerchantContent(
   id: number,
@@ -265,7 +265,7 @@ export async function getCategorizationLogForTransaction(
 
 /**
  * Aktuell unterstützte Formversion von `dist/haendler.json` im Community-Rules-Repo
- * (https://github.com/Klarwert/Klarwert-Community-Rules). Bei einer inkompatiblen künftigen Änderung
+ * (https://github.com/Thesarium/Thesarium-Community-Rules). Bei einer inkompatiblen künftigen Änderung
  * dieser Form wird der Wert dort erhöht - `parseMerchantDataRelease()` lehnt dann eine unbekannte
  * Version kontrolliert ab, statt eine möglicherweise anders strukturierte Datei blind zu verarbeiten.
  */
@@ -343,7 +343,7 @@ export function parseMerchantDataRelease(raw: unknown): MerchantDataRelease {
   if (parsed.data.schema_version !== MERCHANT_RELEASE_SCHEMA_VERSION) {
     throw new Error(
       `Diese Datei nutzt Schema-Version ${parsed.data.schema_version}, diese App-Version unterstützt nur ` +
-        `Version ${MERCHANT_RELEASE_SCHEMA_VERSION}. Bitte Klarwert aktualisieren.`,
+        `Version ${MERCHANT_RELEASE_SCHEMA_VERSION}. Bitte Thesarium aktualisieren.`,
     );
   }
   return parsed.data;

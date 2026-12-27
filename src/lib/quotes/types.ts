@@ -16,7 +16,7 @@ export interface QuoteRequest {
   isin: string;
   /** Bereits bekanntes Kurssymbol, erspart die Suche */
   symbol: string | null;
-  /** Gewünschte Währung. Klarwert rechnet nicht um, Kurse in anderer Währung werden verworfen. */
+  /** Gewünschte Währung. Thesarium rechnet nicht um, Kurse in anderer Währung werden verworfen. */
   currency: string;
 }
 
@@ -46,7 +46,7 @@ export interface QuoteSeries {
   sector: Sector | null;
   /** Börsenzeit des neuesten Kurses als ISO-Zeitstempel */
   quotedAt: string | null;
-  /** Notlösung, weil die Suche unterbrochen war. Beim nächsten Abruf sucht Klarwert noch einmal. */
+  /** Notlösung, weil die Suche unterbrochen war. Beim nächsten Abruf sucht Thesarium noch einmal. */
   isProvisional?: boolean;
 }
 
@@ -59,7 +59,7 @@ export interface SecurityMatch {
   assetClass: AssetClass;
 }
 
-/** 'not_found': kein passendes Listing. 'unavailable': Dienst antwortet nicht. 'throttled': Er bremst, Klarwert macht später weiter. */
+/** 'not_found': kein passendes Listing. 'unavailable': Dienst antwortet nicht. 'throttled': Er bremst, Thesarium macht später weiter. */
 export type QuoteFailure = "not_found" | "unavailable" | "throttled";
 
 export class QuoteError extends Error {

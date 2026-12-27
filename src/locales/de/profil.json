@@ -15,7 +15,7 @@
     },
     "birthYear": "Geburtsjahr",
     "aliases": "Auch bekannt als",
-    "aliasHint": "Trag alle Schreibweisen ein, die auf Kontoauszügen vorkommen, zum Beispiel „Vogel, Anna“ oder den Geburtsnamen. Dann erkennt Klarwert Überweisungen an dich selbst.\n\nDie Zahl zeigt, in wie vielen Buchungen der Name steht.",
+    "aliasHint": "Trag alle Schreibweisen ein, die auf Kontoauszügen vorkommen, zum Beispiel „Vogel, Anna“ oder den Geburtsnamen. Dann erkennt Thesarium Überweisungen an dich selbst.\n\nDie Zahl zeigt, in wie vielen Buchungen der Name steht.",
     "remove": "Person entfernt",
     "ownerMatrix": "Wem gehört welches Konto?",
     "showHidden": "Auch ausgeblendete anzeigen",
@@ -41,7 +41,7 @@
     "matches_zero": "Noch in keiner Buchung gefunden. Vielleicht steht der Name auf dem Kontoauszug anders da.",
     "matches_one": "In einer Buchung erkannt",
     "matches_other": "In {{count}} Buchungen erkannt",
-    "fullNameMissing": "Trag hier auch Vor- und Nachnamen ein, so wie sie auf dem Kontoauszug stehen. Sonst hält Klarwert Überweisungen an dich selbst für Ausgaben."
+    "fullNameMissing": "Trag hier auch Vor- und Nachnamen ein, so wie sie auf dem Kontoauszug stehen. Sonst hält Thesarium Überweisungen an dich selbst für Ausgaben."
   },
   "settingsCategories": {
     "notifications": "Benachrichtigungen",
@@ -127,9 +127,9 @@
     "exportCsvSuccess": "Gespeichert unter {{path}}",
     "hint": "Auf Wunsch mit eigenem Passwort geschützt.",
     "restoreTitle": "Backup wiederherstellen?",
-    "restoreText": "Das Backup vom {{date}} enthält {{count}} Buchungen. Es ersetzt alle jetzigen Daten. Vorher legt Klarwert eine Kopie der jetzigen Daten an.",
+    "restoreText": "Das Backup vom {{date}} enthält {{count}} Buchungen. Es ersetzt alle jetzigen Daten. Vorher legt Thesarium eine Kopie der jetzigen Daten an.",
     "restoreConfirm": "Wiederherstellen",
-    "jsonFile": "Klarwert-Backup",
+    "jsonFile": "Thesarium-Backup",
     "password": "Passwort",
     "passwordOptional": "Passwort (freiwillig)",
     "passwordRepeat": "Passwort wiederholen",
@@ -140,10 +140,10 @@
     "saveEncrypted": "Geschützt speichern",
     "saveOpen": "Ohne Passwort speichern",
     "dbPath": "Speicherort deiner Daten",
-    "dbPathHint": "Hier liegt die verschlüsselte Datenbank. Ändere oder verschiebe dort nichts, solange Klarwert läuft."
+    "dbPathHint": "Hier liegt die verschlüsselte Datenbank. Ändere oder verschiebe dort nichts, solange Thesarium läuft."
   },
   "danger": {
-    "title": "Klarwert auf diesem Gerät",
+    "title": "Thesarium auf diesem Gerät",
     "description": "Von vorn anfangen, die App entfernen oder alles löschen.",
     "button": "Auswählen"
   },
@@ -151,8 +151,8 @@
   "bankTemplates": "Bankformate",
   "communityData": {
     "title": "Händler und Bankformate der Community",
-    "description": "Hilft Klarwert, Buchungen und Kontoauszüge zu erkennen. Von dir wird dabei nichts übertragen.",
-    "known": "Zurzeit kennt Klarwert {{number}} Händler."
+    "description": "Hilft Thesarium, Buchungen und Kontoauszüge zu erkennen. Von dir wird dabei nichts übertragen.",
+    "known": "Zurzeit kennt Thesarium {{number}} Händler."
   },
   "quotes": {
     "title": "Wertpapierkurse",
@@ -190,7 +190,7 @@
       "titleEditCopy": "Vorlage als Kopie bearbeiten",
       "titleEdit": "Bank-Vorlage bearbeiten",
       "titleNew": "Neue Bank-Vorlage",
-      "descBuiltin": "Diese Vorlage ist in Klarwert mitgeliefert und kann nicht direkt verändert werden. Deine Änderungen werden als eigene Kopie gespeichert.",
+      "descBuiltin": "Diese Vorlage ist in Thesarium mitgeliefert und kann nicht direkt verändert werden. Deine Änderungen werden als eigene Kopie gespeichert.",
       "descCustom": "Trage ein, wie die Spalten in der CSV-Datei deiner Bank heißen, und ordne jeder Spalte eine Bedeutung zu.",
       "copySuffix": "(Kopie)",
       "nameLabel": "Name der Vorlage",
@@ -243,7 +243,7 @@
   },
   "quoteSettings": {
     "privacyTitle": "Kurse automatisch laden?",
-    "privacyNote": "Klarwert lädt sie nach dem Zeitplan oben, höchstens alle vier Stunden, und speichert sie auf deinem Gerät.",
+    "privacyNote": "Thesarium lädt sie nach dem Zeitplan oben, höchstens alle vier Stunden, und speichert sie auf deinem Gerät.",
     "acceptAndEnable": "Einschalten",
     "cancel": "Abbrechen",
     "title": "Kurse automatisch laden",
@@ -257,7 +257,7 @@
       "yahoo": {
         "label": "Yahoo Finance",
         "description": "Kostenlos und ohne Anmeldung. Yahoo bietet dafür keine offizielle Schnittstelle an und sieht automatische Abrufe in seinen Nutzungsbedingungen nicht vor. Der Abruf kann ausfallen.",
-        "privacyNote": "Yahoo erfährt deine IP-Adresse und welche Wertpapiere du hältst, aber keine Stückzahlen, Beträge oder Kontodaten. Findet Yahoo zu einer ISIN keinen Kurs in Euro, schlägt Klarwert das Kurssymbol im offenen Verzeichnis OpenFIGI nach. Dorthin geht nur die ISIN oder WKN."
+        "privacyNote": "Yahoo erfährt deine IP-Adresse und welche Wertpapiere du hältst, aber keine Stückzahlen, Beträge oder Kontodaten. Findet Yahoo zu einer ISIN keinen Kurs in Euro, schlägt Thesarium das Kurssymbol im offenen Verzeichnis OpenFIGI nach. Dorthin geht nur die ISIN oder WKN."
       },
       "alpaca": {
         "label": "Alpaca Markets",
@@ -269,21 +269,21 @@
   },
   "updateChecker": {
     "autoCheckLabel": "Updates von selbst suchen",
-    "autoCheckHint": "Fragt GitHub beim Start nach neuen Versionen und holt einmal pro Woche neue Händler und Bankformate. Über dich wird dabei nichts übertragen. Eine neue Version installiert Klarwert erst, wenn du zustimmst.",
+    "autoCheckHint": "Fragt GitHub beim Start nach neuen Versionen und holt einmal pro Woche neue Händler und Bankformate. Über dich wird dabei nichts übertragen. Eine neue Version installiert Thesarium erst, wenn du zustimmst.",
     "checkButton": "Suchen",
     "checkUnavailable": "Update-Prüfung aktuell nicht möglich (z. B. kein Internet).",
     "upToDate": "Du hast die neueste Version.",
     "versionAvailable": "Version {{version}} ist verfügbar.",
     "title": "Updates",
-    "app": "Klarwert {{version}}",
-    "appHint": "Klarwert lädt neue Versionen auf Knopfdruck, prüft sie und startet neu. Deine Daten bleiben.",
+    "app": "Thesarium {{version}}",
+    "appHint": "Thesarium lädt neue Versionen auf Knopfdruck, prüft sie und startet neu. Deine Daten bleiben.",
     "checking": "Sucht …",
     "installing": "Wird aktualisiert …"
   },
   "more": "Erweitert",
   "settingsHints": {
     "privacy_mode": "Zum Beispiel unterwegs oder beim Teilen des Bildschirms.",
-    "currency": "Ändert nur das Zeichen. Klarwert rechnet nichts um.",
+    "currency": "Ändert nur das Zeichen. Thesarium rechnet nichts um.",
     "import_reminder_days": "So lange nach der letzten Buchung eines Kontos.",
     "kirchensteuer_aktiv": "Für die Steuer auf Dividenden und Gewinne im Depot und in den Rechnern."
   },
@@ -300,9 +300,9 @@
     "never": "Noch keine Sicherung vorhanden",
     "now": "Jetzt sichern",
     "done": "Gesichert und geprüft",
-    "keepInfo": "Klarwert behält die letzten zehn Sicherungen und dazu ein Jahr lang eine aus jedem Monat. Vor jedem Update und jeder Wiederherstellung kommt eine dazu.",
+    "keepInfo": "Thesarium behält die letzten zehn Sicherungen und dazu ein Jahr lang eine aus jedem Monat. Vor jedem Update und jeder Wiederherstellung kommt eine dazu.",
     "folder": "Zweite Kopie in einem eigenen Ordner",
-    "folderHint": "Schützt dich, wenn der Rechner kaputtgeht. Klarwert verschlüsselt die Kopie auf diesem Gerät. Liegt der Ordner in deiner Cloud, lädt dein Cloud-Dienst sie danach hoch.",
+    "folderHint": "Schützt dich, wenn der Rechner kaputtgeht. Thesarium verschlüsselt die Kopie auf diesem Gerät. Liegt der Ordner in deiner Cloud, lädt dein Cloud-Dienst sie danach hoch.",
     "folderChoose": "Ordner wählen",
     "folderChange": "Ändern",
     "folderForget": "Nicht mehr nutzen",
@@ -320,9 +320,9 @@
   },
   "transfers": {
     "title": "Umbuchungen erkennen",
-    "text": "Verschiebst du Geld zwischen deinen Konten, ist das keine Ausgabe. Am sichersten erkennt Klarwert das an der IBAN.",
-    "candidates_one": "Ein Konto auf deinen Namen fehlt noch in Klarwert",
-    "candidates_other": "{{count}} Konten auf deinen Namen fehlen noch in Klarwert",
+    "text": "Verschiebst du Geld zwischen deinen Konten, ist das keine Ausgabe. Am sichersten erkennt Thesarium das an der IBAN.",
+    "candidates_one": "Ein Konto auf deinen Namen fehlt noch in Thesarium",
+    "candidates_other": "{{count}} Konten auf deinen Namen fehlen noch in Thesarium",
     "show": "Ansehen",
     "ibanPlaceholder": "IBAN eintragen",
     "ibanWrong": "Diese IBAN stimmt nicht. Prüfe sie auf Zahlendreher.",

@@ -13,6 +13,13 @@ describe("verschlüsselte Backups", () => {
     await expect(decryptBackup(file, "falsch")).rejects.toThrow("Passwort");
   });
 
+  it("aus der Zeit vor dem neuen Namen gehen weiter auf", async () => {
+    const old = (await encryptBackup(json, "passwort1")).replace("thesarium-backup-encrypted", "klarwert-backup-encrypted");
+    expect(old).toContain("klarwert");
+    expect(isEncryptedBackup(old)).toBe(true);
+    expect(await decryptBackup(old, "passwort1")).toBe(json);
+  });
+
   it("fallen auf, wenn jemand die Datei verändert", async () => {
     const file = JSON.parse(await encryptBackup(json, "passwort1")) as { data: string; iterations: number };
     const swapped = file.data[50] === "A" ? "B" : "A";

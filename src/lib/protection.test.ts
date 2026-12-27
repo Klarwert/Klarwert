@@ -10,6 +10,6 @@ it("findet den Code in der gespeicherten Datei, in beiden Sprachen", () => {
 });
 
 it("findet ihn auch klein geschrieben und zwischen anderem Text", () => {
-  expect(findRecoveryCode(`Notiz: ${CODE.toLowerCase()} (Klarwert)`)).toBe(CODE);
+  expect(findRecoveryCode(`Notiz: ${CODE.toLowerCase()} (Thesarium)`)).toBe(CODE);
   expect(findRecoveryCode("DE89 3704 0044 0532 0130 00")).toBeNull();
 });

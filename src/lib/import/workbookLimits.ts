@@ -1,6 +1,6 @@
 import { strFromU8, unzipSync } from "fflate";
 
-/** Die Datei ist zu groß oder täuscht eine Größe vor, an der sich Klarwert verschlucken würde. */
+/** Die Datei ist zu groß oder täuscht eine Größe vor, an der sich Thesarium verschlucken würde. */
 export class FileTooLargeError extends Error {
   constructor() {
     super("Die Datei ist zu groß.");

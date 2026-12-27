@@ -58,7 +58,7 @@ describe("Enable Banking", () => {
 
   it("erklärt eine leere Kontenliste mit der fehlenden Verknüpfung und gibt die Sitzung zurück", async () => {
     const requests = serve(({ method }) => (method === "POST" ? { body: { session_id: "s1", accounts: [], access: { valid_until: "2027-06-01T00:00:00Z" } } } : { body: {} }));
-    expect(await codeOf(new EnableBankingClient().finishLogin("https://localhost/klarwert/callback?state=s&code=c", "s"))).toBe("accounts_not_linked");
+    expect(await codeOf(new EnableBankingClient().finishLogin("https://localhost/thesarium/callback?state=s&code=c", "s"))).toBe("accounts_not_linked");
     expect(requests.map((r) => r.method)).toEqual(["POST", "DELETE"]);
   });
 
@@ -76,7 +76,7 @@ describe("Enable Banking", () => {
     expect(consentDays({ ...bank, maximum_consent_validity: null })).toEqual([90, 30]);
 
     const requests = serve(() => ({ body: { url: "https://auth.enablebanking.com/ais/start" } }));
-    for (const days of [undefined, 30, 999]) await new EnableBankingClient().startLogin(bank, "https://localhost/klarwert/callback", days);
+    for (const days of [undefined, 30, 999]) await new EnableBankingClient().startLogin(bank, "https://localhost/thesarium/callback", days);
     const granted = requests.map(({ body }) => (Date.parse((JSON.parse(body!) as { access: { valid_until: string } }).access.valid_until) - Date.now()) / 86_400_000);
     expect(granted.map(Math.round)).toEqual([180, 30, 180]);
     expect(Math.max(...granted)).toBeLessThan(180);
@@ -88,9 +88,9 @@ describe("Enable Banking", () => {
   });
 
   it("akzeptiert nur den Code zur eigenen Anmeldung", () => {
-    expect(readLoginCode("https://localhost/klarwert/callback?code=abc&state=s1", "s1")).toBe("abc");
-    expect(() => readLoginCode("https://localhost/klarwert/callback?code=abc&state=fremd", "s1")).toThrow(SyncError);
-    expect(() => readLoginCode("https://localhost/klarwert/callback?error=access_denied", "s1")).toThrow("login_cancelled");
+    expect(readLoginCode("https://localhost/thesarium/callback?code=abc&state=s1", "s1")).toBe("abc");
+    expect(() => readLoginCode("https://localhost/thesarium/callback?code=abc&state=fremd", "s1")).toThrow(SyncError);
+    expect(() => readLoginCode("https://localhost/thesarium/callback?error=access_denied", "s1")).toThrow("login_cancelled");
   });
 
   it("holt alle Seiten, auch nach einer leeren, und verwirft vorgemerkte Buchungen", async () => {
@@ -268,7 +268,7 @@ describe("Fehlertexte", () => {
     const cli = (exit_code: number, stdout: string) => messageOf(Promise.resolve().then(() => parseCliOutput({ exit_code, stdout, stderr: LEAK })));
     expect(await cli(1, LEAK)).toBe("not_installed: Exit 1");
     expect(await cli(30, JSON.stringify({ error: { code: "backend", message: LEAK } }))).toBe("bank_unavailable: Exit 30 backend");
-    const redirect = `https://localhost/klarwert/callback?error=server_error&error_description=${encodeURIComponent(LEAK)}`;
+    const redirect = `https://localhost/thesarium/callback?error=server_error&error_description=${encodeURIComponent(LEAK)}`;
     expect(await messageOf(Promise.resolve().then(() => readLoginCode(redirect, "s")))).toBe("login_failed: Bank: server_error");
   });
 });

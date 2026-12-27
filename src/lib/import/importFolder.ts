@@ -5,7 +5,7 @@ import { getSetting } from "@/db/repositories/settings";
 import { importAndRecord } from "@/lib/import/autoImport";
 
 /**
- * Schaut in einem Ordner nach neuen Kontoauszügen. Klarwert liest dort nur, die Dateien bleiben
+ * Schaut in einem Ordner nach neuen Kontoauszügen. Thesarium liest dort nur, die Dateien bleiben
  * unverändert liegen. Beim Ordner „Downloads“ erlaubt die App sich selbst nur CSV- und Excel-Dateien
  * (siehe src-tauri/capabilities/default.json).
  */
@@ -30,11 +30,11 @@ export interface ScanResult {
 }
 
 export async function getImportFolderPath(folder: WatchedFolder): Promise<string> {
-  return folder === "downloads" ? downloadDir() : join(await documentDir(), "Klarwert", "Import");
+  return folder === "downloads" ? downloadDir() : join(await documentDir(), "Thesarium", "Import");
 }
 
 export async function ensureImportFolder(): Promise<string> {
-  const dir = await getImportFolderPath("klarwert");
+  const dir = await getImportFolderPath("own");
   if (!(await exists(dir))) await mkdir(dir, { recursive: true });
   return dir;
 }
@@ -50,7 +50,7 @@ async function listFiles(folder: WatchedFolder): Promise<FoundFile[]> {
   for (const entry of await readDir(dir)) {
     // Im eigenen Ordner lohnt sich bei PDFs eine Erklärung, unter Downloads liegen sie aus anderen Gründen.
     if (!entry.isFile || entry.name.startsWith(".")) continue;
-    if (!IMPORTABLE.test(entry.name) && !(folder === "klarwert" && /\.pdf$/i.test(entry.name))) continue;
+    if (!IMPORTABLE.test(entry.name) && !(folder === "own" && /\.pdf$/i.test(entry.name))) continue;
     const path = await join(dir, entry.name);
     try {
       const info = await stat(path);
@@ -87,7 +87,7 @@ async function scan(now: number): Promise<ScanResult> {
   const known = await getKnownImportFiles();
   const files = (await listFiles(folder))
     .filter((f) => !known.has(importFileKey(f)) && now - f.modifiedMs > SETTLE_MS)
-    .filter((f) => folder === "klarwert" || now - f.modifiedMs < MAX_AGE_DAYS * DAY_MS)
+    .filter((f) => folder === "own" || now - f.modifiedMs < MAX_AGE_DAYS * DAY_MS)
     // Ältere zuerst, damit der Kontostand am Ende aus dem neuesten Auszug stammt.
     .sort((a, b) => a.modifiedMs - b.modifiedMs);
 

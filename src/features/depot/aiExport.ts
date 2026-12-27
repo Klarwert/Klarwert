@@ -10,7 +10,7 @@ import { annualized, type PortfolioReport } from "@/lib/portfolio/report";
 import { useSettingsStore } from "@/stores/settingsStore";
 
 /**
- * Beschreibt das Depot als Text, den der Nutzer selbst in eine KI einfügt. Klarwert verschickt nichts.
+ * Beschreibt das Depot als Text, den der Nutzer selbst in eine KI einfügt. Thesarium verschickt nichts.
  * Namen von Personen, Konten und Depots kommen nicht vor, Beträge und Stückzahlen nur auf Wunsch.
  */
 

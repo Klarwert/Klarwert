@@ -9,10 +9,10 @@ use tauri::{command, AppHandle, Runtime, State};
 
 use crate::{DbInstances, DbPool, Error, LastInsertId, Migrations};
 
-/// Klarwert (angepasst): Es gibt genau eine Datenbank. Andere Dateien lassen sich nicht öffnen.
-const KLARWERT_DB: &str = "sqlite:klarwert.db";
+/// Thesarium (angepasst): Es gibt genau eine Datenbank. Andere Dateien lassen sich nicht öffnen.
+const THESARIUM_DB: &str = "sqlite:thesarium.db";
 
-/// Klarwert (angepasst): Diese Befehle könnten Dateien an beliebigen Orten anlegen oder die
+/// Thesarium (angepasst): Diese Befehle könnten Dateien an beliebigen Orten anlegen oder die
 /// Verschlüsselung ändern. Die Oberfläche braucht keinen davon.
 const BLOCKED: [&str; 5] = ["attach", "vacuum", "rekey", "sqlcipher_export", "load_extension"];
 
@@ -33,10 +33,10 @@ pub(crate) async fn load<R: Runtime>(
     migrations: State<'_, Migrations>,
     db: String,
 ) -> Result<String, crate::Error> {
-    if db != KLARWERT_DB {
+    if db != THESARIUM_DB {
         return Err(Error::InvalidDbUrl(db));
     }
-    // Klarwert (angepasst): Nach einem Neuladen der Oberfläche ist die alte Verbindung noch offen,
+    // Thesarium (angepasst): Nach einem Neuladen der Oberfläche ist die alte Verbindung noch offen,
     // womöglich mitten in einer Transaktion.
     crate::close_all(&app).await;
     let pool = DbPool::connect(&db, &app).await?;

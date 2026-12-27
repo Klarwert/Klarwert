@@ -22,20 +22,22 @@ use crate::database_file::{self, encrypt_in_place, is_readable, kind, opens, res
 use crate::ensure_main_window;
 use crate::fints;
 use crate::keychain;
+use crate::removal;
 use crate::secret::{Sealed, Secret};
+use crate::umzug;
 use crate::vault;
 
 const FILE: &str = "schutz.json";
 /// Solange der Wiederherstellungscode wechselt, steht hier das neue Geheimnis, lesbar nur mit dem alten.
-const CHANGE_FILE: &str = "codewechsel.tresor";
-const CHANGE_OPEN: &str = "Der letzte Wechsel des Wiederherstellungscodes ist noch nicht fertig. Starte Klarwert neu.";
+pub(crate) const CHANGE_FILE: &str = "codewechsel.tresor";
+const CHANGE_OPEN: &str = "Der letzte Wechsel des Wiederherstellungscodes ist noch nicht fertig. Starte Thesarium neu.";
 pub const KEYCHAIN_NAME: &str = "recovery-code";
 /// So lange darf das Öffnen einer Sicherung dauern.
 const BACKUP_TIMEOUT: Duration = Duration::from_secs(20);
 
 #[derive(Default)]
 pub struct Unlocked {
-    /// Das Geheimnis, solange Klarwert entsperrt ist
+    /// Das Geheimnis, solange Thesarium entsperrt ist
     secret: Mutex<Option<Secret>>,
     /// Lässt immer nur einen Vorgang an Schlüssel und Datei. Zwei gleichzeitige erste Starts legten sonst
     /// zwei Schlüssel an.
@@ -74,7 +76,7 @@ pub struct Status {
     state: &'static str,
     place: Place,
     detail: Option<String>,
-    /// Kennung des Schlüssels, solange Klarwert entsperrt ist
+    /// Kennung des Schlüssels, solange Thesarium entsperrt ist
     key_id: Option<String>,
 }
 
@@ -89,7 +91,10 @@ pub struct Keychain;
 
 impl Store for Keychain {
     fn read(&self) -> Result<Option<String>, String> {
-        keychain::read(KEYCHAIN_NAME)
+        match keychain::read(KEYCHAIN_NAME)? {
+            Some(code) => Ok(Some(code)),
+            None => umzug::take_key(KEYCHAIN_NAME),
+        }
     }
     fn write(&self, code: &str) -> Result<(), String> {
         keychain::write(KEYCHAIN_NAME, code)
@@ -242,7 +247,7 @@ fn start_over(folder: &Path, store: &dyn Store) -> Result<Secret, String> {
     let seconds = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
     let database = folder.join(DATABASE);
     if kind(&database)? != Kind::Missing {
-        fs::rename(&database, folder.join(format!("klarwert-unlesbar-{seconds}.db"))).map_err(|e| e.to_string())?;
+        fs::rename(&database, folder.join(format!("thesarium-unlesbar-{seconds}.db"))).map_err(|e| e.to_string())?;
     }
     database_file::remove_side_files(&database)?;
     database_file::remove_if_present(&folder.join(FILE))?;
@@ -271,9 +276,9 @@ fn change_password(folder: &Path, store: &dyn Store, secret: &Secret, password: 
 }
 
 /// Verschlüsselt die Sicherungen neu und liefert, wie viele beim alten Schlüssel geblieben sind.
-async fn change_backups(backups: &[PathBuf], old: &Secret, new: &Secret) -> usize {
+pub(crate) async fn change_backups(backups: &[PathBuf], old: &Secret, new: &Secret) -> usize {
     let mut left = 0;
-    // Muss eine Cloud die Dateien erst holen, wartet Klarwert nicht bei jeder einzelnen.
+    // Muss eine Cloud die Dateien erst holen, wartet Thesarium nicht bei jeder einzelnen.
     let mut unreachable: Option<&Path> = None;
     for backup in backups {
         if unreachable.is_some() && backup.parent() == unreachable {
@@ -367,8 +372,9 @@ async fn change_secret(
     }
 }
 
-/// Bringt einen unterbrochenen Wechsel zu Ende und liefert das Geheimnis, das danach gilt.
+/// Holt den Umzug vom alten Namen nach, bringt einen unterbrochenen Wechsel zu Ende und liefert das Geheimnis, das danach gilt.
 async fn finish_change(folder: &Path, store: &dyn Store, secret: Secret, password: Option<&str>, backups: &[PathBuf]) -> Result<Secret, String> {
+    umzug::take_over(folder, &secret, backups).await?;
     let path = folder.join(CHANGE_FILE);
     let text = match fs::read_to_string(&path) {
         Ok(text) => text,
@@ -416,7 +422,7 @@ fn current(app: &AppHandle) -> Result<Option<Secret>, String> {
 }
 
 pub fn required(app: &AppHandle) -> Result<Secret, String> {
-    current(app)?.ok_or_else(|| "Klarwert ist gesperrt".to_string())
+    current(app)?.ok_or_else(|| "Thesarium ist gesperrt".to_string())
 }
 
 fn set_current(app: &AppHandle, secret: Option<Secret>) -> Result<(), String> {
@@ -452,11 +458,15 @@ pub async fn protection_status(app: AppHandle, webview: tauri::Webview) -> Resul
     ensure_main_window(&webview)?;
     let state = app.state::<Unlocked>();
     let _turn = state.turn.lock().await;
+    umzug::check()?;
     let folder = config_folder(&app)?;
     let prepared = match current(&app)? {
         // Nach dem Neuladen der Oberfläche, zum Beispiel nach dem Zurückholen einer Sicherung
         Some(secret) => open_or_encrypt(&folder.join(DATABASE), kind(&folder.join(DATABASE))?, secret).await?,
-        None => prepare(&folder, &Keychain, &backups::list(&backups::folders(&app))).await?,
+        None => {
+            umzug::move_documents(removal::documents_path().as_deref(), &backups::folders(&app));
+            prepare(&folder, &Keychain, &backups::list(&backups::folders(&app))).await?
+        }
     };
     let (name, detail) = match prepared {
         Prepared::Ready(secret) => {
@@ -525,7 +535,7 @@ pub async fn protection_lock(app: AppHandle, webview: tauri::Webview) -> Result<
     let state = app.state::<Unlocked>();
     let _turn = state.turn.lock().await;
     if place(&config_folder(&app)?) != Place::Password {
-        return Err("Ohne Passwort lässt sich Klarwert nicht sperren".to_string());
+        return Err("Ohne Passwort lässt sich Thesarium nicht sperren".to_string());
     }
     lock(&app).await
 }
@@ -720,7 +730,7 @@ mod tests {
         fs::write(folder.path().join(DATABASE), [b"SQLite format 3\0".as_slice(), &[7u8; 5000]].concat()).unwrap();
         assert!(matches!(prepare(folder.path(), &store, &[]).await.unwrap(), Prepared::Unreadable(_, Some(_))));
         // Die unlesbare Datei bleibt liegen.
-        let kept = fs::read_dir(folder.path()).unwrap().flatten().any(|e| e.file_name().to_string_lossy().starts_with("klarwert-unlesbar-"));
+        let kept = fs::read_dir(folder.path()).unwrap().flatten().any(|e| e.file_name().to_string_lossy().starts_with("thesarium-unlesbar-"));
         assert!(kept);
     }
 
@@ -761,7 +771,7 @@ mod tests {
         let secret = secret_of(prepare(folder, store, &[]).await.unwrap());
         write_database(folder, Some(&secret)).await;
         write_private(&folder.join("zugaenge.tresor"), &secret.encrypt("{\"sync\":\"zugang\"}").unwrap()).unwrap();
-        let backups = ["2026-12-01", "2026-12-02"].map(|day| folder.join(format!("klarwert-{day}T08-00-00-000Z.db"))).to_vec();
+        let backups = ["2026-12-01", "2026-12-02"].map(|day| folder.join(format!("thesarium-{day}T08-00-00-000Z.db"))).to_vec();
         for backup in &backups {
             database_file::copy_consistent(&folder.join(DATABASE), &secret, backup).await.unwrap();
         }
@@ -851,7 +861,7 @@ mod tests {
         let (folder, store) = (TestFolder::new(), Fake::default());
         let (old, backups) = filled(folder.path(), &store).await;
         // Ein Ordner mit dem Namen der neuen Datei: So lässt sie sich nicht anlegen.
-        fs::create_dir(folder.path().join("klarwert.db.neu")).unwrap();
+        fs::create_dir(folder.path().join("thesarium.db.neu")).unwrap();
         assert!(change_secret(folder.path(), &store, &old, None, &backups).await.is_err());
         assert_eq!(opened(folder.path(), &backups, &old).await, [true; 4]);
         assert!(!folder.path().join(CHANGE_FILE).exists());
@@ -936,7 +946,7 @@ mod tests {
         use std::os::unix::fs::PermissionsExt;
         let folder = TestFolder::new();
         let (old, new) = (Secret::random().unwrap(), Secret::random().unwrap());
-        let backup = folder.path().join("Backups").join("klarwert-2026-12-01T08-00-00-000Z.db");
+        let backup = folder.path().join("Backups").join("thesarium-2026-12-01T08-00-00-000Z.db");
         let within = |mode| fs::set_permissions(backup.parent().unwrap(), fs::Permissions::from_mode(mode)).unwrap();
         fs::create_dir(backup.parent().unwrap()).unwrap();
         database_file::tests::encrypted_database(&backup, &old, "stand").await;

@@ -50,7 +50,7 @@ const STATUS_COLOR: Record<ContractStatus, string> = {
 const MONTHS: Record<ContractInterval, number> = { monthly: 1, quarterly: 3, yearly: 12, irregular: 1 };
 const perMonth = (c: { current_amount_cents: number; interval: ContractInterval }) => c.current_amount_cents / MONTHS[c.interval];
 const isRunning = (c: Contract) => c.status !== "paused" && c.status !== "suggested_ended";
-const SHOW_OWN_KEY = "klarwert.contracts.showOwnMoney";
+const SHOW_OWN_KEY = "thesarium.contracts.showOwnMoney";
 
 export function VertraegePage() {
   const { t } = useTranslation(["vertraege", "app"]);

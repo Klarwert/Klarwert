@@ -1,11 +1,11 @@
-//! Einziger Weg, auf dem Klarwert Bank- und Kursdaten abruft.
+//! Einziger Weg, auf dem Thesarium Bank- und Kursdaten abruft.
 //!
 //! Die Oberfläche darf nur Adressen aufrufen, die in `http_rules.json` stehen. Das ist nicht nur
 //! Ordnung, sondern Schutz: Der comdirect-Zugang kennt keinen reinen Lesemodus, mit demselben Token
 //! wären auch Überweisungen und Orders möglich. Solche Adressen fehlen in der Liste, deshalb kann
-//! Klarwert sie auch dann nicht aufrufen, wenn in der Oberfläche etwas schiefgeht.
+//! Thesarium sie auch dann nicht aufrufen, wenn in der Oberfläche etwas schiefgeht.
 //!
-//! Womit sich Klarwert anmeldet, setzt `auth.rs` ein. Eigene Anmeldedaten nimmt der Abruf nicht an.
+//! Womit sich Thesarium anmeldet, setzt `auth.rs` ein. Eigene Anmeldedaten nimmt der Abruf nicht an.
 
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -91,7 +91,7 @@ fn check_allowed(method: &str, url: &str) -> Result<Url, String> {
         Ok(parsed)
     } else {
         Err(format!(
-            "Klarwert darf diese Adresse nicht aufrufen: {method} {host}{}",
+            "Thesarium darf diese Adresse nicht aufrufen: {method} {host}{}",
             parsed.path()
         ))
     }
@@ -107,7 +107,7 @@ fn client() -> Result<&'static Client, String> {
             #[allow(deprecated)]
             let _ = rustls::crypto::ring::default_provider().install_default();
             Client::builder()
-                .user_agent("Klarwert")
+                .user_agent("Thesarium")
                 .redirect(redirect::Policy::none())
                 .connect_timeout(Duration::from_secs(15))
                 .timeout(Duration::from_secs(60))

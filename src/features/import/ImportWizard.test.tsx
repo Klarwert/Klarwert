@@ -74,7 +74,7 @@ describe("Import eines Kontoauszugs", () => {
   it("sagt bei falschen Dateien, was zu tun ist", async () => {
     open();
     choose("auszug.pdf", ["%PDF"]);
-    expect(await screen.findByRole("alert")).toHaveTextContent("Ein PDF kann Klarwert nicht lesen");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Ein PDF kann Thesarium nicht lesen");
     choose("depot.csv", ["Datum;Typ;ISIN;Stück;Kurs", "02.11.2026;Kauf;IE00B4L5Y983;1;100,00"]);
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("aus einem Depot"));
   });

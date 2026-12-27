@@ -1,4 +1,4 @@
--- klarwert – seed-daten (seed-data.md abschnitt 1, 2, 4; settings-defaults)
+-- thesarium – seed-daten (seed-data.md abschnitt 1, 2, 4; settings-defaults)
 
 -- abschnitt 1: template-kategorien (13 obergruppen)
 

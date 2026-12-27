@@ -1,4 +1,4 @@
-/** Wann Klarwert von selbst neue Daten holt. Eine verpasste Zeit gilt als fällig und wird nachgeholt. */
+/** Wann Thesarium von selbst neue Daten holt. Eine verpasste Zeit gilt als fällig und wird nachgeholt. */
 
 export const SYNC_INTERVALS = ["hours", "daily", "weekly", "off"] as const;
 export type SyncInterval = (typeof SYNC_INTERVALS)[number];

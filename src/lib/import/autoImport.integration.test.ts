@@ -43,7 +43,7 @@ const giro = (name: string, iban?: string) => createAsset({ name, kind: "account
 let counter = 0;
 const run = (text: string, name = "umsaetze.csv") => {
   counter += 1;
-  return importAndRecord(new File([text], name), { folder: "klarwert", name, size: text.length, modifiedMs: counter });
+  return importAndRecord(new File([text], name), { folder: "own", name, size: text.length, modifiedMs: counter });
 };
 const count = async (assetId: number) => (await (await getDb()).select<{ n: number }[]>("select count(*) as n from transactions where asset_id = $1", [assetId]))[0].n;
 
@@ -115,7 +115,7 @@ describe("Depotdatei ohne Rückfrage einlesen", () => {
     line({ transaction_id, date, category: "TRADING", type: "BUY", asset_class: "STOCK", name: "Apple", symbol: "US0378331005", shares: "2", price: "25.5", amount: "-51.00" });
   const file = (...rows: string[]) => [FIELDS.map((f) => `"${f}"`).join(","), ...rows].join("\n");
 
-  it("nur mit bekannten Buchungen, sonst fragt Klarwert und schlägt das bisherige Depot vor", async () => {
+  it("nur mit bekannten Buchungen, sonst fragt Thesarium und schlägt das bisherige Depot vor", async () => {
     const depotId = await createAsset({ name: "Depot", kind: "account", account_type: "depot", owner_ids: [] });
     const cashId = await giro("Verrechnung");
     const text = file(buy("t1", "2026-03-06"));
@@ -153,7 +153,7 @@ describe("Importordner", () => {
 
   it("wartet, bis eine Datei fertig geschrieben ist, und nimmt eine geänderte erneut", async () => {
     await giro("Alltag", IBAN);
-    await setSetting("import_watch", "klarwert");
+    await setSetting("import_watch", "own");
     add("umsaetze.csv", statement(MARCH, [IBAN]), 0);
     expect((await scanImportFolder(NOW + 1000)).imported).toHaveLength(0);
     expect((await scanImportFolder(NOW + 10_000)).imported).toHaveLength(1);

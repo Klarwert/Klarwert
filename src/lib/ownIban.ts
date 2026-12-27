@@ -1,6 +1,6 @@
 import type Database from "@tauri-apps/plugin-sql";
 
-/** Die IBAN der eigenen Konten: An ihr erkennt Klarwert Umbuchungen am sichersten. */
+/** Die IBAN der eigenen Konten: An ihr erkennt Thesarium Umbuchungen am sichersten. */
 
 const IBAN = /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?\b/g;
 

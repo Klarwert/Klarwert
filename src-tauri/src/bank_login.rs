@@ -1,8 +1,8 @@
 //! Anmeldung bei der Bank: im Browser des Nutzers oder ersatzweise in einem eigenen Fenster.
 //!
 //! Der Browser ist der übliche Weg. Er zeigt die Adresse der Seite, und der Passwortmanager des Nutzers hilft dort beim Erkennen
-//! falscher Seiten. Das Fenster ist privat (keine gespeicherten Cookies) und hat keinen Zugriff auf Klarwert-Befehle.
-//! Seine Zugangsdaten tippt der Nutzer auf der Seite von Enable Banking oder der Bank ein, Klarwert liest
+//! falscher Seiten. Das Fenster ist privat (keine gespeicherten Cookies) und hat keinen Zugriff auf Thesarium-Befehle.
+//! Seine Zugangsdaten tippt der Nutzer auf der Seite von Enable Banking oder der Bank ein, Thesarium liest
 //! am Ende nur die Rücksprungadresse mit dem einmaligen Code.
 
 use std::time::Duration;
@@ -158,9 +158,9 @@ mod tests {
 
     #[test]
     fn erkennt_nur_die_eigene_ruecksprungadresse() {
-        let redirect = Url::parse("https://localhost/klarwert/callback").unwrap();
-        let hit = Url::parse("https://localhost/klarwert/callback?code=1&state=2").unwrap();
-        let miss = Url::parse("https://localhost.example.org/klarwert/callback?code=1").unwrap();
+        let redirect = Url::parse("https://localhost/thesarium/callback").unwrap();
+        let hit = Url::parse("https://localhost/thesarium/callback?code=1&state=2").unwrap();
+        let miss = Url::parse("https://localhost.example.org/thesarium/callback?code=1").unwrap();
         assert!(is_redirect(&hit, &redirect));
         assert!(!is_redirect(&miss, &redirect));
     }

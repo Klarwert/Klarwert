@@ -106,7 +106,7 @@ pub async fn fints_open(
 pub enum Action {
     Method { id: String },
     Medium { id: String },
-    /// Ohne TAN fragt Klarwert nach, ob in der App der Bank schon freigegeben wurde.
+    /// Ohne TAN fragt Thesarium nach, ob in der App der Bank schon freigegeben wurde.
     Tan { tan: Option<String> },
     Read { task: Task },
 }

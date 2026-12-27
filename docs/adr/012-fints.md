@@ -7,17 +7,17 @@
 
 Enable Banking ist ein guter Weg, aber es steht ein Dienst dazwischen, und jeder Nutzer muss dort einen eigenen Zugang
 anlegen. FinTS (früher HBCI) führt direkt zur Bank. Banken lassen dort nur Programme zu, die bei der Deutschen
-Kreditwirtschaft registriert sind. Der Antrag für Klarwert ist gestellt, die Nummer steht noch aus.
+Kreditwirtschaft registriert sind. Der Antrag für Thesarium ist gestellt, die Nummer steht noch aus.
 
 [ADR-010](010-konten-synchronisierung.md) hatte FinTS verworfen, weil die Registrierung fehlte. Das ändert sich damit.
 
 ## Entscheidung
 
-- **Eigene, kleine Umsetzung in Rust** (`src-tauri/src/fints`) statt einer fremden Bibliothek: Klarwert braucht nur Lesen.
+- **Eigene, kleine Umsetzung in Rust** (`src-tauri/src/fints`) statt einer fremden Bibliothek: Thesarium braucht nur Lesen.
 - **Nur Leseaufträge.** `message.rs` führt eine feste Liste der Segmente, die es bauen kann. Überweisungen, Lastschriften
   und Orders stehen nicht darin. Ein Test hält das fest.
 - **Adressen nur aus `banks.json`.** Die Oberfläche nennt eine Bankleitzahl, nie eine Adresse.
-- **Die PIN wird nie gespeichert.** Sie bleibt im Speicher, bis das Gespräch endet oder Klarwert sperrt. Deshalb läuft der
+- **Die PIN wird nie gespeichert.** Sie bleibt im Speicher, bis das Gespräch endet oder Thesarium sperrt. Deshalb läuft der
   Abruf wie bei comdirect auf Knopfdruck. Gespeichert werden Anmeldename, Gerätekennung und TAN-Verfahren, verschlüsselt.
 - **Nichts wird von selbst wiederholt.** Mehrere falsche PINs oder offene TANs sperren das Online-Banking.
 - **Umsätze** kommen als camt.052, sonst als MT940, der Depotbestand als MT535 (`fintsFormats.ts`).

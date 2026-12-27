@@ -59,7 +59,7 @@ export async function listStocksWithoutSector(before: string): Promise<{ isin: s
   );
 }
 
-/** Auch „keine Branche bekannt“ ist ein Ergebnis, sonst fragt Klarwert bei jedem Abruf wieder. */
+/** Auch „keine Branche bekannt“ ist ein Ergebnis, sonst fragt Thesarium bei jedem Abruf wieder. */
 export async function saveSector(isin: string, sector: Sector | null): Promise<void> {
   const db = await getDb();
   await db.execute("update securities set sector = coalesce($2, sector), sector_at = $3 where isin = $1", [isin, sector, todayIso()]);
@@ -114,7 +114,7 @@ export async function setAssetClass(isin: string, assetClass: AssetClass): Promi
   );
 }
 
-/** Von Hand gewähltes Kurssymbol. Leer: Klarwert sucht beim nächsten Abruf wieder selbst. */
+/** Von Hand gewähltes Kurssymbol. Leer: Thesarium sucht beim nächsten Abruf wieder selbst. */
 export async function setSymbol(isin: string, symbol: string, currency: string): Promise<void> {
   const db = await getDb();
   await db.execute(

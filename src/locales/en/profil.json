@@ -15,7 +15,7 @@
     },
     "birthYear": "Year of birth",
     "aliases": "Also known as",
-    "aliasHint": "Add every spelling that appears on bank statements, such as “Vogel, Anna” or a maiden name. Klarwert then recognises transfers to yourself.\n\nThe number shows how many bookings contain the name.",
+    "aliasHint": "Add every spelling that appears on bank statements, such as “Vogel, Anna” or a maiden name. Thesarium then recognises transfers to yourself.\n\nThe number shows how many bookings contain the name.",
     "remove": "Person removed",
     "ownerMatrix": "Who owns which account?",
     "showHidden": "Show hidden accounts too",
@@ -41,7 +41,7 @@
     "matches_zero": "Not found in any booking yet. The name may be spelled differently on your statement.",
     "matches_one": "Recognised in one booking",
     "matches_other": "Recognised in {{count}} bookings",
-    "fullNameMissing": "Also add first and last name here, as shown on your statement. Otherwise Klarwert takes transfers to yourself for spending."
+    "fullNameMissing": "Also add first and last name here, as shown on your statement. Otherwise Thesarium takes transfers to yourself for spending."
   },
   "settingsCategories": {
     "notifications": "Notifications",
@@ -127,9 +127,9 @@
     "exportCsvSuccess": "Saved to {{path}}",
     "hint": "Protected with its own password if you like.",
     "restoreTitle": "Restore backup?",
-    "restoreText": "The backup from {{date}} contains {{count}} transactions. It replaces all current data. Klarwert saves a copy of the current data first.",
+    "restoreText": "The backup from {{date}} contains {{count}} transactions. It replaces all current data. Thesarium saves a copy of the current data first.",
     "restoreConfirm": "Restore",
-    "jsonFile": "Klarwert backup",
+    "jsonFile": "Thesarium backup",
     "password": "Password",
     "passwordOptional": "Password (optional)",
     "passwordRepeat": "Repeat password",
@@ -140,10 +140,10 @@
     "saveEncrypted": "Save protected",
     "saveOpen": "Save without password",
     "dbPath": "Where your data is stored",
-    "dbPathHint": "This is where the encrypted database is. Do not change or move anything there while Klarwert is running."
+    "dbPathHint": "This is where the encrypted database is. Do not change or move anything there while Thesarium is running."
   },
   "danger": {
-    "title": "Klarwert on this device",
+    "title": "Thesarium on this device",
     "description": "Start from scratch, remove the app or delete everything.",
     "button": "Choose"
   },
@@ -151,8 +151,8 @@
   "bankTemplates": "Bank formats",
   "communityData": {
     "title": "Community merchants and bank formats",
-    "description": "Helps Klarwert recognise transactions and statements. Nothing about you is transmitted.",
-    "known": "Klarwert currently knows {{number}} merchants."
+    "description": "Helps Thesarium recognise transactions and statements. Nothing about you is transmitted.",
+    "known": "Thesarium currently knows {{number}} merchants."
   },
   "quotes": {
     "title": "Security prices",
@@ -190,7 +190,7 @@
       "titleEditCopy": "Edit template as copy",
       "titleEdit": "Edit bank template",
       "titleNew": "New bank template",
-      "descBuiltin": "This template is bundled with Klarwert and can't be edited directly. Your changes will be saved as your own copy.",
+      "descBuiltin": "This template is bundled with Thesarium and can't be edited directly. Your changes will be saved as your own copy.",
       "descCustom": "Enter how the columns in your bank's CSV file are named, and assign a meaning to each column.",
       "copySuffix": "(copy)",
       "nameLabel": "Template name",
@@ -243,7 +243,7 @@
   },
   "quoteSettings": {
     "privacyTitle": "Load prices automatically?",
-    "privacyNote": "Klarwert loads them on the schedule above, every four hours at most, and stores them on your device.",
+    "privacyNote": "Thesarium loads them on the schedule above, every four hours at most, and stores them on your device.",
     "acceptAndEnable": "Turn on",
     "cancel": "Cancel",
     "title": "Load prices automatically",
@@ -257,7 +257,7 @@
       "yahoo": {
         "label": "Yahoo Finance",
         "description": "Free, no sign-up. Yahoo offers no official interface for this and its terms do not provide for automated requests. Loading can fail.",
-        "privacyNote": "Yahoo learns your IP address and which securities you hold, but no quantities, amounts or account data. If Yahoo has no euro price for an ISIN, Klarwert looks up the price symbol in the open directory OpenFIGI. Only the ISIN or WKN is sent there."
+        "privacyNote": "Yahoo learns your IP address and which securities you hold, but no quantities, amounts or account data. If Yahoo has no euro price for an ISIN, Thesarium looks up the price symbol in the open directory OpenFIGI. Only the ISIN or WKN is sent there."
       },
       "alpaca": {
         "label": "Alpaca Markets",
@@ -269,21 +269,21 @@
   },
   "updateChecker": {
     "autoCheckLabel": "Look for updates automatically",
-    "autoCheckHint": "Asks GitHub for new versions at start and fetches new merchants and bank formats once a week. Nothing about you is transmitted. Klarwert only installs a new version when you agree.",
+    "autoCheckHint": "Asks GitHub for new versions at start and fetches new merchants and bank formats once a week. Nothing about you is transmitted. Thesarium only installs a new version when you agree.",
     "checkButton": "Check",
     "checkUnavailable": "Update check currently unavailable (e.g. no internet connection).",
     "upToDate": "You're on the latest version.",
     "versionAvailable": "Version {{version}} is available.",
     "title": "Updates",
-    "app": "Klarwert {{version}}",
-    "appHint": "Klarwert downloads new versions at the push of a button, checks them and restarts. Your data stays.",
+    "app": "Thesarium {{version}}",
+    "appHint": "Thesarium downloads new versions at the push of a button, checks them and restarts. Your data stays.",
     "checking": "Checking …",
     "installing": "Updating …"
   },
   "more": "Advanced",
   "settingsHints": {
     "privacy_mode": "For example on the go or while sharing your screen.",
-    "currency": "Only changes the symbol. Klarwert does not convert anything.",
+    "currency": "Only changes the symbol. Thesarium does not convert anything.",
     "import_reminder_days": "Counted from an account's last transaction.",
     "kirchensteuer_aktiv": "For the tax on dividends and gains in the portfolio and the calculators."
   },
@@ -300,9 +300,9 @@
     "never": "No backup yet",
     "now": "Back up now",
     "done": "Backed up and checked",
-    "keepInfo": "Klarwert keeps the last ten backups plus one from each month for a year. It adds one before every update and every restore.",
+    "keepInfo": "Thesarium keeps the last ten backups plus one from each month for a year. It adds one before every update and every restore.",
     "folder": "Second copy in a folder of your choice",
-    "folderHint": "Protects you if your computer breaks. Klarwert encrypts the copy on this device. If the folder is in your cloud, your cloud service then uploads it.",
+    "folderHint": "Protects you if your computer breaks. Thesarium encrypts the copy on this device. If the folder is in your cloud, your cloud service then uploads it.",
     "folderChoose": "Choose folder",
     "folderChange": "Change",
     "folderForget": "Stop using",
@@ -320,9 +320,9 @@
   },
   "transfers": {
     "title": "Recognise transfers",
-    "text": "Moving money between your own accounts is not spending. Klarwert recognises it most reliably by the IBAN.",
-    "candidates_one": "An account in your name is not in Klarwert yet",
-    "candidates_other": "{{count}} accounts in your name are not in Klarwert yet",
+    "text": "Moving money between your own accounts is not spending. Thesarium recognises it most reliably by the IBAN.",
+    "candidates_one": "An account in your name is not in Thesarium yet",
+    "candidates_other": "{{count}} accounts in your name are not in Thesarium yet",
     "show": "View",
     "ibanPlaceholder": "Enter IBAN",
     "ibanWrong": "This IBAN is not valid. Check it for swapped digits.",

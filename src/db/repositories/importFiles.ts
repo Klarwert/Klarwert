@@ -1,6 +1,6 @@
 import { getDb } from "@/db/client";
 
-export type ImportFolder = "klarwert" | "downloads" | "manual";
+export type ImportFolder = "own" | "downloads" | "manual";
 export type ImportFileStatus = "imported" | "waiting" | "failed" | "ignored";
 export type ImportFileKind = "account" | "depot";
 /**
@@ -46,7 +46,7 @@ export const importFileKey = (f: ImportFileKey) => [f.folder, f.name, f.size, f.
 
 export async function getKnownImportFiles(): Promise<Set<string>> {
   const db = await getDb();
-  const rows = await db.select<Pick<ImportFileRow, "folder" | "name" | "size" | "modified_ms">[]>("select folder, name, size, modified_ms from import_files");
+  const rows = await db.select<Pick<ImportFileRow, "folder" | "name" | "size" | "modified_ms">[]>("select folder, name, size, modified_ms from file_history");
   return new Set(rows.map((r) => importFileKey({ ...r, modifiedMs: r.modified_ms })));
 }
 
@@ -54,7 +54,7 @@ export async function getKnownImportFiles(): Promise<Set<string>> {
 export async function saveImportFile(file: ImportFileKey, result: ImportFileResult): Promise<void> {
   const db = await getDb();
   await db.execute(
-    `insert into import_files (folder, name, size, modified_ms, signature, status, reason, kind, asset_id, cash_asset_id, rows_new, rows_known)
+    `insert into file_history (folder, name, size, modified_ms, signature, status, reason, kind, asset_id, cash_asset_id, rows_new, rows_known)
      values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
      on conflict (folder, name, size, modified_ms) do update set
        signature = excluded.signature, status = excluded.status, reason = excluded.reason, kind = excluded.kind,
@@ -67,7 +67,7 @@ export async function saveImportFile(file: ImportFileKey, result: ImportFileResu
 export async function listImportFiles(limit: number, status?: ImportFileStatus): Promise<ImportFileRow[]> {
   const db = await getDb();
   return db.select<ImportFileRow[]>(
-    `select f.*, a.name as asset_name from import_files f left join assets a on a.id = f.asset_id
+    `select f.*, a.name as asset_name from file_history f left join assets a on a.id = f.asset_id
      where f.status ${status ? "= $2" : "!= 'ignored'"} order by f.created_at desc, f.id desc limit $1`,
     status ? [limit, status] : [limit],
   );
@@ -75,14 +75,14 @@ export async function listImportFiles(limit: number, status?: ImportFileStatus):
 
 export async function ignoreImportFile(id: number): Promise<void> {
   const db = await getDb();
-  await db.execute("update import_files set status = 'ignored' where id = $1", [id]);
+  await db.execute("update file_history set status = 'ignored' where id = $1", [id]);
 }
 
 /** Wohin Dateien mit diesen Spalten bisher kamen. Nur eindeutig, wenn es immer dasselbe Konto war. */
 export async function findTargetBySignature(signature: string): Promise<{ assetId: number; cashAssetId: number | null } | null> {
   const db = await getDb();
   const rows = await db.select<{ asset_id: number; cash_asset_id: number | null }[]>(
-    `select f.asset_id, max(f.cash_asset_id) as cash_asset_id from import_files f
+    `select f.asset_id, max(f.cash_asset_id) as cash_asset_id from file_history f
      join assets a on a.id = f.asset_id and a.is_deleted = 0 and a.is_archived = 0
      where f.signature = $1 and f.status = 'imported' group by f.asset_id`,
     [signature],

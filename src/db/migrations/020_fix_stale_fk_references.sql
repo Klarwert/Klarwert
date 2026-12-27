@@ -15,7 +15,7 @@
 --
 -- Zweiter, unabhängiger Fund beim selben Rebuild: der categorization_source-check erlaubte seit
 -- Migration 001 nie 'merchant'/'similarity', obwohl pipeline.ts genau diese Werte für Händler-DB-
--- und Ähnlichkeits-Treffer setzt (maßgeblich laut klarwert-schema.sql, das beide Werte vorsieht) –
+-- und Ähnlichkeits-Treffer setzt (maßgeblich laut thesarium-schema.sql, das beide Werte vorsieht) –
 -- jeder echte Treffer über diese beiden Pipeline-Stufen hätte mit einem CHECK-constraint-Fehler
 -- abbrechen müssen. Wird hier im selben Rebuild korrigiert.
 

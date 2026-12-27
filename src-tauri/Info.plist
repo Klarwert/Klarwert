@@ -3,8 +3,8 @@
 <plist version="1.0">
 <dict>
   <key>NSDocumentsFolderUsageDescription</key>
-  <string>Hier legt Klarwert deine Sicherungen und den Importordner ab.</string>
+  <string>Hier legt Thesarium deine Sicherungen und den Importordner ab.</string>
   <key>NSDownloadsFolderUsageDescription</key>
-  <string>Damit Klarwert neue Kontoauszüge von selbst findet. Es liest nur CSV- und Excel-Dateien.</string>
+  <string>Damit Thesarium neue Kontoauszüge von selbst findet. Es liest nur CSV- und Excel-Dateien.</string>
 </dict>
 </plist>

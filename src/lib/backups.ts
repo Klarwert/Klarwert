@@ -57,7 +57,7 @@ export const chooseBackupFolder = () => invoke<boolean>("choose_backup_folder");
 
 export const forgetBackupFolder = () => invoke("forget_backup_folder");
 
-const NAME = /^klarwert-(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})/;
+const NAME = /^thesarium-(\d{4}-\d{2}-\d{2})T(\d{2})-(\d{2})-(\d{2})/;
 
 function createdAt(name: string): Date | null {
   const match = NAME.exec(name);

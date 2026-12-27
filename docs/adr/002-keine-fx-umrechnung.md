@@ -5,11 +5,11 @@
 
 ## Kontext
 
-Wechselkurse ändern sich täglich. Eine korrekte historische Umrechnung müsste den Kurs zum Buchungsdatum kennen, nicht den aktuellen. FX-Kurs-APIs erfordern Netzwerkverbindung und ggf. API-Schlüssel – beides widerspricht dem Kernversprechen von Klarwert.
+Wechselkurse ändern sich täglich. Eine korrekte historische Umrechnung müsste den Kurs zum Buchungsdatum kennen, nicht den aktuellen. FX-Kurs-APIs erfordern Netzwerkverbindung und ggf. API-Schlüssel – beides widerspricht dem Kernversprechen von Thesarium.
 
 ## Entscheidung
 
-Klarwert rechnet **keine Fremdwährungsbeträge automatisch um**. Es gibt keinen Aufruf einer FX-API, keinen eingebetteten Kursverlauf.
+Thesarium rechnet **keine Fremdwährungsbeträge automatisch um**. Es gibt keinen Aufruf einer FX-API, keinen eingebetteten Kursverlauf.
 
 Wenn Transaktionen in unterschiedlichen Währungen vorliegen, werden Summen **pro Währung getrennt** ausgewiesen. Der Nutzer sieht z. B. „EUR 1.240 · USD 350" statt einer umgerechneten Gesamtsumme.
 

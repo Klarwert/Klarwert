@@ -10,7 +10,7 @@ vi.mock("@tauri-apps/api/core", () => ({ invoke }));
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn() }));
 vi.mock("@/db/repositories/bankConnections", () => ({ listBankConnections: vi.fn() }));
 
-const REDIRECT = "https://localhost/klarwert/callback";
+const REDIRECT = "https://localhost/thesarium/callback";
 const BANKS = [
   { name: "C24", country: "DE", auth_methods: [{ psu_type: "personal", approach: "DECOUPLED" }] },
   { name: "ING", country: "DE", auth_methods: [{ psu_type: "personal", approach: "REDIRECT" }] },
@@ -63,7 +63,7 @@ const startLogin = async (bank: string) => {
   await waitFor(() => expect(invoke).toHaveBeenCalledWith("open_bank_page", { url: "https://auth.enablebanking.com/ais/start" }));
   await waitFor(() => expect(button("Seite noch einmal öffnen")).toBeEnabled());
 };
-const IN_WINDOW = "Klappt nicht? Im Klarwert-Fenster anmelden";
+const IN_WINDOW = "Klappt nicht? Im Thesarium-Fenster anmelden";
 const startInWindow = async (bank: string) => {
   await startLogin(bank);
   fireEvent.click(button(IN_WINDOW));
@@ -88,7 +88,7 @@ it("macht nach dem Einfügen von selbst weiter, aber nur mit der Adresse dieser 
   connected();
   renderSteps("C24");
   await startLogin("C24");
-  for (const wrong of ["https://localhost/klarwert", `${REDIRECT}?code=c&state=fremd`]) {
+  for (const wrong of ["https://localhost/thesarium", `${REDIRECT}?code=c&state=fremd`]) {
     paste(wrong);
     await act(() => Promise.resolve());
     expect(requests).not.toContain("POST /sessions");
@@ -129,7 +129,7 @@ it("sagt, wer die Zugangsdaten bekommt: Enable Banking oder nur die Bank", async
   expect(screen.getByText(/Deine Zugangsdaten gibst du nur dort ein/)).toBeVisible();
 });
 
-it("hilft nach einer Minute Warten, auch im Klarwert-Fenster, und lässt sich dort jederzeit abbrechen", async () => {
+it("hilft nach einer Minute Warten, auch im Thesarium-Fenster, und lässt sich dort jederzeit abbrechen", async () => {
   connected();
   renderSteps("C24");
   await screen.findByRole("button", { name: "Bei C24 anmelden" });
@@ -176,7 +176,7 @@ it("öffnet nach dem Abbrechen oder Schließen keine Anmeldeseite mehr, auch wen
   }
 });
 
-it("nimmt im Klarwert-Fenster die Rückkehr zur Adresse von selbst an", async () => {
+it("nimmt im Thesarium-Fenster die Rückkehr zur Adresse von selbst an", async () => {
   connected();
   renderSteps("C24");
   await startInWindow("C24");
@@ -184,7 +184,7 @@ it("nimmt im Klarwert-Fenster die Rückkehr zur Adresse von selbst an", async ()
   await waitFor(() => expect(onConnected).toHaveBeenCalledWith(expect.objectContaining({ name: "C24", sessionId: "s1" })));
 });
 
-it("meldet eine abgelaufene Wartezeit im Klarwert-Fenster mit der Vorgangsnummer", async () => {
+it("meldet eine abgelaufene Wartezeit im Thesarium-Fenster mit der Vorgangsnummer", async () => {
   connected();
   renderSteps("C24");
   await startInWindow("C24");
@@ -212,7 +212,7 @@ describe("Schlüsseldatei", () => {
     invoke.mockImplementation((command: string, args: { request: HttpRequest }) => {
       if (command === "vault_overview") return Promise.resolve({ enableBanking: null });
       if (command === "pick_key_file") return Promise.resolve({ name: `${ID}.pem`, pem: PEM });
-      if (command === "http_request" && args.request.url.endsWith("/application")) return Promise.resolve({ status: 200, headers: {}, body: JSON.stringify({ name: "Klarwert", active: true, redirect_urls: [REDIRECT] }) });
+      if (command === "http_request" && args.request.url.endsWith("/application")) return Promise.resolve({ status: 200, headers: {}, body: JSON.stringify({ name: "Thesarium", active: true, redirect_urls: [REDIRECT] }) });
       return plain(command, args);
     });
     renderSteps("C24");

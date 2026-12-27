@@ -14,12 +14,12 @@ import { Amount, cleanText, dropClearingIbans, firstValidDate, parseShape, toCen
  */
 
 const BASE = "https://api.enablebanking.com";
-export const ENABLE_BANKING_REDIRECT_URL = "https://localhost/klarwert/callback";
+export const ENABLE_BANKING_REDIRECT_URL = "https://localhost/thesarium/callback";
 /** Dorthin verweist das Formular bei Enable Banking, in „Production“ sind diese Felder Pflicht. */
-export const ENABLE_BANKING_PRIVACY_URL = "https://klarwert.github.io/datenschutz/";
-export const ENABLE_BANKING_TERMS_URL = "https://github.com/Klarwert/Klarwert/blob/main/LICENSE";
+export const ENABLE_BANKING_PRIVACY_URL = "https://thesarium.github.io/datenschutz/";
+export const ENABLE_BANKING_TERMS_URL = "https://github.com/Thesarium/Thesarium/blob/main/LICENSE";
 export const ENABLE_BANKING_SIGNUP_URL = "https://enablebanking.com/cp/applications";
-/** Hier sieht und beendet jeder seine Freigaben, auch ohne Klarwert. */
+/** Hier sieht und beendet jeder seine Freigaben, auch ohne Thesarium. */
 export const ENABLE_BANKING_CONSENTS_URL = "https://enablebanking.com/data-sharing-consents";
 
 /** C24 liefert Kartenzahlungen teils Wochen später mit altem Datum nach. */
@@ -175,7 +175,7 @@ export class EnableBankingClient {
         TransactionPageSchema,
       );
       for (const tx of data.transactions) {
-        // Mehrwährungskonten: Klarwert rechnet nicht um, ein Dollarbetrag wäre als Euro falsch.
+        // Mehrwährungskonten: Thesarium rechnet nicht um, ein Dollarbetrag wäre als Euro falsch.
         if (tx.transaction_amount.currency !== "EUR") continue;
         const mapped = mapTransaction(tx);
         if (mapped) rows.push(mapped);

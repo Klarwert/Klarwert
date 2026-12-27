@@ -19,7 +19,7 @@ import { useNavigationStore } from "@/stores/navigationStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useSecurityReport } from "./SecurityStatus";
 
-/** Alles, womit Klarwert über das Internet spricht: was es darf, seit wann, wie lange noch, und wie man es abschaltet. */
+/** Alles, womit Thesarium über das Internet spricht: was es darf, seit wann, wie lange noch, und wie man es abschaltet. */
 export function ExternalConnections() {
   const { t } = useTranslation(["schutz", "sync"]);
   const { data: banks } = useBankConnections();

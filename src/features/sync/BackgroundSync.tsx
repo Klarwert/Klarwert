@@ -7,7 +7,7 @@ import { updateCommunityDataIfDue } from "@/lib/communityRules";
 import { showErrorToast } from "@/lib/errorToast";
 import { useSyncActions } from "./useSync";
 
-/** So genau trifft Klarwert die geplante Uhrzeit. Die Prüfung kostet nur ein paar Abfragen. */
+/** So genau trifft Thesarium die geplante Uhrzeit. Die Prüfung kostet nur ein paar Abfragen. */
 const SCHEDULE_INTERVAL_MS = 60_000;
 const SLOW_INTERVAL_MS = 30 * 60_000;
 
@@ -37,7 +37,7 @@ export function BackgroundSync() {
       .catch((e) => console.warn("[Community] Aktualisierung fehlgeschlagen", e));
     const timers = [setInterval(sync, SCHEDULE_INTERVAL_MS), setInterval(slow, SLOW_INTERVAL_MS)];
     // Wer gerade im Browser einen Kontoauszug geladen hat, sieht ihn beim Zurückkehren schon eingelesen.
-    // Nach dem Ruhezustand oder ohne Internet Verpasstes holt Klarwert ebenfalls sofort nach.
+    // Nach dem Ruhezustand oder ohne Internet Verpasstes holt Thesarium ebenfalls sofort nach.
     const back = () => {
       scan();
       sync();

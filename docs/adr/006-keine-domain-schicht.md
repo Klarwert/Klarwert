@@ -9,7 +9,7 @@ In klassischen DDD-Architekturen gibt es eine eigene Domain-Schicht mit Aggregat
 
 ## Entscheidung
 
-Klarwert verzichtet auf eine explizite Domain-Schicht. Die Architektur ist:
+Thesarium verzichtet auf eine explizite Domain-Schicht. Die Architektur ist:
 
 ```
 UI (React) → lib/ (Geschäftslogik) → Repositories (Datenzugang) → SQLite

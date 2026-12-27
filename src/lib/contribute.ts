@@ -4,12 +4,12 @@ import { toRoleIndex, type FileFormat } from "@/lib/import/fileFormat";
 import { looksPersonal } from "@/lib/personalData";
 
 /**
- * Wege, etwas beizutragen. Klarwert schickt dabei nie selbst etwas ab: Es baut eine Adresse mit
+ * Wege, etwas beizutragen. Thesarium schickt dabei nie selbst etwas ab: Es baut eine Adresse mit
  * ausgefülltem Formular, und erst im Browser entscheidet der Mensch, ob er es abschickt.
  */
 
-const APP_REPO = "https://github.com/Klarwert/Klarwert";
-const RULES_REPO = "https://github.com/Klarwert/Klarwert-Community-Rules";
+const APP_REPO = "https://github.com/Thesarium/Thesarium";
+const RULES_REPO = "https://github.com/Thesarium/Thesarium-Community-Rules";
 /** GitHub weist längere Adressen ab. */
 export const MAX_URL_LENGTH = 7000;
 
@@ -46,7 +46,7 @@ export function reportUrl(kind: ReportKind, text: string, version: string): stri
 }
 
 export const reportText = (kind: ReportKind, text: string, version: string) =>
-  kind === "bug" ? `${text.trim()}\n\nKlarwert ${version}, ${systemName()}` : text.trim();
+  kind === "bug" ? `${text.trim()}\n\nThesarium ${version}, ${systemName()}` : text.trim();
 
 export const rulesIssueUrl = (title: string, body: string) => `${RULES_REPO}/issues/new?${query({ title, body })}`;
 
@@ -111,7 +111,7 @@ export function bankProfileIssueUrl(profile: BankProfile): string {
   const body = [
     `Aufbau der Datei von **${profile.name}**. Die Beispielzeile ist erfunden.`,
     `\`\`\`json\n${JSON.stringify(profile, null, 2)}\n\`\`\``,
-    "Erstellt mit Klarwert.",
+    "Erstellt mit Thesarium.",
   ].join("\n\n");
   return rulesIssueUrl(`Bank-Profil: ${profile.name}`, body);
 }

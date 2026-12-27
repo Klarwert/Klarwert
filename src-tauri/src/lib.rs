@@ -15,6 +15,7 @@ mod secret;
 mod security;
 #[cfg(test)]
 mod test_folder;
+mod umzug;
 mod update;
 mod vault;
 
@@ -40,8 +41,12 @@ pub fn run() {
     }
     let identifier = context.config().identifier.clone();
     keychain::init(&identifier);
+    umzug::run(&identifier);
     if let Some(code) = removal::handle_command_line(&identifier) {
         std::process::exit(code);
+    }
+    if update::take_new_name() {
+        return;
     }
 
     tauri::Builder::default()
@@ -85,8 +90,8 @@ pub fn run() {
             backups::forget_backup_folder,
             security::security_check,
             removal::removal_preview,
-            removal::remove_klarwert,
-            removal::show_klarwert_program,
+            removal::remove_thesarium,
+            removal::show_thesarium_program,
             update::update_check,
             update::update_download,
             update::update_install,

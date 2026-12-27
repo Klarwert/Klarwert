@@ -37,7 +37,7 @@ async function loadPlans(): Promise<PlanWithDue[]> {
   return plans.map((plan) => ({ ...plan, ...dueExecutions(plan, prices.get(plan.isin) ?? [], todayIso()) }));
 }
 
-/** Sparpläne: Klarwert rechnet fällige Käufe aus, eingetragen werden sie erst auf Knopfdruck. */
+/** Sparpläne: Thesarium rechnet fällige Käufe aus, eingetragen werden sie erst auf Knopfdruck. */
 export function SavingsPlansCard({ depots, securities }: { depots: AssetWithOwners[]; securities: SecurityValue[] }) {
   const { t } = useTranslation(["depot", "app"]);
   const queryClient = useQueryClient();

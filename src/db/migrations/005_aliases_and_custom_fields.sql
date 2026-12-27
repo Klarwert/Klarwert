@@ -1,4 +1,4 @@
--- klarwert – migration 005: category_aliases table + seed data; custom_fields table
+-- thesarium – migration 005: category_aliases table + seed data; custom_fields table
 
 -- create category_aliases table (idempotent – schema was already added in 001 for new installs,
 -- but existing installs need it created here)

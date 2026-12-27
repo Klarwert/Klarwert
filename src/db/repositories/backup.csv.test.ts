@@ -32,7 +32,7 @@ describe("Export als Tabellen", () => {
       [asset, '=HYPERLINK("https://example.org","Klick")'],
     );
     const folder = await exportCsvBackup();
-    expect(folder).toMatch(/^\/Stick\/Klarwert-Tabellen-/);
+    expect(folder).toMatch(/^\/Stick\/Thesarium-Tabellen-/);
     expect(disk.folders).toEqual([folder]);
 
     expect(disk.files.get(`${folder}/assets.csv`)).toContain(",'=1+1,");

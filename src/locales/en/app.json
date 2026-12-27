@@ -1,5 +1,5 @@
 {
-  "title": "Klarwert",
+  "title": "Thesarium",
   "nav": {
     "uebersicht": "Overview",
     "vermoegen": "Net Worth",
@@ -107,7 +107,7 @@
       },
       "columns": {
         "title": "What is in which column?",
-        "description": "Klarwert needs the date, the amount and the payee or purpose. It remembers the assignment for next time."
+        "description": "Thesarium needs the date, the amount and the payee or purpose. It remembers the assignment for next time."
       },
       "accounts": {
         "title": "Several accounts in one file",
@@ -115,7 +115,7 @@
       },
       "preview": {
         "title": "Does this look right?",
-        "description": "Transactions Klarwert already knows are skipped."
+        "description": "Transactions Thesarium already knows are skipped."
       },
       "progress": {
         "title": "Importing",
@@ -132,8 +132,8 @@
       "hint": "CSV or Excel (.xlsx), up to 20 MB",
       "guides": "How do I get the file from my bank?",
       "otherFile": "Different file",
-      "errorFormat": "Klarwert cannot read this file. It needs a CSV or Excel file (.xlsx).",
-      "errorPdf": "Klarwert cannot read a PDF. Download the transactions as CSV from your online banking instead.",
+      "errorFormat": "Thesarium cannot read this file. It needs a CSV or Excel file (.xlsx).",
+      "errorPdf": "Thesarium cannot read a PDF. Download the transactions as CSV from your online banking instead.",
       "errorSize": "The file is too large. Choose a shorter period.",
       "errorEmpty": "There are no transactions in the file.",
       "errorDepot": "This file comes from a portfolio. Import it on the “Portfolio” page using “Add”.",
@@ -175,7 +175,7 @@
     "balance": {
       "label": "Balance today",
       "labelOptional": "Balance today (optional)",
-      "hint": "Klarwert uses it to work out the history.",
+      "hint": "Thesarium uses it to work out the history.",
       "fromFile": "From the file, as of {{date}}.",
       "unknown": "I don’t know right now",
       "enter": "Enter it after all",
@@ -248,23 +248,23 @@
     },
     "auto": {
       "title": "Get new data",
-      "description": "Automatically or from a file. Klarwert skips what it already knows.",
+      "description": "Automatically or from a file. Thesarium skips what it already knows.",
       "drop": "Choose files or drag them here",
       "dropHint": "CSV or Excel, several at once if you like",
       "dropAnywhere": "Drop to import",
       "reading": "Reading …",
       "guides": "How to get the file from your bank",
       "watch": "Read new files automatically",
-      "watchHelp": "Klarwert looks for new files at start, every 30 minutes and when you return to the window. It only reads them and never changes or deletes anything. Known transactions are skipped. If a file names neither the IBAN of your account nor transactions Klarwert already knows, it asks you first.",
+      "watchHelp": "Thesarium looks for new files at start, every 30 minutes and when you return to the window. It only reads them and never changes or deletes anything. Known transactions are skipped. If a file names neither the IBAN of your account nor transactions Thesarium already knows, it asks you first.",
       "folders": {
         "off": "Off",
         "downloads": "Downloads",
-        "klarwert": "Own folder"
+        "own": "Own folder"
       },
       "folderHint": {
         "off": "You import files by hand.",
-        "downloads": "Download the statement from your bank and you are done. Klarwert only opens CSV and Excel files there.",
-        "klarwert": "Put files into “Documents/Klarwert/Import”."
+        "downloads": "Download the statement from your bank and you are done. Thesarium only opens CSV and Excel files there.",
+        "own": "Put files into your import folder. It is in “Documents”."
       },
       "openFolder": "Open folder",
       "history": "Recent files",
@@ -281,24 +281,24 @@
       "waiting_other": "Found {{count}} new files. Which accounts do they belong to?",
       "reason": {
         "account": "Which account does this file belong to?",
-        "columns": "Unknown layout. Show Klarwert once what is where.",
+        "columns": "Unknown layout. Show Thesarium once what is where.",
         "changed": "Known transactions have different amounts here.",
-        "pdf": "Klarwert cannot read PDFs. Download the transactions as CSV.",
+        "pdf": "Thesarium cannot read PDFs. Download the transactions as CSV.",
         "size": "The file is too large.",
         "empty": "The file contains no transactions.",
         "error": "The file could not be read.",
         "paypal": "Shops for your PayPal transactions"
       },
       "offer": "Import new files automatically next time",
-      "offerHint": "Klarwert will then pick up new statements from your Downloads folder.",
+      "offerHint": "Thesarium will then pick up new statements from your Downloads folder.",
       "byItself": "Automatically",
       "byFile": "From a file",
-      "connectText": "Connect your bank once, and new transactions and holdings arrive by themselves. Free, read-only and without any Klarwert server.",
+      "connectText": "Connect your bank once, and new transactions and holdings arrive by themselves. Free, read-only and without any Thesarium server.",
       "connectOther": "Another bank or broker",
       "connectMore": "Connect another bank",
       "paypal_one": "One PayPal transaction now shows its shop",
       "paypal_other": "{{count}} PayPal transactions now show their shop",
-      "paypalNone": "Report read. None of your bank transactions match yet, Klarwert will complete new ones by itself.",
+      "paypalNone": "Report read. None of your bank transactions match yet, Thesarium will complete new ones by itself.",
       "paypalAccount": "Use as account",
       "paypalRows_one": "one transaction completed",
       "paypalRows_other": "{{count}} transactions completed"
@@ -312,46 +312,46 @@
     "text": "Your data is safe. Try again or open another page.",
     "retry": "Try again",
     "report": "Report this",
-    "withheld": "Klarwert left out the text of the message because it might contain personal data."
+    "withheld": "Thesarium left out the text of the message because it might contain personal data."
   },
   "start": {
-    "errorTitle": "Klarwert could not start",
+    "errorTitle": "Thesarium could not start",
     "errorText": "Your data is still there. Try the repair first.",
-    "newerTitle": "Please update Klarwert",
+    "newerTitle": "Please update Thesarium",
     "newerText": "Your data is safe and has not been changed.",
     "repair": "Repair and restart",
     "busy": "One moment…",
     "reset": "Reset",
-    "resetTitle": "Reset Klarwert?",
-    "resetText": "All accounts, transactions and rules will be removed. Klarwert saves a copy of your data in the backup folder first.",
+    "resetTitle": "Reset Thesarium?",
+    "resetText": "All accounts, transactions and rules will be removed. Thesarium saves a copy of your data in the backup folder first.",
     "resetConfirm": "Reset",
     "cancel": "Cancel",
-    "openText": "Your data is still there, Klarwert just cannot reach it right now."
+    "openText": "Your data is still there, Thesarium just cannot reach it right now."
   },
   "update": {
-    "question": "Should Klarwert look for updates when it starts?",
+    "question": "Should Thesarium look for updates when it starts?",
     "questionHint": "It asks GitHub and fetches new merchants and bank formats once a week. GitHub sees your IP address, but nothing from your data. Nothing gets installed until you agree.",
     "yes": "Yes, look for updates",
     "no": "No",
-    "available": "Klarwert {{version}} is available.",
+    "available": "Thesarium {{version}} is available.",
     "install": "Update now",
-    "loading": "Downloading Klarwert {{version}}: {{percent}}%",
-    "installing": "Updating Klarwert, it will restart in a moment …",
-    "failed": "The update didn’t work. Klarwert is unchanged.",
+    "loading": "Downloading Thesarium {{version}}: {{percent}}%",
+    "installing": "Updating Thesarium, it will restart in a moment …",
+    "failed": "The update didn’t work. Thesarium is unchanged.",
     "download": "Go to download",
     "none": "There is no newer version yet.",
     "search": "Look for an update",
-    "offline": "Klarwert can’t check for updates right now. Check your internet connection.",
-    "backup": "Klarwert is making a backup first …",
+    "offline": "Thesarium can’t check for updates right now. Check your internet connection.",
+    "backup": "Thesarium is making a backup first …",
     "skip": "Skip",
     "notes": "What’s new?"
   },
   "move": {
-    "title": "Move Klarwert to Applications?",
-    "text": "Klarwert is running straight from the installer window. Your Mac won’t find it there later, and updates aren’t possible. Klarwert will move and restart, and your data stays.",
+    "title": "Move Thesarium to Applications?",
+    "text": "Thesarium is running straight from the installer window. Your Mac won’t find it there later, and updates aren’t possible. Thesarium will move and restart, and your data stays.",
     "confirm": "Move to Applications",
     "later": "Later",
-    "failed": "That didn’t work. Drag Klarwert onto Applications in the installer window yourself. ({{error}})"
+    "failed": "That didn’t work. Drag Thesarium onto Applications in the installer window yourself. ({{error}})"
   },
   "quickSearch": {
     "title": "Search",

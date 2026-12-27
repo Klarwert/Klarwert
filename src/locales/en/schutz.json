@@ -11,12 +11,12 @@
   "wrongCode": "That code does not fit. Check it for typos.",
   "screen": {
     "locked": {
-      "title": "Klarwert is locked",
+      "title": "Thesarium is locked",
       "text": "Enter your app password."
     },
     "code": {
       "title": "Unlock with your code",
-      "text": "Enter the recovery code you wrote down. Klarwert then opens without a password, and you can set a new one."
+      "text": "Enter the recovery code you wrote down. Thesarium then opens without a password, and you can set a new one."
     },
     "needs_code": {
       "title": "The key is missing",
@@ -34,7 +34,7 @@
   "startOver": {
     "button": "Start over",
     "title": "Start over without the old data?",
-    "text": "Klarwert starts empty. The old file stays on your device in case you find the code later."
+    "text": "Thesarium starts empty. The old file stays on your device in case you find the code later."
   },
   "code": {
     "label": "Recovery code",
@@ -43,9 +43,9 @@
     "copy": "Copy",
     "copied": "Code copied",
     "save": "Save",
-    "where": "Best kept in your password manager or printed with your documents. Not only on this computer. You never need it day to day, Klarwert opens without a password.",
-    "fileName": "Klarwert recovery code.txt",
-    "fileText": "Recovery code for Klarwert\n\n{{code}}\n\nThis code opens your data and backups. Keep it away from your computer and do not give it to anyone.\n",
+    "where": "Best kept in your password manager or printed with your documents. Not only on this computer. You never need it day to day, Thesarium opens without a password.",
+    "fileName": "Thesarium recovery code.txt",
+    "fileText": "Recovery code for Thesarium\n\n{{code}}\n\nThis code opens your data and backups. Keep it away from your computer and do not give it to anyone.\n",
     "screenTitle": "Store your spare key",
     "screenText": "Your data is encrypted and stays on this device. If it breaks or you move to a new one, only this code opens your backups.",
     "print": "Print",
@@ -66,7 +66,7 @@
   "backups": {
     "open": "Restore a backup",
     "title": "Restore a backup",
-    "text": "The backup replaces your current data. Klarwert first backs up the current state.",
+    "text": "The backup replaces your current data. Thesarium first backs up the current state.",
     "none": "There are no backups here yet.",
     "at": "{{date}}, {{time}}",
     "restore": "Restore",
@@ -80,9 +80,9 @@
       "remove": "Turn off the app password?"
     },
     "text": {
-      "set": "Klarwert will ask for it every time it starts. Without the password or the recovery code, nobody can get to your data, not even through the files.",
+      "set": "Thesarium will ask for it every time it starts. Without the password or the recovery code, nobody can get to your data, not even through the files.",
       "change": "Your recovery code stays the same.",
-      "remove": "Your data stays encrypted. The key goes back to your system's keychain and Klarwert opens without asking."
+      "remove": "Your data stays encrypted. The key goes back to your system's keychain and Thesarium opens without asking."
     },
     "current": "Current password",
     "new": "New password",
@@ -105,8 +105,8 @@
   "settings": {
     "lockTitle": "App lock",
     "password": "App password (optional)",
-    "passwordOff": "Off. Klarwert opens without asking.",
-    "passwordOn": "Klarwert asks for it every time it starts.",
+    "passwordOff": "Off. Thesarium opens without asking.",
+    "passwordOn": "Thesarium asks for it every time it starts.",
     "set": "Set up",
     "change": "Change",
     "remove": "Turn off",
@@ -130,17 +130,17 @@
     "codeNoted": "Stored. You can look at it again at any time.",
     "codeOpen": "Not stored yet. Without it your data is lost if your computer breaks.",
     "showCode": "Show",
-    "lockAction": "Lock Klarwert",
+    "lockAction": "Lock Thesarium",
     "key": "Key",
     "lockWithScreen": "Lock with the screen",
-    "lockWithScreenHint": "When you lock your computer, Klarwert locks too.",
+    "lockWithScreenHint": "When you lock your computer, Thesarium locks too.",
     "renewCode": "Renew"
   },
   "news": {
     "code": "Store your recovery code"
   },
   "remove": {
-    "title": "Reset or remove Klarwert",
+    "title": "Reset or remove Thesarium",
     "text": "You decide what happens to your data.",
     "restart": {
       "title": "Start from scratch",
@@ -149,18 +149,18 @@
     },
     "keep": {
       "title": "Remove the app, keep the data",
-      "text": "Your data stays encrypted on this device. If you install Klarwert again, everything is there.",
-      "button": "Quit Klarwert"
+      "text": "Your data stays encrypted on this device. If you install Thesarium again, everything is there.",
+      "button": "Quit Thesarium"
     },
     "everything": {
       "title": "Delete everything",
-      "text": "Database, backups, credentials, settings, caches and the key. Klarwert cannot reach copies in your cloud, in Time Machine or on USB sticks. They can only be read with your recovery code. Exports you saved elsewhere are yours to delete.",
+      "text": "Database, backups, credentials, settings, caches and the key. Thesarium cannot reach copies in your cloud, in Time Machine or on USB sticks. They can only be read with your recovery code. Exports you saved elsewhere are yours to delete.",
       "button": "Delete everything and quit"
     },
     "program": {
-      "mac": "Klarwert quits and shows you the app in the Finder. Drag it to the Trash there.",
-      "windows": "Klarwert quits and starts the uninstaller. If that does not work, remove it under Settings, Apps.",
-      "linux": "Klarwert quits. Then remove the package with your package manager or delete the AppImage file."
+      "mac": "Thesarium quits and shows you the app in the Finder. Drag it to the Trash there.",
+      "windows": "Thesarium quits and starts the uninstaller. If that does not work, remove it under Settings, Apps.",
+      "linux": "Thesarium quits. Then remove the package with your package manager or delete the AppImage file."
     },
     "keepBackups": "Keep backups",
     "keepDocuments": "Keep backups and exports",
@@ -173,17 +173,17 @@
     "word": "delete"
   },
   "waiting": {
-    "title": "Klarwert is opening your data …",
-    "mac": "Is your Mac asking for a password? Then your keychain is locked. It means the password you use to log in to your Mac. Klarwert itself does not have one.",
-    "other": "Is your system asking about the keyring? Unlock it and allow Klarwert to access it. Klarwert only reads its own key there."
+    "title": "Thesarium is opening your data …",
+    "mac": "Is your Mac asking for a password? Then your keychain is locked. It means the password you use to log in to your Mac. Thesarium itself does not have one.",
+    "other": "Is your system asking about the keyring? Unlock it and allow Thesarium to access it. Thesarium only reads its own key there."
   },
   "status": {
-    "checking": "Klarwert is checking the database and backups …",
+    "checking": "Thesarium is checking the database and backups …",
     "failed": "The check did not work: {{error}}",
     "checkedAt": "Checked at {{time}}",
     "again": "Check again",
     "encrypted": "Your database is encrypted.",
-    "notEncrypted": "Your database is not encrypted. Restart Klarwert and it will catch up.",
+    "notEncrypted": "Your database is not encrypted. Restart Thesarium and it will catch up.",
     "damaged": "Parts of the database can no longer be read. Restore a backup under Data & app.",
     "keyInFile": "The key sits next to it in the open because this system has no keychain. Set an app password.",
     "backupGood": "The latest backup is fully readable.",
@@ -195,8 +195,8 @@
   },
   "connections": {
     "title": "Outside connections",
-    "text": "This is what Klarwert is connected to. It has no server of its own.",
-    "none": "Right now Klarwert does not fetch anything from the internet on its own.",
+    "text": "This is what Thesarium is connected to. It has no server of its own.",
+    "none": "Right now Thesarium does not fetch anything from the internet on its own.",
     "via": {
       "enable_banking": "Via Enable Banking",
       "comdirect": "Directly with comdirect",
@@ -207,12 +207,12 @@
     "lastSync": "last {{when}}",
     "validUntil": "access until {{date}}",
     "expired": "access expired",
-    "program": "Klarwert runs this program: {{path}}",
+    "program": "Thesarium runs this program: {{path}}",
     "info": {
-      "enable_banking": "Enable Banking fetches balances and transactions from the bank and passes them on to Klarwert. Disconnecting also ends the access. You can see and end it yourself at any time on the Enable Banking website.",
-      "comdirect": "Every sync needs your PIN and a TAN, and Klarwert stores neither. It signs out again afterwards. Disconnecting deletes the API credentials on this device. You turn off developer access at comdirect.",
-      "scalable": "Klarwert only knows five read commands. It is Scalable's program that is signed in, not Klarwert. Disconnecting leaves that sign-in in place. End it in the terminal with \"sc logout\".",
-      "fints": "Every sync needs your PIN, and Klarwert does not store it. Disconnecting deletes the access on this device."
+      "enable_banking": "Enable Banking fetches balances and transactions from the bank and passes them on to Thesarium. Disconnecting also ends the access. You can see and end it yourself at any time on the Enable Banking website.",
+      "comdirect": "Every sync needs your PIN and a TAN, and Thesarium stores neither. It signs out again afterwards. Disconnecting deletes the API credentials on this device. You turn off developer access at comdirect.",
+      "scalable": "Thesarium only knows five read commands. It is Scalable's program that is signed in, not Thesarium. Disconnecting leaves that sign-in in place. End it in the terminal with \"sc logout\".",
+      "fints": "Every sync needs your PIN, and Thesarium does not store it. Disconnecting deletes the access on this device."
     },
     "quotes": "Security prices",
     "quotesHint": {
@@ -226,16 +226,16 @@
     "allHint": "Accounts and transactions stay.",
     "allButton": "Disconnect all",
     "allTitle": "Disconnect everything?",
-    "allText": "Klarwert ends the access at your banks, deletes all stored credentials and turns off prices and the update check. Your accounts and transactions stay. To sync again, you set up the banks anew.",
+    "allText": "Thesarium ends the access at your banks, deletes all stored credentials and turns off prices and the update check. Your accounts and transactions stay. To sync again, you set up the banks anew.",
     "allDone": "All connections are disconnected"
   },
   "renew": {
     "title": "New recovery code",
-    "text": "Useful if someone has seen the old code or you have lost it. Klarwert re-encrypts the database, credentials and backups. The old code no longer opens them after that.",
-    "copies": "Copies that Klarwert cannot reach keep the old code: a drive that is not plugged in, or older versions in your cloud.",
+    "text": "Useful if someone has seen the old code or you have lost it. Thesarium re-encrypts the database, credentials and backups. The old code no longer opens them after that.",
+    "copies": "Copies that Thesarium cannot reach keep the old code: a drive that is not plugged in, or older versions in your cloud.",
     "confirm": "Renew code",
-    "busy": "Klarwert is re-encrypting …",
-    "failed": "That did not work. Your current code applies until Klarwert shows you a new one. Reason: {{error}}",
+    "busy": "Thesarium is re-encrypting …",
+    "failed": "That did not work. Your current code applies until Thesarium shows you a new one. Reason: {{error}}",
     "reload": "Continue"
   }
 }

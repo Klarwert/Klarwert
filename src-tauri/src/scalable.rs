@@ -1,6 +1,6 @@
 //! Ruft das offizielle Kommandozeilenprogramm von Scalable Capital auf.
 //!
-//! Das Programm kann auch handeln. Klarwert kennt deshalb nur die fünf festen Lesebefehle unten;
+//! Das Programm kann auch handeln. Thesarium kennt deshalb nur die fünf festen Lesebefehle unten;
 //! die Oberfläche kann weder andere Befehle noch eigene Parameter übergeben.
 
 use std::fs;
@@ -62,7 +62,7 @@ fn is_approved(config: &Path, binary: &Path) -> bool {
 }
 
 fn approve(config: &Path, binary: &Path) -> Result<(), String> {
-    let text = binary.to_str().ok_or("Der Pfad enthält Zeichen, die Klarwert nicht lesen kann.")?;
+    let text = binary.to_str().ok_or("Der Pfad enthält Zeichen, die Thesarium nicht lesen kann.")?;
     fs::write(config.join(APPROVED_FILE), text).map_err(|e| e.to_string())
 }
 
@@ -72,7 +72,7 @@ pub struct Program {
     approved: bool,
 }
 
-/// Das Programm, das Klarwert aufrufen würde. `None`: nicht installiert.
+/// Das Programm, das Thesarium aufrufen würde. `None`: nicht installiert.
 #[tauri::command(async)]
 pub fn scalable_program(app: AppHandle, webview: tauri::Webview) -> Result<Option<Program>, String> {
     ensure_main_window(&webview)?;

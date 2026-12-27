@@ -3,7 +3,7 @@ import { MERCHANT_RELEASE_SCHEMA_VERSION } from "@/db/repositories/merchants";
 import { MAX_URL_LENGTH, rulesFileUrl, rulesIssueUrl } from "@/lib/contribute";
 import { todayIso } from "@/lib/dates";
 
-/** Baut aus eigenen Händlern einen Vorschlag für Klarwert-Community-Rules. */
+/** Baut aus eigenen Händlern einen Vorschlag für Thesarium-Community-Rules. */
 
 export interface SuggestedMerchant {
   canonicalName: string;
@@ -62,10 +62,10 @@ export function buildSuggestionIssue(merchants: SuggestedMerchant[]): { url: str
     })
     .join("\n");
   const json = JSON.stringify(buildSuggestionFile(merchants).merchants);
-  const full = rulesIssueUrl(title, `${list}\n\nZum Übernehmen:\n\n\`\`\`json\n${json}\n\`\`\`\n\nErstellt mit Klarwert.`);
+  const full = rulesIssueUrl(title, `${list}\n\nZum Übernehmen:\n\n\`\`\`json\n${json}\n\`\`\`\n\nErstellt mit Thesarium.`);
   if (full.length <= MAX_URL_LENGTH) return { url: full, needsFile: false };
   return {
-    url: rulesIssueUrl(title, "Bitte zieh die eben gespeicherte Datei `klarwert-haendler-vorschlaege.json` hier hinein.\n\nErstellt mit Klarwert."),
+    url: rulesIssueUrl(title, "Bitte zieh die eben gespeicherte Datei `thesarium-haendler-vorschlaege.json` hier hinein.\n\nErstellt mit Thesarium."),
     needsFile: true,
   };
 }

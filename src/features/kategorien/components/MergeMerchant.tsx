@@ -13,7 +13,7 @@ import { mergeByHand, mergeDirection } from "@/lib/merchantDuplicates";
 
 const MAX_HITS = 5;
 
-/** Von Hand mit einem anderen Händler zusammenführen, wenn Klarwert die Dublette nicht selbst erkennt. */
+/** Von Hand mit einem anderen Händler zusammenführen, wenn Thesarium die Dublette nicht selbst erkennt. */
 export function MergeMerchant({ merchant, onMerged }: { merchant: Merchant; onMerged: () => void }) {
   const { t } = useTranslation("kategorien");
   const queryClient = useQueryClient();

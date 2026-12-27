@@ -17,7 +17,7 @@ enthält Hunderte Firmen, und eine freie Schnittstelle dafür gibt es nicht:
 
 ## Entscheidung
 
-Klarwert liefert die Zusammensetzung der 18 wichtigsten Aktienindizes mit (`src/lib/portfolio/indexData.json`, 12 KB). Die App
+Thesarium liefert die Zusammensetzung der 18 wichtigsten Aktienindizes mit (`src/lib/portfolio/indexData.json`, 12 KB). Die App
 ruft dafür nichts ab.
 
 - **Herkunft:** `scripts/build-index-data.mjs` wertet die Meldungen (Form N-PORT) von US-Fonds auf dieselben Indizes aus. Das
@@ -33,7 +33,7 @@ ruft dafür nichts ab.
 ## Konsequenzen
 
 - Die Zahlen sind einige Monate alt. Das Datum steht daneben. Für eine Aufteilung genügt das, Indizes ändern sich langsam.
-- ETFs, die bewusst von ihrem Index abweichen (ESG, Value, Dividenden, Small Caps), und Themenfonds bleiben „Ohne Angabe“. Klarwert
+- ETFs, die bewusst von ihrem Index abweichen (ESG, Value, Dividenden, Small Caps), und Themenfonds bleiben „Ohne Angabe“. Thesarium
   schätzt nicht. Von Hand lässt sich ein ähnlicher Index oder eine eigene Aufteilung wählen.
 - Bei Schwellenländern fehlt die Branche für 12 bis 24 % des Werts, bei Industrieländern meist unter 2 %, in Europa 9 %.
 - US-Fonds und Index weichen minimal ab, und einige Indizes stehen für einen sehr ähnlichen: „MSCI USA“ rechnet mit dem S&P 500,

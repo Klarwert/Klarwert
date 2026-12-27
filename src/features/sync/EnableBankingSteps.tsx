@@ -109,7 +109,7 @@ function LinkBank({ bank }: { bank: string | null }) {
   );
 }
 
-/** Einmalige Einrichtung. Klarwert hat keinen Server, deshalb legt jeder seinen eigenen kostenlosen Zugang an. */
+/** Einmalige Einrichtung. Thesarium hat keinen Server, deshalb legt jeder seinen eigenen kostenlosen Zugang an. */
 function Setup({ bankName, onReady }: { bankName: string | null; onReady: (redirectUrl: string) => void }) {
   const { t } = useTranslation("sync");
   const [file, setFile] = useState<{ name: string; pem: string } | null>(null);
@@ -165,7 +165,7 @@ function Setup({ bankName, onReady }: { bankName: string | null; onReady: (redir
           <ul className="rounded-control border border-border p-3">
             <FormField label="1. Choose your application's environment" hint={t("enableBanking.form.environment")} />
             <FormField label="2. Choose how to generate a private RSA key …" hint={t("enableBanking.form.key")} />
-            <FormField label="Application name" value="Klarwert" />
+            <FormField label="Application name" value="Thesarium" />
             <FormField label="Allowed redirect URLs (one per line)" value={ENABLE_BANKING_REDIRECT_URL} />
             <FormField label="Application description" value={t("enableBanking.form.descriptionValue")} />
             <FormField label="Email for data protection matters" hint={t("enableBanking.form.email")} />
@@ -357,7 +357,7 @@ function BankLogin({ redirectUrl, bankName, renewing = false, initiallyUnlocked,
       await openBankPage(url);
     });
 
-  /** Der eingefügten Adresse fehlt noch etwas, oder sie gehört zu einer anderen Anmeldung? Dann wartet Klarwert auf „Weiter“. */
+  /** Der eingefügten Adresse fehlt noch etwas, oder sie gehört zu einer anderen Anmeldung? Dann wartet Thesarium auf „Weiter“. */
   function handlePaste(text: string, state: string, selected: EnableBankingBank) {
     setRedirected(text);
     try {
@@ -546,7 +546,7 @@ function BankLogin({ redirectUrl, bankName, renewing = false, initiallyUnlocked,
   );
 }
 
-/** Wer Klarwert nur kurz ausprobiert, gibt den Zugriff auch nur kurz frei. */
+/** Wer Thesarium nur kurz ausprobiert, gibt den Zugriff auch nur kurz frei. */
 function ConsentLength({ options, value, onChange }: { options: number[]; value: number | undefined; onChange: (days: number) => void }) {
   const { t } = useTranslation("sync");
   if (options.length < 2) return null;

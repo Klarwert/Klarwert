@@ -9,7 +9,7 @@ import { errorText } from "@/lib/errors";
 import { renewRecoveryCode } from "@/lib/protection";
 import { useProtectionStore } from "@/stores/protectionStore";
 
-/** Neuer Wiederherstellungscode. Klappt es, lädt Klarwert neu und zeigt ihn. */
+/** Neuer Wiederherstellungscode. Klappt es, lädt Thesarium neu und zeigt ihn. */
 export function RenewCodeDialog({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation("schutz");
   const needsPassword = useProtectionStore((s) => s.status?.place === "password");

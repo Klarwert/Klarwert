@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import type { ImportFileKey, ImportFileKind } from "@/db/repositories/importFiles";
 
-/** Eine Datei, bei der Klarwert nachfragen muss. */
+/** Eine Datei, bei der Thesarium nachfragen muss. */
 export interface OpenFile {
   file: File;
   key: ImportFileKey;

@@ -333,7 +333,7 @@ impl<T: Transport> Dialog<T> {
                 let (iban, number, sub) = (segment.text(2, 0), segment.text(1, 0), segment.text(1, 1));
                 let kind = is_number(&segment.text(4, 0));
                 let id = if iban.is_empty() { format!("{number}/{sub}") } else { iban.clone() };
-                // Kredite, Bausparen und Fonds kennt Klarwert auf diesem Weg nicht.
+                // Kredite, Bausparen und Fonds kennt Thesarium auf diesem Weg nicht.
                 if self.accounts.iter().any(|a| a.id == id) || !(1..=39).contains(&kind) || number.is_empty() {
                     return;
                 }

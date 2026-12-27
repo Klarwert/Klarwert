@@ -325,7 +325,7 @@ export async function updateRule(
   return updateRuleWithGroups(id, wrapFlatConditions(conditions), actions);
 }
 
-/** Regeln eines Händlers in Prioritätsreihenfolge (siehe klarwert-haendler-regel-konzept-v2.md). */
+/** Regeln eines Händlers in Prioritätsreihenfolge (siehe thesarium-haendler-regel-konzept-v2.md). */
 export async function listRulesForMerchant(merchantId: number): Promise<RuleWithConditions[]> {
   const all = await listRules();
   return all.filter((r) => r.merchant_id === merchantId);

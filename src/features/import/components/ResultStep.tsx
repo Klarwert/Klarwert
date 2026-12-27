@@ -67,7 +67,7 @@ export function ResultStep({ wizard }: { wizard: ImportWizardState }) {
   );
 }
 
-/** Nur wenn die Spalten von Hand zugeordnet wurden, denn alles andere erkennt Klarwert schon bei jedem. */
+/** Nur wenn die Spalten von Hand zugeordnet wurden, denn alles andere erkennt Thesarium schon bei jedem. */
 function ShareFormatOffer({ format }: { format: FileFormat }) {
   const { t } = useTranslation("feedback");
   const [state, setState] = useState<"offer" | "form" | "done">("offer");

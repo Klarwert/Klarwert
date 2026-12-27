@@ -1,7 +1,7 @@
 /**
  * Demo-Daten-Generator: befüllt die aktuelle (leere) Datenbank mit einer realistischen,
  * mehrmonatigen Transaktionshistorie für einen Musterhaushalt (2 Erwachsene + 1 Kind), damit
- * Klarwert ohne eigene Kontoauszüge ausprobiert werden kann ("Mit Demo-Daten erkunden" im
+ * Thesarium ohne eigene Kontoauszüge ausprobiert werden kann ("Mit Demo-Daten erkunden" im
  * Onboarding, siehe Onboarding.tsx).
  *
  * Wichtige Designentscheidungen:

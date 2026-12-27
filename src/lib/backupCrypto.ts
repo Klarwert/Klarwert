@@ -5,13 +5,15 @@ import { ValidationError } from "@/lib/errors";
  * Verschlüsselte Backups: AES-256-GCM, der Schlüssel entsteht mit PBKDF2 aus dem Passwort. Beides bringt
  * die Webansicht mit. GCM erkennt auch jede nachträgliche Änderung an der Datei.
  */
-const FORMAT = "klarwert-backup-encrypted";
+const FORMAT_SUFFIX = "-backup-encrypted";
+const FORMAT = `thesarium${FORMAT_SUFFIX}`;
 const ITERATIONS = 600_000;
 /** Eine manipulierte Datei soll die App nicht minutenlang rechnen lassen. */
 const MAX_ITERATIONS = 5_000_000;
 
 const EncryptedSchema = z.object({
-  format: z.literal(FORMAT),
+  // Der vordere Teil war früher ein anderer.
+  format: z.string().endsWith(FORMAT_SUFFIX),
   version: z.literal(1),
   iterations: z.number().int().min(100_000).max(MAX_ITERATIONS),
   salt: z.string().max(64),
@@ -45,7 +47,7 @@ export async function encryptBackup(json: string, password: string): Promise<str
 }
 
 /** Steht ganz am Anfang der Datei, deshalb muss dafür nicht alles gelesen werden. */
-export const isEncryptedBackup = (text: string): boolean => text.slice(0, 200).includes(FORMAT);
+export const isEncryptedBackup = (text: string): boolean => text.slice(0, 200).includes(FORMAT_SUFFIX);
 
 export async function decryptBackup(text: string, password: string): Promise<string> {
   try {

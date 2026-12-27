@@ -3,7 +3,7 @@ import { regionOf, type Region } from "./countries";
 import { SECTORS, type Sector } from "./sectors";
 
 /**
- * Zusammensetzung der großen Aktienindizes nach Land und Branche. Sie liegt der App bei, Klarwert fragt dafür
+ * Zusammensetzung der großen Aktienindizes nach Land und Branche. Sie liegt der App bei, Thesarium fragt dafür
  * niemanden. Ein ETF nennt seinen Index im Namen, das gilt auch für Swap-ETFs, die etwas anderes in den Büchern haben.
  *
  * Die Zahlen baut `scripts/build-index-data.mjs` aus den Pflichtmeldungen amerikanischer Fonds auf dieselben

@@ -1,8 +1,11 @@
+// Muss vor dem ersten Lesen laufen. In `main.tsx` käme es zu spät: Der Bau legt gemeinsame Teile in Dateien, die früher laufen.
+import "@/lib/umzug";
+
 /**
  * Sprache und Erscheinungsbild stehen in der verschlüsselten Datenbank. Der Sperrbildschirm braucht
  * beides schon vorher, deshalb liegt eine Kopie im Speicher der Webansicht.
  */
-const KEY = "klarwert-look";
+const KEY = "thesarium-look";
 
 export type Theme = "system" | "light" | "dark";
 /** Flächen, Text und Diagramme. Die Werte stehen in index.css. */

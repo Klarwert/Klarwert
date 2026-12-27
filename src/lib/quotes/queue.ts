@@ -3,7 +3,7 @@ import { QuoteError } from "./types";
 
 /**
  * Warteschlange für alle Kursabfragen. Jeder Anbieter hat seine eigene, darin stehen Kursabruf, Suche
- * und Zusatzangaben hintereinander an. So bleibt Klarwert unter den Grenzen, egal wie groß das Depot ist
+ * und Zusatzangaben hintereinander an. So bleibt Thesarium unter den Grenzen, egal wie groß das Depot ist
  * und wie viele Stellen der App gleichzeitig etwas wissen wollen.
  *
  * Bremst der Anbieter trotzdem (HTTP 429), hält die ganze Schlange an. Kurze Pausen wartet sie ab und
@@ -27,7 +27,7 @@ export interface QueueRules {
 const PATIENCE_MS = 60_000;
 /** Pausen nach dem ersten, zweiten, … Bremsen in Folge */
 const BACKOFF_MS = [30_000, 2 * 60_000, 10 * 60_000, 30 * 60_000, 60 * 60_000];
-/** Länger pausiert Klarwert nie. Liegt ein Ende weiter weg, wurde die Uhr zurückgestellt. */
+/** Länger pausiert Thesarium nie. Liegt ein Ende weiter weg, wurde die Uhr zurückgestellt. */
 const MAX_PAUSE_MS = 60 * 60_000;
 /** Bremst der Anbieter nur bei einer bestimmten Anfrage, hält sie die anderen nicht ewig auf. */
 const MAX_TRIES = 3;
@@ -152,7 +152,7 @@ export class RequestQueue {
 
 /**
  * Yahoo nennt keine Grenzen. Nutzer berichten von stundenlangen Sperren nach rund 950 schnellen Abfragen,
- * Klarwert bleibt deutlich darunter. OpenFIGI und Alpaca nennen ihre Grenzen: 25 und 200 in der Minute.
+ * Thesarium bleibt deutlich darunter. OpenFIGI und Alpaca nennen ihre Grenzen: 25 und 200 in der Minute.
  */
 export const yahooQueue = new RequestQueue({ parallel: 3, limits: [{ count: 5, ms: 1_000 }, { count: 100, ms: 60_000 }, { count: 700, ms: 3_600_000 }] });
 export const openFigiQueue = new RequestQueue({ parallel: 1, limits: [{ count: 24, ms: 60_000 }] });

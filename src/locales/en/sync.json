@@ -2,12 +2,12 @@
   "copy": "Copy",
   "copied": "Copied",
   "approval": {
-    "left": "The approval for {{names}} could not be ended. Klarwert no longer fetches anything, but the approval stays active at Enable Banking until its end date. You can end it on their website."
+    "left": "The approval for {{names}} could not be ended. Thesarium no longer fetches anything, but the approval stays active at Enable Banking until its end date. You can end it on their website."
   },
   "add": {
     "title": "Add an account or portfolio",
     "description": "Where is it held? You will then see how it works, step by step.",
-    "privacy": "The connection runs from this device through official channels. There is no Klarwert server, and Klarwert cannot move money.",
+    "privacy": "The connection runs from this device through official channels. There is no Thesarium server, and Thesarium cannot move money.",
     "search": "Search for a bank, broker or app",
     "popular": "Popular",
     "groups": {
@@ -39,15 +39,15 @@
     "done": "Connected.",
     "doneCount_one": "One transaction imported.",
     "doneCount_other": "{{count}} transactions imported.",
-    "doneAuto": "From now on Klarwert fetches new transactions by itself.",
-    "doneManual": "{{name}} asks for PIN and TAN on every update. Klarwert reminds you when it is time again.",
+    "doneAuto": "From now on Thesarium fetches new transactions by itself.",
+    "doneManual": "{{name}} asks for PIN and TAN on every update. Thesarium reminds you when it is time again.",
     "savedWithError": "The connection is saved, but the first update failed.",
     "close": "Done",
     "otherBank": "Bank",
     "renewed": "Signed in again."
   },
   "mapping": {
-    "intro": "Your bank shared these accounts. Klarwert creates them or continues an existing account.",
+    "intro": "Your bank shared these accounts. Thesarium creates them or continues an existing account.",
     "targetLabel": "Target for {{name}}",
     "new": "Create new",
     "existing": "Continue: {{name}}",
@@ -59,18 +59,18 @@
     "confirm": "Import accounts",
     "loading": "Fetching transactions…",
     "loadingHint": "The first time can take a minute or two.",
-    "currency": "This account is held in {{currency}}. Klarwert does not convert currencies, so it is not imported."
+    "currency": "This account is held in {{currency}}. Thesarium does not convert currencies, so it is not imported."
   },
   "prompt": {
     "continue": "Continue",
     "pin": {
       "title": "PIN for {{bank}}",
-      "description": "Klarwert does not store the PIN. You then confirm the update with a TAN.",
+      "description": "Thesarium does not store the PIN. You then confirm the update with a TAN.",
       "label": "PIN"
     },
     "push": {
       "title": "Confirm in the comdirect app",
-      "description": "Open the photoTAN app and approve the request. Klarwert then continues by itself.",
+      "description": "Open the photoTAN app and approve the request. Thesarium then continues by itself.",
       "waiting": "Waiting for your approval…"
     },
     "photo": {
@@ -93,11 +93,11 @@
     },
     "bankApp": {
       "title": "Approve in your bank's app",
-      "description": "Open your bank's app and approve the access. Klarwert then continues by itself."
+      "description": "Open your bank's app and approve the access. Thesarium then continues by itself."
     },
     "method": {
       "title": "Which TAN method?",
-      "description": "Klarwert remembers your choice."
+      "description": "Thesarium remembers your choice."
     },
     "medium": {
       "title": "Which device?",
@@ -106,11 +106,11 @@
   },
   "enableBanking": {
     "setup": {
-      "intro": "The connection runs through Enable Banking, an EU-regulated account access service. It passes your transactions from the bank on to Klarwert. You set up the access once, which takes about ten minutes. You sign in once to Enable Banking and twice to your bank, each step says what for. It is free for your own accounts and then works for all banks.",
+      "intro": "The connection runs through Enable Banking, an EU-regulated account access service. It passes your transactions from the bank on to Thesarium. You set up the access once, which takes about ten minutes. You sign in once to Enable Banking and twice to your bank, each step says what for. It is free for your own accounts and then works for all banks.",
       "open": "Open Enable Banking",
       "chooseFile": "Choose file",
       "appId": "Application ID (shown with the application)",
-      "storage": "Klarwert stores the key encrypted on this device and does not show it again. It is not part of backups.",
+      "storage": "Thesarium stores the key encrypted on this device and does not show it again. It is not part of backups.",
       "check": "Check access",
       "signIn": "Sign in to Enable Banking",
       "signInText": "Enter your email address. You will receive a link, there is no password. After that the “API applications” page with the form opens.",
@@ -122,27 +122,27 @@
       "search": "Search for a bank",
       "noMatch": "No bank found.",
       "notFound": "“{{bank}}” is not in the list. Choose your bank:",
-      "description": "Next, the sign-in page of {{bank}} opens in your browser. You enter your credentials only there, Klarwert never sees them.",
+      "description": "Next, the sign-in page of {{bank}} opens in your browser. You enter your credentials only there, Thesarium never sees them.",
       "start": "Sign in to {{bank}}",
       "waiting": "Waiting for sign-in…",
       "windowTitle": "Sign in to {{bank}}",
       "otherBank": "Choose another bank",
       "pasteLabel": "Last step: address of the final page",
-      "pasteHint": "At the end, the browser shows an error page. That is expected: copy its full address from the address bar and paste it here. Klarwert then continues by itself.",
+      "pasteHint": "At the end, the browser shows an error page. That is expected: copy its full address from the address bar and paste it here. Thesarium then continues by itself.",
       "finish": "Continue",
       "redoSetup": "Set up access again",
       "hint": {
         "c24": "C24 asks for your phone number and your PIN. Leave “Online Banking App” selected as the method. Then open the C24 app and confirm the request there."
       },
       "renewText": "Banks require a new sign-in every few months. Your accounts, transactions and categories stay as they are.",
-      "why": "With this sign-in you allow Klarwert to fetch your accounts. It usually lasts for several months.",
-      "descriptionInApp": "Next, the Enable Banking page opens in your browser. You enter your {{bank}} credentials there, and Enable Banking passes them on to the bank. Klarwert never sees them.",
+      "why": "With this sign-in you allow Thesarium to fetch your accounts. It usually lasts for several months.",
+      "descriptionInApp": "Next, the Enable Banking page opens in your browser. You enter your {{bank}} credentials there, and Enable Banking passes them on to the bank. Thesarium never sees them.",
       "confirm": "Entered your credentials? Then open your banking app and confirm the request. If there are several, decline the older ones.",
       "slow": "Taking longer? Cancel and sign in again.",
       "slowInApp": "Does the page still say “Waiting for completion of authentication”? Then your confirmation did not arrive, and the page keeps waiting forever. Look in the banking app itself, not every request shows up as a notification. If there is none, sign in again.",
       "cancel": "Cancel",
       "reference": "Enable Banking reference: {{id}}",
-      "useWindow": "Not working? Sign in with the Klarwert window",
+      "useWindow": "Not working? Sign in with the Thesarium window",
       "address": "Check the address bar before you type: up to the first slash, the address ends in enablebanking.com or the address of your bank.",
       "reopen": "Open the page again",
       "validity": {
@@ -155,7 +155,7 @@
     "form": {
       "environment": "Click “Production”. “Sandbox” is preselected, which does not give access to real accounts.",
       "key": "Leave “Generate in the browser (using SubtleCrypto) and export private key” selected.",
-      "descriptionValue": "View my own accounts in Klarwert",
+      "descriptionValue": "View my own accounts in Thesarium",
       "email": "Your own email address.",
       "register": "Finally, click this button. If the cookie notice covers it, confirm or close it first. Your browser then downloads a file ending in .pem. This is your key, do not share it.",
       "optional": "The last four fields may say “(optional)”. For “Production”, Enable Banking usually asks for them anyway. They are not checked as long as you only link your own accounts."
@@ -163,11 +163,11 @@
     "link": {
       "title": "Unlock {{bank}} at Enable Banking",
       "yourBank": "your bank",
-      "open": "Open the “API applications” page at Enable Banking. Your “Klarwert” application is listed there, marked “Inactive” at first.",
+      "open": "Open the “API applications” page at Enable Banking. Your “Thesarium” application is listed there, marked “Inactive” at first.",
       "choose": "Click “Activate by linking accounts”, or “Link accounts” if the application is already active. Choose “Germany”, then {{bank}}, then “personal” and click “Link”.",
-      "login": "Sign in to {{bank}} and share every account you want to see in Klarwert.",
+      "login": "Sign in to {{bank}} and share every account you want to see in Thesarium.",
       "every": "You need to do this once per bank. Enable Banking only returns accounts that are linked here.",
-      "twice": "{{bank}} asks for two sign-ins during setup: with the first you show Enable Banking that the accounts are yours. With the second you allow Klarwert to fetch them. After that, one every few months is enough.",
+      "twice": "{{bank}} asks for two sign-ins during setup: with the first you show Enable Banking that the accounts are yours. With the second you allow Thesarium to fetch them. After that, one every few months is enough.",
       "done": "{{bank}} is unlocked, continue"
     },
     "keyFile": {
@@ -185,7 +185,7 @@
     "clientSecret": "Client secret",
     "username": "Access number (Zugangsnummer)",
     "pin": "PIN",
-    "pinHint": "Klarwert does not store the PIN and asks for it on every update.",
+    "pinHint": "Thesarium does not store the PIN and asks for it on every update.",
     "connect": "Sign in",
     "unlock": "I have signed in at comdirect, remove the block",
     "activate": {
@@ -197,7 +197,7 @@
     },
     "copy": {
       "title": "Copy the two API credentials here",
-      "hint": "Copy them completely and without spaces. Klarwert stores them encrypted on this device and does not show them again."
+      "hint": "Copy them completely and without spaces. Thesarium stores them encrypted on this device and does not show them again."
     },
     "login": {
       "title": "Sign in with your online banking"
@@ -206,17 +206,17 @@
     "known": "Access number •••{{end}}. Just enter your PIN."
   },
   "scalable": {
-    "intro": "Scalable offers its own small program for this, the “Scalable CLI”. Klarwert only uses it to read holdings, transactions and cash.",
+    "intro": "Scalable offers its own small program for this, the “Scalable CLI”. Thesarium only uses it to read holdings, transactions and cash.",
     "check": "Check connection",
-    "writable": "The program is signed in without read protection. Klarwert still only reads, but other programs on this device could place orders with it. Better: sign in again with the command above.",
+    "writable": "The program is signed in without read protection. Thesarium still only reads, but other programs on this device could place orders with it. Better: sign in again with the command above.",
     "continueAnyway": "Connect anyway",
-    "renewIntro": "The sign-in of the Scalable program is only valid for a while. Sign in once more, your data in Klarwert stays.",
+    "renewIntro": "The sign-in of the Scalable program is only valid for a while. Sign in once more, your data in Thesarium stays.",
     "showAll": "Show all steps",
     "allow": {
       "title": "Allow access at Scalable",
       "web": "Sign in to Scalable in your browser. The phone app does not have this setting.",
       "path": "Open “Profile”, then “Security”, then “Agentic Investing”.",
-      "toggle": "Switch on “Scalable CLI”. Leave “Scalable MCP” off, Klarwert does not need it.",
+      "toggle": "Switch on “Scalable CLI”. Leave “Scalable MCP” off, Thesarium does not need it.",
       "confirm": "Tick the box at the bottom (“I understand the associated security risks”).",
       "open": "Open Scalable in the browser"
     },
@@ -236,11 +236,11 @@
       "mac": "Open Terminal (⌘ + space, type “Terminal”, Enter), paste this command and press Enter:",
       "windows": "Open “Terminal” from the start menu, paste this command and press Enter:",
       "linux": "Open a terminal, paste this command and press Enter:",
-      "after": "Your browser then opens. Sign in to Scalable there and confirm on your phone. Back in Klarwert, click “Check connection”."
+      "after": "Your browser then opens. Sign in to Scalable there and confirm on your phone. Back in Thesarium, click “Check connection”."
     },
     "program": {
-      "found": "Klarwert found this program:",
-      "question": "Did you install it from Scalable? Klarwert only runs what you have confirmed once.",
+      "found": "Thesarium found this program:",
+      "question": "Did you install it from Scalable? Thesarium only runs what you have confirmed once.",
       "approve": "Yes, use this program"
     }
   },
@@ -258,7 +258,7 @@
     "expires_one": "Your bank's approval expires in one day.",
     "expires_other": "Your bank's approval expires in {{count}} days.",
     "disconnectTitle": "Disconnect {{name}}?",
-    "disconnectDescription": "Klarwert stops updating this account and deletes the stored credentials. It also ends an approval at Enable Banking. Your accounts and transactions stay.",
+    "disconnectDescription": "Thesarium stops updating this account and deletes the stored credentials. It also ends an approval at Enable Banking. Your accounts and transactions stay.",
     "disconnectConfirm": "Disconnect"
   },
   "menu": {
@@ -275,7 +275,7 @@
     "add": "Connect account",
     "forget": "Remove credentials",
     "forgetTitle": "Remove all credentials?",
-    "forgetText": "Klarwert ends the approvals at Enable Banking and deletes all stored bank credentials. Accounts and transactions stay. To fetch new data you sign in again.",
+    "forgetText": "Thesarium ends the approvals at Enable Banking and deletes all stored bank credentials. Accounts and transactions stay. To fetch new data you sign in again.",
     "forgetConfirm": "Remove",
     "forgetDone": "Credentials removed",
     "cancel": "Cancel",
@@ -284,7 +284,7 @@
     "credentials": "Credentials",
     "credentialsHint": "Encrypted on this device, never in backups. An app password also protects them from other programs.",
     "credentialsLocked": "Encrypted on this device and only opened with your app password. They are not part of backups.",
-    "credentialsInfo": "Stored keys can only be used and deleted, never shown again. Klarwert can only read with them, transfers and orders are permanently blocked. Klarwert never saves your banking PIN.",
+    "credentialsInfo": "Stored keys can only be used and deleted, never shown again. Thesarium can only read with them, transfers and orders are permanently blocked. Thesarium never saves your banking PIN.",
     "protect": "Set app password"
   },
   "result": {
@@ -292,7 +292,7 @@
     "new_other": "{{count}} new transactions.",
     "nothingNew": "Everything is up to date, no new transactions.",
     "pricesFailed": "Prices could not be loaded right now.",
-    "pricesPaused": "The price provider isn't accepting requests right now. Klarwert loads the missing prices later by itself.",
+    "pricesPaused": "The price provider isn't accepting requests right now. Thesarium loads the missing prices later by itself.",
     "upToDate": "Everything is up to date."
   },
   "errors": {
@@ -308,17 +308,17 @@
     "login_cancelled": "The sign-in was cancelled.",
     "login_failed": "The sign-in did not work. Try again.",
     "tan_timeout": "The approval did not arrive in time. Try again and confirm within a minute.",
-    "tan_locked": "Three TAN requests went unanswered. comdirect locks your online banking after the fifth, so Klarwert stops here. Sign in at comdirect once as usual, then remove the block.",
+    "tan_locked": "Three TAN requests went unanswered. comdirect locks your online banking after the fifth, so Thesarium stops here. Sign in at comdirect once as usual, then remove the block.",
     "not_installed": "The Scalable program was not found. Install it as described in step 2 and try again.",
-    "unexpected": "The provider gave an unexpected answer. Try again. If it keeps happening, the message below helps when reporting it to Klarwert.",
+    "unexpected": "The provider gave an unexpected answer. Try again. If it keeps happening, the message below helps when reporting it to Thesarium.",
     "accounts_not_linked": "Signing in worked, but Enable Banking does not release the accounts yet. Unlock the bank there first, as described below.",
-    "not_registered": "The bank does not accept Klarwert on this route yet.",
+    "not_registered": "The bank does not accept Thesarium on this route yet.",
     "login_timeout": "No confirmation arrived from your bank within ten minutes. Open your banking app, decline old requests and sign in again. If it still does not work, import your transactions as a file for now.",
-    "vault_unreadable": "The stored credentials can no longer be read, for example after moving to another computer. Set up the bank again. Klarwert keeps the old file and does not overwrite it.",
-    "program_unconfirmed": "Confirm once which program Klarwert may run for Scalable."
+    "vault_unreadable": "The stored credentials can no longer be read, for example after moving to another computer. Set up the bank again. Thesarium keeps the old file and does not overwrite it.",
+    "program_unconfirmed": "Confirm once which program Thesarium may run for Scalable."
   },
   "guide": {
-    "introAuto": "Klarwert fetches new transactions by itself.",
+    "introAuto": "Thesarium fetches new transactions by itself.",
     "introFile": "How to get the file:",
     "introManual": "This only works by hand.",
     "connect": "Connect automatically",
@@ -326,7 +326,7 @@
     "file": "Choose a file or drop it here",
     "fileHint": "CSV or Excel (.xlsx)",
     "unproven": "We have not been able to test a file from here yet. The preview shows you before the import whether everything is right.",
-    "manualDepot": "Enter your securities once with the number of shares and purchase price. Klarwert then works out the value from the prices.",
+    "manualDepot": "Enter your securities once with the number of shares and purchase price. Thesarium then works out the value from the prices.",
     "manualAccount": "Create the account and update the balance now and then.",
     "createDepot": "Create a portfolio",
     "createAccount": "Create an account",
@@ -337,8 +337,8 @@
   "broker": {
     "title": "Import portfolio transactions",
     "titleFor": "Import {{name}}",
-    "description": "Klarwert reads purchases, sales and dividends from your broker’s file.",
-    "check": "Does this look right? Transactions Klarwert already knows are skipped.",
+    "description": "Thesarium reads purchases, sales and dividends from your broker’s file.",
+    "check": "Does this look right? Transactions Thesarium already knows are skipped.",
     "choose": "Choose files or drop them here",
     "chooseHint": "CSV or Excel (.xlsx), several at once if you like",
     "guides": "How do I get the file from my broker?",
@@ -350,7 +350,7 @@
     "reason": {
       "type": "{{label}} ({{count}}): unknown type",
       "security": "{{label}} ({{count}}): security without ISIN",
-      "currency": "{{label}} ({{count}}): Klarwert does not convert currencies",
+      "currency": "{{label}} ({{count}}): Thesarium does not convert currencies",
       "incomplete": "{{label}} ({{count}}): date, shares or amount missing"
     },
     "depot": "Portfolio",
@@ -359,10 +359,10 @@
     "cashAccount": "Cash account",
     "balanceHint": "Prefilled with the sum of all transactions. If the app shows a different balance, enter that one.",
     "problem": {
-      "pdf": "“{{file}}” is a PDF, which Klarwert cannot read. It needs the CSV export.",
+      "pdf": "“{{file}}” is a PDF, which Thesarium cannot read. It needs the CSV export.",
       "size": "“{{file}}” is too large.",
       "account": "“{{file}}” is a bank statement. Import it on the “Net Worth” page using “Import file”.",
-      "unknown": "“{{file}}” has no columns for date, ISIN and shares, so Klarwert cannot make sense of it.",
+      "unknown": "“{{file}}” has no columns for date, ISIN and shares, so Thesarium cannot make sense of it.",
       "empty": "The file contains no purchases, sales or dividends."
     },
     "shares": "{{shares}} shares",
@@ -377,11 +377,11 @@
     "weekday": "Day of the week",
     "time": "Time",
     "next": "Next time: {{at}}.",
-    "catchUp": "If Klarwert was closed or offline, it catches up the next time you open it.",
+    "catchUp": "If Thesarium was closed or offline, it catches up the next time you open it.",
     "offHint": "Choose “Get transactions and prices” at the top right whenever you want new data."
   },
   "banner": {
-    "expired": "The consent for {{name}} has expired. After signing in again, Klarwert catches up on everything.",
+    "expired": "The consent for {{name}} has expired. After signing in again, Thesarium catches up on everything.",
     "soon_one": "The consent for {{name}} expires tomorrow.",
     "soon_other": "The consent for {{name}} expires in {{count}} days.",
     "several": "These consents need a new sign-in: {{names}}.",
@@ -396,16 +396,16 @@
   "fints": {
     "offer": "You can also sign in directly with {{bank}}. No service in between, but you enter PIN and TAN on every update.",
     "choose": "Sign in directly",
-    "intro": "Klarwert talks to {{bank}} directly via FinTS, like other finance programs do. It can only read.",
+    "intro": "Thesarium talks to {{bank}} directly via FinTS, like other finance programs do. It can only read.",
     "user": "User name",
     "userHint": "The same as in your bank's online banking.",
     "pin": "PIN or password",
-    "pinHint": "Klarwert does not store the PIN and asks for it on every update.",
+    "pinHint": "Thesarium does not store the PIN and asks for it on every update.",
     "connect": "Sign in"
   },
   "passwordAdvice": {
     "title": "Set an app password first?",
-    "text": "You are about to add access to your bank. Klarwert encrypts it, and the key is kept in your system’s keychain. Other programs you run on this computer can read it there. With an app password they no longer can.",
+    "text": "You are about to add access to your bank. Thesarium encrypts it, and the key is kept in your system’s keychain. Other programs you run on this computer can read it there. With an app password they no longer can.",
     "set": "Set app password",
     "later": "Later",
     "where": "You can also do this at any time under Settings → Security."

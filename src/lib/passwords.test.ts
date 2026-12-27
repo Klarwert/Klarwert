@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isEasyToGuess, passwordProblem } from "./passwords";
 
 describe("Passwörter", () => {
-  it.each(["12345678", "87654321", "aaaaaaaa", "Passwort1", "Passwort123!", "Klarwert2026", "qwertzuiop", "abcdefgh", "11223344", "hallo1234"])("%s errät man sofort", (password) => {
+  it.each(["12345678", "87654321", "aaaaaaaa", "Passwort1", "Passwort123!", "Thesarium2026", "qwertzuiop", "abcdefgh", "11223344", "hallo1234"])("%s errät man sofort", (password) => {
     expect(isEasyToGuess(password)).toBe(true);
   });
 

@@ -1,5 +1,5 @@
 {
-  "title": "Welcome to Klarwert",
+  "title": "Welcome to Thesarium",
   "description": "All accounts and portfolios in one place. Your data stays on this device, without sign-up and without a cloud.",
   "yourName": "What is your name?",
   "additionalPerson": "Another person",
@@ -12,5 +12,5 @@
   "error": "That did not work: {{error}}",
   "defaultName": "Me",
   "restore": "I already have a backup",
-  "nameHint": "Ideally first and last name as on your bank statement, so Klarwert recognises transfers to yourself."
+  "nameHint": "Ideally first and last name as on your bank statement, so Thesarium recognises transfers to yourself."
 }

@@ -72,7 +72,7 @@ it("prüft beim Öffnen und auf Wunsch noch einmal", async () => {
 
 it("sagt ohne Verbindungen, dass nichts von selbst ins Internet geht", async () => {
   show();
-  expect(await screen.findByText(/fragt Klarwert von selbst nichts im Internet ab/)).toBeInTheDocument();
+  expect(await screen.findByText(/fragt Thesarium von selbst nichts im Internet ab/)).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Alle trennen" })).not.toBeInTheDocument();
 });
 

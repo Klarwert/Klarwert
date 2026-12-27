@@ -88,6 +88,18 @@ describe("Backup/Restore sichert alle fachlich relevanten Tabellen (Phase 1)", (
     expect(parsed.tables.imports).toBeDefined();
   });
 
+  it("liest auch Exporte aus der Zeit vor dem neuen Namen", async () => {
+    const db = await getDb();
+    const parsed = JSON.parse(await exportBackupJson());
+    parsed.schema_version = 48;
+    delete parsed.tables.file_history;
+    parsed.tables.import_files = [{ id: 1, folder: "klarwert", name: "a.csv", size: 1, modified_ms: 2, status: "imported" }, { id: 2, folder: "manual", name: "b.csv", size: 1, modified_ms: 2, status: "imported" }];
+    parsed.tables.settings = [{ key: "import_watch", value: "klarwert" }, { key: "language", value: "de" }];
+    await importBackupJson(JSON.stringify(parsed));
+    expect(await db.select("select id, folder, name from file_history order by id")).toEqual([{ id: 1, folder: "own", name: "a.csv" }, { id: 2, folder: "manual", name: "b.csv" }]);
+    expect(await db.select("select key, value from settings order by key")).toEqual([{ key: "import_watch", value: "own" }, { key: "language", value: "de" }]);
+  });
+
   it("importBackupJson bricht kontrolliert ab, wenn das Backup Fremdschlüssel-inkonsistent ist", async () => {
     const db = await getDb();
     const categoryId = await createCategory({ name: "Inkonsistenz-Test", color: "#abcdef" });

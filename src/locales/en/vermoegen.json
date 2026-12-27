@@ -18,7 +18,7 @@
   "noAccounts": "No accounts created yet",
   "noAccountsDesc": "Create your first account or asset to get started.",
   "addAsset": "Account / Asset",
-  "balanceMismatch": "Klarwert calculates {{calculated}}, last confirmed were {{confirmed}}. Transactions of {{diff}} are probably missing.",
+  "balanceMismatch": "Thesarium calculates {{calculated}}, last confirmed were {{confirmed}}. Transactions of {{diff}} are probably missing.",
   "updateNow": "Update now",
   "noAccountsFilter": "No accounts match this filter.",
   "unconfirmedBalance": "Enter balance",
@@ -95,7 +95,7 @@
     "deleteLog": "Savings goal \"{{name}}\" deleted",
     "deleteConfirmTitle": "Delete \"{{name}}\"?",
     "deleteConfirmDesc": "Transactions will lose this assignment but will be kept.",
-    "info": "What you are saving for, such as an emergency fund or a holiday. Assign a transaction to a purpose and it counts as saved, not as spending. Klarwert remembers this for the next similar transaction.",
+    "info": "What you are saving for, such as an emergency fund or a holiday. Assign a transaction to a purpose and it counts as saved, not as spending. Thesarium remembers this for the next similar transaction.",
     "reached": "Goal reached",
     "reachedIn": "Reached in {{month}} if you keep saving {{amount}} a month",
     "noPace": "Nothing was added in the last three months"
@@ -130,7 +130,7 @@
     "showAll": "Show total net worth again",
     "clickHint": "Click the curve or drag across a period to see what changed."
   },
-  "unconfirmedBalanceInfo": "Klarwert calculates the balance from your transactions and needs the real balance from your bank once. After that your net worth is right too.",
+  "unconfirmedBalanceInfo": "Thesarium calculates the balance from your transactions and needs the real balance from your bank once. After that your net worth is right too.",
   "setBalance": "Enter balance",
   "assetCount_one": "One account",
   "assetCount_other": "{{count}} accounts and assets",
@@ -151,7 +151,7 @@
   },
   "ownAccounts": {
     "title": "Is this account yours?",
-    "text": "These bookings are in your name, but Klarwert does not know the account behind them yet. If it is yours, they count as transfers instead of spending.",
+    "text": "These bookings are in your name, but Thesarium does not know the account behind them yet. If it is yours, they count as transfers instead of spending.",
     "done": "All sorted.",
     "noPurpose": "No reference",
     "from": "sent from {{account}}",

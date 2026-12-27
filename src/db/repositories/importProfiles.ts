@@ -114,7 +114,7 @@ export async function deleteImportProfile(id: number): Promise<void> {
   await db.execute("update import_profiles set is_deleted = 1 where id = $1", [id]);
 }
 
-/** Kontokennungs-Mapping (Mehrkonto-Dateien, z. B. C24): source_value (z. B. Kontoname/-nummer laut Bank-Export) -> Klarwert-Konto. */
+/** Kontokennungs-Mapping (Mehrkonto-Dateien, z. B. C24): source_value (z. B. Kontoname/-nummer laut Bank-Export) -> Thesarium-Konto. */
 export async function listAccountMapForProfile(profileId: number): Promise<ImportProfileAccountMap[]> {
   const db = await getDb();
   return db.select<ImportProfileAccountMap[]>(

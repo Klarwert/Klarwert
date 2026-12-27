@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import {
   Calculator, ChartPie, FileText, FolderOpen, Landmark, LayoutGrid, LineChart, MessageCircle, PanelLeft, ReceiptText, Settings, Tags, Target, type LucideIcon,
 } from "lucide-react";
-import { KlarwertLogo } from "@/components/KlarwertMark";
+import { ThesariumLogo } from "@/components/ThesariumMark";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn, shortcut } from "@/lib/utils";
 import { useFeedbackStore } from "@/stores/feedbackStore";
@@ -86,7 +86,7 @@ export function Sidebar() {
           onClick={() => navigate("uebersicht")}
           className="rounded-control transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
         >
-          <KlarwertLogo labelClassName={cn("sr-only", !collapsed && "lg:not-sr-only")} />
+          <ThesariumLogo labelClassName={cn("sr-only", !collapsed && "lg:not-sr-only")} />
         </button>
         {/* Unter 1024 px ist ohnehin kein Platz für die Namen. */}
         <button

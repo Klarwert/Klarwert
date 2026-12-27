@@ -2,7 +2,7 @@
 //!
 //! Schlüssel, Kennwörter und die Zugangsmarken der Bank bleiben hier. Die Oberfläche sagt nur, bei wem
 //! sie anfragen will, und bekommt die Antwort. Selbst wenn dort fremder Code liefe, fände er nichts,
-//! womit sich jemand außerhalb von Klarwert bei einer Bank anmelden könnte.
+//! womit sich jemand außerhalb von Thesarium bei einer Bank anmelden könnte.
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -31,7 +31,7 @@ struct Login {
 
 static LOGINS: Mutex<Option<HashMap<String, Login>>> = Mutex::new(None);
 
-/// `access` steht nur bei der Einrichtung dabei: Klarwert prüft neue Zugangsdaten, bevor es sie ablegt.
+/// `access` steht nur bei der Einrichtung dabei: Thesarium prüft neue Zugangsdaten, bevor es sie ablegt.
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Auth {

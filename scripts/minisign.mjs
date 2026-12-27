@@ -58,7 +58,7 @@ function readPublicKey(encoded) {
 
 const digest = (data) => createHash("blake2b512").update(data).digest();
 
-/** @returns {string} Inhalt der .sig-Datei. Die Version steht im unterschriebenen Teil, ältere Pakete lehnt Klarwert damit ab. */
+/** @returns {string} Inhalt der .sig-Datei. Die Version steht im unterschriebenen Teil, ältere Pakete lehnt Thesarium damit ab. */
 export function sign(data, name, version, encodedKey, password, time = new Date()) {
   const { id, privateKey } = openKey(encodedKey, password);
   const signature = signBytes(null, digest(data), privateKey);
@@ -67,7 +67,7 @@ export function sign(data, name, version, encodedKey, password, time = new Date(
   return encodeFile("untrusted comment: signature from tauri secret key", Buffer.concat([Buffer.from("ED"), id, signature]).toString("base64"), `trusted comment: ${note}`, noteSignature.toString("base64"));
 }
 
-/** Prüft eine Unterschrift so, wie es jedes installierte Klarwert tut. */
+/** Prüft eine Unterschrift so, wie es jedes installierte Thesarium tut. */
 export function verify(data, encodedSignature, encodedPublicKey) {
   const [, content, comment, noteSignature] = lines(encodedSignature);
   const box = Buffer.from(content ?? "", "base64");

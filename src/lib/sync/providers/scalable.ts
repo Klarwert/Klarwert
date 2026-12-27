@@ -19,7 +19,7 @@ import { Amount, cleanText, firstValidDate, parseShape, toCents } from "./shared
  * https://github.com/ScalableCapital/scalable-cli
  *
  * Der native Teil (src-tauri/src/scalable.rs) kennt nur fünf Lesebefehle. Die Anmeldung bleibt beim
- * Nutzer im Terminal (`sc login --local-read-only`), Klarwert sieht keine Zugangsdaten.
+ * Nutzer im Terminal (`sc login --local-read-only`), Thesarium sieht keine Zugangsdaten.
  */
 
 const MAX_PAGES = 200;

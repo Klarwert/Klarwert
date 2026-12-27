@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { changePassword, isKeyFor, sign, verify } from "../../scripts/minisign.mjs";
 
 const PASSWORD = "nur für diesen Test";
-const PACKAGE = "Klarwert_9.9.9_amd64.deb";
+const PACKAGE = "Thesarium_9.9.9_amd64.deb";
 const root = path.resolve(import.meta.dirname, "../..");
 const release = readFileSync(path.join(root, ".github/workflows/release.yml"), "utf8");
 let folder = "";
@@ -18,7 +18,7 @@ const read = (name: string) => readFileSync(path.join(folder, name), "utf8").tri
 const decode = (encoded: string) => Buffer.from(encoded, "base64").toString("utf8").split("\n");
 
 beforeAll(() => {
-  folder = mkdtempSync(path.join(tmpdir(), "klarwert-schluessel-"));
+  folder = mkdtempSync(path.join(tmpdir(), "thesarium-schluessel-"));
   tauri("generate", "--ci", "--password", PASSWORD, "--write-keys", "probe.key");
   tauri("generate", "--ci", "--password", "", "--write-keys", "fremd.key");
   writeFileSync(path.join(folder, PACKAGE), "Inhalt des Pakets");
@@ -92,7 +92,7 @@ describe("Release-Ablauf", () => {
     const before = readFileSync(config, "utf8");
     const run = spawnSync(process.execPath, [path.join(root, "scripts/update-key.mjs")], { env: { ...process.env, HOME: folder, USERPROFILE: folder }, input: "", encoding: "utf8" });
     expect(run.status).toBe(1);
-    expect(run.stderr).toContain("klarwert-mit-passwort.key");
+    expect(run.stderr).toContain("thesarium-mit-passwort.key");
     expect(run.stdout).not.toContain("Neues Passwort");
     expect(readFileSync(config, "utf8")).toBe(before);
   });
@@ -102,6 +102,6 @@ describe("Release-Ablauf", () => {
     const build = jobs.build.split("- name: ").find((step) => step.startsWith("Build Tauri app"));
     expect(build).toContain("npx tauri build");
     expect(build).not.toContain("shell: bash");
-    expect(jobs.build).toContain("-type f -name 'Klarwert*'");
+    expect(jobs.build).toContain("-type f -name 'Thesarium*'");
   });
 });

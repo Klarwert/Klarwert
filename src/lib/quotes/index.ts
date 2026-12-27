@@ -74,7 +74,7 @@ const REFRESH_INTERVAL_MS = 4 * 3_600_000;
 /** Vor der ersten Buchung etwas Vorlauf, damit der Startkurs kein Feiertag ist. */
 const LEAD_DAYS = 7;
 const DEFAULT_HISTORY_DAYS = 365;
-/** So lange fragt Klarwert nicht noch einmal nach einem verkauften Wertpapier, das der Anbieter nicht kennt. */
+/** So lange fragt Thesarium nicht noch einmal nach einem verkauften Wertpapier, das der Anbieter nicht kennt. */
 const NOT_FOUND_DAYS = 30;
 /** Erfundene Wertpapiere aus den Beispieldaten, siehe demoDepot.ts */
 const EXAMPLE_PREFIX = "XX";
@@ -83,7 +83,7 @@ export interface PriceRefreshResult {
   status: "done" | "disabled" | "recent";
   updated: number;
   failed: { isin: string; name: string; reason: QuoteFailure; detail: string }[];
-  /** Der Anbieter bremst. Den Rest holt Klarwert ab diesem Zeitpunkt von selbst. */
+  /** Der Anbieter bremst. Den Rest holt Thesarium ab diesem Zeitpunkt von selbst. */
   resumeAt: number | null;
 }
 
@@ -232,7 +232,7 @@ const queueOf = (providerId: PriceProviderId) => (providerId === "alpaca" ? alpa
 
 async function createProvider(settings: QuoteSettings): Promise<PriceProvider> {
   const isAlpaca = settings.providerId === "alpaca";
-  // Eine Pause gilt auch nach einem Neustart weiter, sonst liefe Klarwert sofort in die nächste.
+  // Eine Pause gilt auch nach einem Neustart weiter, sonst liefe Thesarium sofort in die nächste.
   queueOf(settings.providerId).restUntil(Number(await getSetting("quotes_paused_until")));
   return isAlpaca ? createAlpaca() : new YahooFinanceProvider(settings.directoryAccepted);
 }
@@ -264,7 +264,7 @@ async function loadTargets(provider: PriceProvider, targets: Target[]): Promise<
     try {
       const symbol = security?.symbol && (security.symbol_currency ?? currency) === currency ? security.symbol : null;
       let series = await loadSeries(provider, { isin, currency, symbol }, from);
-      // Nach einem Aktiensplit passen die gespeicherten Kurse davor nicht mehr. Dann lädt Klarwert den Verlauf neu.
+      // Nach einem Aktiensplit passen die gespeicherten Kurse davor nicht mehr. Dann lädt Thesarium den Verlauf neu.
       if (fullFrom < from && series.splits.some((s) => !knownSplits.has(`${isin} ${s.date}`))) series = await provider.load({ isin, currency, symbol: series.symbol }, fullFrom);
       await saveAutoPrices(isin, series.quotes, series.currency);
       await saveSecurityDividends(isin, series.dividends, series.currency);
@@ -282,7 +282,7 @@ async function loadTargets(provider: PriceProvider, targets: Target[]): Promise<
       result.updated += 1;
     } catch (e) {
       const error = e instanceof QuoteError ? e : new QuoteError("unavailable", String(e));
-      // Verkaufte und abgelaufene Wertpapiere rechnet Klarwert mit den Preisen aus den Buchungen, da fehlt nichts.
+      // Verkaufte und abgelaufene Wertpapiere rechnet Thesarium mit den Preisen aus den Buchungen, da fehlt nichts.
       if (held || error.reason !== "not_found") result.failed.push({ isin, name, reason: error.reason, detail: error.message });
       else await markNotFound(isin);
     }
@@ -338,7 +338,7 @@ export async function searchSecurities(query: string): Promise<SecurityMatch[]> 
   const settings = await getQuoteSettings();
   if (!settings.enabled || settings.providerId !== "yahoo") return [];
   const matches = (await (await createProvider(settings)).search?.(query.trim(), await getSetting("currency"))) ?? [];
-  // Ein Treffer ohne ISIN kann ein Wertpapier sein, das Klarwert schon kennt. Es soll nicht doppelt dastehen.
+  // Ein Treffer ohne ISIN kann ein Wertpapier sein, das Thesarium schon kennt. Es soll nicht doppelt dastehen.
   const known = new Map([...(await listSecurities()).values()].filter((s) => s.symbol && isIsin(s.isin)).map((s) => [s.symbol, s.isin]));
   return matches.map((m) => (isIsin(m.isin) ? m : { ...m, isin: known.get(m.symbol) ?? m.isin }));
 }

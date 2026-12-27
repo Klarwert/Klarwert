@@ -5,7 +5,7 @@
 
 ## Kontext
 
-Klarwert verwaltet zwei Arten von Inhalten: kuratierte Inhalte (Template-Kategorien, Händler-Stammdaten, Bankformat-Profile) und nutzereigene Inhalte (selbst angelegte Kategorien, eigene Regeln, Kontennamen).
+Thesarium verwaltet zwei Arten von Inhalten: kuratierte Inhalte (Template-Kategorien, Händler-Stammdaten, Bankformat-Profile) und nutzereigene Inhalte (selbst angelegte Kategorien, eigene Regeln, Kontennamen).
 
 Kuratierte Inhalte sollen in jeder Sprache korrekt erscheinen. Nutzereigene Inhalte sind Daten des Nutzers und müssen unberührt bleiben.
 

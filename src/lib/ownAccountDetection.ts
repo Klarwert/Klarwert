@@ -2,7 +2,7 @@ import type Database from "@tauri-apps/plugin-sql";
 import { cleanIban, isValidIban } from "@/lib/ownIban";
 import { isFullName, isOwnName, type NameCount } from "@/lib/ownTransfers";
 
-/** Kontonummern auf den eigenen Namen, zu denen es in Klarwert noch kein Konto gibt. */
+/** Kontonummern auf den eigenen Namen, zu denen es in Thesarium noch kein Konto gibt. */
 
 /** Eine einzelne Überweisung kann ein Zufall sein, etwa eine Rückzahlung an eine gleichnamige Person. */
 const MIN_BOOKINGS = 2;

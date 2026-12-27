@@ -1,7 +1,7 @@
 export const MIN_PASSWORD_LENGTH = 8;
 
 const SEQUENCES = ["01234567890", "abcdefghijklmnopqrstuvwxyz", "qwertzuiopü", "qwertyuiop", "asdfghjklöä", "yxcvbnm", "zxcvbnm"];
-const FAVOURITES = /passwor[dt]|kennwort|geheim|klarwert|willkommen|hallo|iloveyou|letmein|admin/g;
+const FAVOURITES = /passwor[dt]|kennwort|geheim|thesarium|willkommen|hallo|iloveyou|letmein|admin/g;
 
 /** Fasst Folgen wie „1234“ oder „qwertz“ zu einem Zeichen zusammen, vorwärts und rückwärts. */
 function withoutSequences(password: string): string {

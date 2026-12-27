@@ -1,6 +1,6 @@
 {
   "title": "Feedback & Mitmachen",
-  "description": "Klarwert wird von den Menschen besser, die es benutzen. Programmieren musst du dafür nicht.",
+  "description": "Thesarium wird von den Menschen besser, die es benutzen. Programmieren musst du dafür nicht.",
   "back": "Zurück",
   "continue": "Weiter auf GitHub",
   "asChange": "Direkt als Änderung einreichen",
@@ -16,7 +16,7 @@
     },
     "bank": {
       "title": "Bankdatei vorschlagen",
-      "hint": "Damit Klarwert die Dateien deiner Bank bei allen erkennt"
+      "hint": "Damit Thesarium die Dateien deiner Bank bei allen erkennt"
     },
     "merchants": {
       "title": "Händler vorschlagen",
@@ -38,17 +38,17 @@
     "copied": "Text kopiert"
   },
   "bank": {
-    "description": "Wähle eine Datei, die du bei deiner Bank heruntergeladen hast. Kennt Klarwert ihren Aufbau noch nicht, öffnet sich der Import. Ordne dort die Spalten zu, danach kannst du den Aufbau für alle vorschlagen.",
+    "description": "Wähle eine Datei, die du bei deiner Bank heruntergeladen hast. Kennt Thesarium ihren Aufbau noch nicht, öffnet sich der Import. Ordne dort die Spalten zu, danach kannst du den Aufbau für alle vorschlagen.",
     "file": "Datei hier ablegen oder auswählen",
     "fileHint": "CSV oder Excel. Deine Buchungen bleiben auf deinem Computer.",
-    "known": "Diese Datei erkennt Klarwert schon von selbst. Du kannst sie einfach importieren.",
+    "known": "Diese Datei erkennt Thesarium schon von selbst. Du kannst sie einfach importieren.",
     "notShareable": "In den Spaltennamen dieser Datei stehen Daten statt Überschriften. Deshalb lässt sich ihr Aufbau nicht teilen.",
     "name": "Von welcher Bank ist die Datei?",
     "namePlaceholder": "Zum Beispiel Sparda-Bank",
     "shared": "Geteilt werden nur die Namen der Spalten und ihre Bedeutung:",
     "noBookings": "Die Beispielzeile ist erfunden, keine deiner Buchungen ist dabei.",
     "offer": "Hilf anderen mit derselben Bank",
-    "offerHint": "Klarwert kannte diese Datei noch nicht. Schlag ihren Aufbau vor, dann klappt es bei allen von selbst.",
+    "offerHint": "Thesarium kannte diese Datei noch nicht. Schlag ihren Aufbau vor, dann klappt es bei allen von selbst.",
     "offerButton": "Ansehen"
   }
 }

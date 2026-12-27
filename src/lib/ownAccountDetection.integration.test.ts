@@ -64,7 +64,7 @@ describe("Konten auf den eigenen Namen", () => {
 });
 
 describe("Beendete Verträge", () => {
-  it("meldet nur, was Klarwert noch laufend kannte", async () => {
+  it("meldet nur, was Thesarium noch laufend kannte", async () => {
     const db = await getDb();
     const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
     for (const [id, name, detected, last] of [

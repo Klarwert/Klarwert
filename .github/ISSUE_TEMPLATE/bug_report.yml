@@ -26,7 +26,7 @@ body:
   - type: input
     id: version
     attributes:
-      label: Version von Klarwert
+      label: Version von Thesarium
       description: Steht unter Einstellungen → Daten & App.
       placeholder: "0.2.2"
   - type: textarea

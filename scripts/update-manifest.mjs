@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Schreibt `latest.json`. Darin sieht jedes Klarwert nach, ob es eine neue Version gibt, wo sie liegt und welche
+ * Schreibt `latest.json`. Darin sieht jedes Thesarium nach, ob es eine neue Version gibt, wo sie liegt und welche
  * Unterschrift sie haben muss. Läuft im Release-Ablauf nach dem Unterschreiben und bricht ab, wenn ein System fehlt
  * oder der Schlüssel nicht zu dem in der App passt.
  *
@@ -10,7 +10,7 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-const DOWNLOADS = "https://github.com/Klarwert/Klarwert/releases/download";
+const DOWNLOADS = "https://github.com/Thesarium/Thesarium/releases/download";
 
 /** Ende des Dateinamens und die Systeme, für die das Paket gilt */
 const PACKAGES = [
@@ -45,7 +45,7 @@ export function manifest(version, signatures, publicKey, date = new Date()) {
     const [{ name, signature }] = found;
     const signedVersion = /version:(\S+)/.exec(Buffer.from(signature, "base64").toString("utf8"))?.[1];
     if (signedVersion !== version) throw new Error(`${name} ist für Version ${signedVersion} unterschrieben, nicht für ${version}`);
-    // Sonst lehnte jedes installierte Klarwert das Update ab.
+    // Sonst lehnte jedes installierte Thesarium das Update ab.
     if (!keyId(publicKey) || keyId(signature) !== keyId(publicKey)) throw new Error(`${name} ist mit einem anderen Schlüssel unterschrieben als dem in tauri.conf.json`);
     const url = `${DOWNLOADS}/v${version}/${encodeURIComponent(name.slice(0, -".sig".length))}`;
     for (const system of systems) platforms[system] = { signature: signature.trim(), url };

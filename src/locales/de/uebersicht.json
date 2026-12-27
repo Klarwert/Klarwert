@@ -82,7 +82,7 @@
   },
   "empty": {
     "title": "Noch nichts zu sehen",
-    "description": "Verbinde deine Bank oder importiere einen Kontoauszug. Danach zeigt Klarwert hier Vermögen, Einnahmen und Ausgaben.",
+    "description": "Verbinde deine Bank oder importiere einen Kontoauszug. Danach zeigt Thesarium hier Vermögen, Einnahmen und Ausgaben.",
     "action": "Erstes Konto hinzufügen"
   },
   "other": "Sonstige",

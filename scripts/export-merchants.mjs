@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Schreibt die Händlerliste der App (src/db/seedMerchants.ts) in das Repository Klarwert-Community-Rules.
-// Aufruf: node scripts/export-merchants.mjs [Ordner, sonst ../Klarwert-Community-Rules]
+// Schreibt die Händlerliste der App (src/db/seedMerchants.ts) in das Repository Thesarium-Community-Rules.
+// Aufruf: node scripts/export-merchants.mjs [Ordner, sonst ../Thesarium-Community-Rules]
 //
 // Die allgemeinen Suchmuster („Restaurant“, „Hotel“) bleiben in der App: Bis 0.2.2 bekämen sie aus der
 // Community-Datei denselben Rang wie echte Händler. Händler und Schreibweisen, die nur dort stehen,
@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const target = path.resolve(process.argv[2] ?? path.join(root, "../Klarwert-Community-Rules"));
+const target = path.resolve(process.argv[2] ?? path.join(root, "../Thesarium-Community-Rules"));
 if (!existsSync(path.join(target, "merchants"))) {
   console.error(`Kein Ordner „merchants“ in ${target}.`);
   process.exit(1);

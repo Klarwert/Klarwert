@@ -1,4 +1,4 @@
--- klarwert – sqlite schema v1 (schema_version = 1)
+-- thesarium – sqlite schema v1 (schema_version = 1)
 -- konventionen: beträge als integer-cents, daten als iso-text (yyyy-mm-dd),
 -- zeitstempel als iso-text (utc), booleans als integer 0/1
 

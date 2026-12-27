@@ -325,7 +325,7 @@ export type RuleField = "purpose" | "counterparty" | "amount" | "asset" | "custo
 export type RuleOperator = "contains" | "equals" | "approx" | "greater_than" | "less_than" | "between";
 export type RuleCreatedFrom = "manual" | "aufraeumen" | "vertrag";
 
-/** Bedingungsgruppen einer Regel sind ODER-verknüpft, siehe klarwert-regelbuilder-erweiterung. */
+/** Bedingungsgruppen einer Regel sind ODER-verknüpft, siehe thesarium-regelbuilder-erweiterung. */
 export interface RuleConditionGroup {
   id: number;
   rule_id: number;

@@ -2175,39 +2175,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "klarwert"
-version = "0.2.4"
-dependencies = [
- "base64 0.22.1",
- "dirs 6.0.0",
- "keyring",
- "libc",
- "libsqlite3-sys",
- "objc2",
- "objc2-foundation",
- "reqwest",
- "ring",
- "rustls",
- "semver",
- "serde",
- "serde_json",
- "sqlx",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-fs",
- "tauri-plugin-notification",
- "tauri-plugin-opener",
- "tauri-plugin-single-instance",
- "tauri-plugin-sql",
- "tauri-plugin-updater",
- "tokio",
- "windows-sys 0.61.2",
- "zbus",
- "zeroize",
-]
-
-[[package]]
 name = "libappindicator"
 version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4732,6 +4699,39 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5fed54709c5b3a53d09bb1c113ea4f5ceafd1e772ddcb0030a82e1d56c087b08"
 dependencies = [
  "new_debug_unreachable",
+]
+
+[[package]]
+name = "thesarium"
+version = "0.2.5"
+dependencies = [
+ "base64 0.22.1",
+ "dirs 6.0.0",
+ "keyring",
+ "libc",
+ "libsqlite3-sys",
+ "objc2",
+ "objc2-foundation",
+ "reqwest",
+ "ring",
+ "rustls",
+ "semver",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-fs",
+ "tauri-plugin-notification",
+ "tauri-plugin-opener",
+ "tauri-plugin-single-instance",
+ "tauri-plugin-sql",
+ "tauri-plugin-updater",
+ "tokio",
+ "windows-sys 0.61.2",
+ "zbus",
+ "zeroize",
 ]
 
 [[package]]

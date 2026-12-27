@@ -7,7 +7,7 @@
     "importReminder": "{{name}}: Letzter Import liegt {{days}} Tage zurück.",
     "budgetExceeded": "Budget überschritten: {{category}} ({{percent}} %)",
     "budget80": "Budget fast aufgebraucht: {{category}} ({{percent}} %)",
-    "balanceMismatch": "{{name}}: Klarwert kommt auf {{calculated}}, die Bank meldete {{confirmed}}.",
+    "balanceMismatch": "{{name}}: Thesarium kommt auf {{calculated}}, die Bank meldete {{confirmed}}.",
     "importFailed": "Import fehlgeschlagen ({{asset}}, {{filename}}): {{error}}",
     "importFailedUnknownError": "unbekannter Fehler",
     "priceChange": "Preisänderung bei {{name}}: {{from}} → {{to}}",
@@ -17,8 +17,8 @@
     "contractsDetected_other": "{{count}} neue Verträge erkannt",
     "transfersDetected_one": "Eine mögliche Umbuchung",
     "transfersDetected_other": "{{count}} mögliche Umbuchungen",
-    "ownAccounts_one": "Ein Konto auf den Namen {{name}} fehlt noch in Klarwert",
-    "ownAccounts_other": "{{count}} Konten auf deinen Namen fehlen noch in Klarwert"
+    "ownAccounts_one": "Ein Konto auf den Namen {{name}} fehlt noch in Thesarium",
+    "ownAccounts_other": "{{count}} Konten auf deinen Namen fehlen noch in Thesarium"
   },
-  "osNotificationTitle": "Klarwert Hinweis"
+  "osNotificationTitle": "Thesarium Hinweis"
 }

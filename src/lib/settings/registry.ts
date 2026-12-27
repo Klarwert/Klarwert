@@ -65,7 +65,7 @@ export const SETTINGS_REGISTRY = {
   },
 
   // Sicherheit
-  /** Wie oft Klarwert von selbst eine Sicherung anlegt. Vor jedem Update gibt es immer eine. */
+  /** Wie oft Thesarium von selbst eine Sicherung anlegt. Vor jedem Update gibt es immer eine. */
   auto_backup: {
     key: "auto_backup",
     schema: z.enum(["daily", "weekly", "off"]),
@@ -191,7 +191,7 @@ export const SETTINGS_REGISTRY = {
     schema: z.string(),
     default: "",
   },
-  /** Der Kursanbieter bremst, bis dahin fragt Klarwert nicht (Zeitstempel in ms) */
+  /** Der Kursanbieter bremst, bis dahin fragt Thesarium nicht (Zeitstempel in ms) */
   quotes_paused_until: {
     key: "quotes_paused_until",
     schema: z.string().regex(/^\d+$/),
@@ -199,10 +199,10 @@ export const SETTINGS_REGISTRY = {
   },
 
   // Import
-  /** Ordner, in dem Klarwert nach neuen Kontoauszügen schaut */
+  /** Ordner, in dem Thesarium nach neuen Kontoauszügen schaut */
   import_watch: {
     key: "import_watch",
-    schema: z.enum(["off", "downloads", "klarwert"]),
+    schema: z.enum(["off", "downloads", "own"]),
     default: "off",
   },
 

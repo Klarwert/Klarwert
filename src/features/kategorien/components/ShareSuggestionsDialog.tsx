@@ -94,7 +94,7 @@ export function ShareSuggestionsDialog({ onClose }: { onClose: () => void }) {
   async function saveFile(chosen: SuggestedMerchant[]): Promise<boolean> {
     const path = await save({
       title: t("merchants.share.title"),
-      defaultPath: "klarwert-haendler-vorschlaege.json",
+      defaultPath: "thesarium-haendler-vorschlaege.json",
       filters: [{ name: "JSON", extensions: ["json"] }],
     });
     if (!path) return false;

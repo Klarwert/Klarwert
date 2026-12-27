@@ -33,7 +33,7 @@ export const BACKUP_TABLES = [
   "value_history",
   "import_profile_account_map",
   "imports",
-  "import_files",
+  "file_history",
   "contracts",
   "recurring_payments",
   "rules",
@@ -77,7 +77,7 @@ export const BACKUP_TABLES = [
   "settings",
 ];
 
-/** Ohne diese Tabellen ist eine Datei kein Klarwert-Backup. */
+/** Ohne diese Tabellen ist eine Datei kein Thesarium-Backup. */
 const REQUIRED_TABLES = ["settings", "persons", "assets", "categories", "transactions"];
 
 const BackupSchema = z.object({
@@ -115,19 +115,30 @@ export async function readBackup(json: string): Promise<BackupData> {
   try {
     raw = JSON.parse(json);
   } catch (e) {
-    throw new ValidationError("Die Datei ist kein gültiges Klarwert-Backup.", String(e));
+    throw new ValidationError("Die Datei ist kein gültiges Thesarium-Backup.", String(e));
   }
   const parsed = BackupSchema.safeParse(raw);
-  if (!parsed.success) throw new ValidationError("Die Datei ist kein gültiges Klarwert-Backup.", parsed.error.message);
+  if (!parsed.success) throw new ValidationError("Die Datei ist kein gültiges Thesarium-Backup.", parsed.error.message);
 
   const missing = REQUIRED_TABLES.filter((t) => !Array.isArray(parsed.data.tables[t]));
   if (missing.length > 0) throw new ValidationError(`Das Backup ist unvollständig. Es fehlen: ${missing.join(", ")}`);
 
   const current = await getSchemaVersion(await getDb());
   if ((parsed.data.schema_version ?? 0) > current) {
-    throw new ValidationError("Das Backup stammt aus einer neueren Version von Klarwert. Bitte aktualisiere zuerst die App.");
+    throw new ValidationError("Das Backup stammt aus einer neueren Version von Thesarium. Bitte aktualisiere zuerst die App.");
   }
-  return parsed.data;
+  return { ...parsed.data, tables: renewTables(parsed.data.tables) };
+}
+
+/** Bis Stand 48 hieß der Verlauf der Dateien anders, und der eigene Ordner trug den früheren Namen der App. */
+function renewTables(tables: BackupData["tables"]): BackupData["tables"] {
+  const { import_files: files, ...rest } = tables;
+  const own = (value: unknown, known: string[]) => (known.includes(String(value)) ? value : "own") as string;
+  return {
+    ...rest,
+    ...(files && { file_history: files.map((row) => ({ ...row, folder: own(row.folder, ["downloads", "manual"]) })) }),
+    settings: rest.settings.map((row) => (row.key === "import_watch" ? { ...row, value: own(row.value, ["off", "downloads"]) } : row)),
+  };
 }
 
 /** Ersetzt alle Daten durch das Backup. Schlägt etwas fehl, bleibt alles wie vorher. */
@@ -194,11 +205,11 @@ function toCsv(rows: Row[]): string {
  * Den Ort wählt der Nutzer: Die Dateien sind lesbar, und „Dokumente“ gleichen viele Systeme mit einer Cloud ab.
  */
 export async function exportCsvBackup(): Promise<string | null> {
-  // `recursive`, sonst dürfte Klarwert im neuen Unterordner nichts anlegen.
+  // `recursive`, sonst dürfte Thesarium im neuen Unterordner nichts anlegen.
   const chosen = await open({ directory: true, recursive: true });
   if (!chosen) return null;
   const db = await getDb();
-  const dir = await join(chosen, `Klarwert-Tabellen-${timestamp()}`);
+  const dir = await join(chosen, `Thesarium-Tabellen-${timestamp()}`);
   await mkdir(dir, { recursive: true });
   for (const table of BACKUP_TABLES) {
     const rows = await db.select<Row[]>(`select * from ${table}`);

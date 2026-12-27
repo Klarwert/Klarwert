@@ -8,7 +8,7 @@ import { addDays } from "@/lib/portfolio/performance";
 
 /**
  * Beispieldepot mit drei Jahren Sparplan, Dividenden und einem Verkauf. Wertpapiere und Kurse sind
- * erfunden. Die ISINs beginnen mit XX (kein Land), dafür ruft Klarwert keine echten Kurse ab. Sonst
+ * erfunden. Die ISINs beginnen mit XX (kein Land), dafür ruft Thesarium keine echten Kurse ab. Sonst
  * träfen erfundene auf echte Kurse und das Depot spränge an einem Tag um die Hälfte.
  */
 
@@ -110,7 +110,7 @@ export async function seedDemoDepot(assetId: number, today: string, outer?: Data
     }
     await rebuildLedgerPositions(db, assetId);
 
-    // Regionen und Branchen, die Klarwert bei echten Wertpapieren am Namen und an der ISIN erkennt.
+    // Regionen und Branchen, die Thesarium bei echten Wertpapieren am Namen und an der ISIN erkennt.
     await db.execute("update securities set index_key = case isin when $1 then 'msci_world' else 'msci_em' end where isin in ($1, $2)", [WORLD.isin, EMERGING.isin]);
     await db.execute("update securities set sector = 'financials' where isin = $1", [STOCK.isin]);
     await db.execute("insert into security_exposure (isin, kind, key, weight_bp) values ($1, 'country', 'DE', 10000)", [STOCK.isin]);

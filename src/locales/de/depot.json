@@ -47,7 +47,7 @@
     "noDepot": "Noch kein Depot",
     "noDepotDescription": "Verbinde dein Depot oder importiere seine Buchungen. Dann siehst du hier Rendite, Dividenden und Aufteilung.",
     "empty": "Dieses Depot ist noch leer",
-    "emptyDescription": "Importiere deine Buchungen oder trage sie von Hand ein. Mit Käufen und Verkäufen kann Klarwert deine Rendite genau berechnen.",
+    "emptyDescription": "Importiere deine Buchungen oder trage sie von Hand ein. Mit Käufen und Verkäufen kann Thesarium deine Rendite genau berechnen.",
     "tabs": "Bereich",
     "addFile": "Datei vom Broker importieren",
     "refreshed": "zuletzt abgerufen {{when}}"
@@ -82,7 +82,7 @@
     "summary": "Depotwert von {{from}} auf {{to}}, Rendite {{rate}}",
     "benchmarkAhead": "Hättest du jeden Kauf stattdessen in den {{name}} gesteckt, hättest du heute {{amount}} weniger.",
     "benchmarkBehind": "Hättest du jeden Kauf stattdessen in den {{name}} gesteckt, hättest du heute {{amount}} mehr.",
-    "noHistory": "Ohne Käufe und Verkäufe nimmt Klarwert an, dass du den heutigen Bestand schon den ganzen Zeitraum hattest.",
+    "noHistory": "Ohne Käufe und Verkäufe nimmt Thesarium an, dass du den heutigen Bestand schon den ganzen Zeitraum hattest.",
     "incomplete": "Zu diesen Wertpapieren fehlen ältere Käufe, sie gelten als schon vorher vorhanden: {{names}}",
     "gain": "Gewinn",
     "benchmark": "Vergleichswert",
@@ -254,7 +254,7 @@
       "sell": "Der Betrag, der auf deinem Konto ankam.",
       "dividend": "Der Betrag, der auf deinem Konto ankam.",
       "transfer_in": "Für Stücke, die von einem anderen Depot kamen. Mit dem Einstand stimmt später auch der Gewinn.",
-      "transfer_out": "Für Stücke, die an ein Depot außerhalb von Klarwert gingen.",
+      "transfer_out": "Für Stücke, die an ein Depot außerhalb von Thesarium gingen.",
       "move": "Der Einstand wandert mit, Gewinn und Rendite ändern sich nicht.",
       "split": "Beispiel: Bei einem Split 4 zu 1 trägst du 4 ein. Der Bestand passt sich an, der Einstand bleibt.",
       "fee": "Zum Beispiel Depotgebühren. Das Wertpapier darf leer bleiben.",
@@ -283,17 +283,17 @@
     "bought": "Gekauft",
     "sold": "Verkauft",
     "lastQuote": "Kurs von {{when}}.",
-    "noCost": "Zu diesem Wertpapier fehlt der Kaufpreis, deshalb zeigt Klarwert keinen Gewinn. Oft passiert das nach einem Depotübertrag: Lies die Buchungen des alten Depots ein, dann ergänzt Klarwert ihn.",
+    "noCost": "Zu diesem Wertpapier fehlt der Kaufpreis, deshalb zeigt Thesarium keinen Gewinn. Oft passiert das nach einem Depotübertrag: Lies die Buchungen des alten Depots ein, dann ergänzt Thesarium ihn.",
     "symbol": "Kurssymbol",
     "symbolPlaceholder": "z. B. SAP.DE",
-    "symbolHint": "Damit findet Klarwert den Kurs. Ändere es nur, wenn der Kurs fehlt oder nicht stimmt.",
+    "symbolHint": "Damit findet Thesarium den Kurs. Ändere es nur, wenn der Kurs fehlt oder nicht stimmt.",
     "symbolSaved": "Kurs gefunden",
     "symbolFailed": "Unter {{symbol}} gibt es keinen Kurs. Prüfe die Schreibweise.",
     "range": "Tief und Hoch in 12 Monaten"
   },
   "consent": {
     "title": "Kurse automatisch laden?",
-    "description": "Klarwert fragt dafür Yahoo Finance ab und schlägt fehlende Kurssymbole im offenen Verzeichnis OpenFIGI nach. Beide erfahren deine IP-Adresse und einzelne Wertpapiere, Yahoo auch, was du in die Wertpapiersuche eintippst. Stückzahlen und Beträge erfährt niemand. Der Abruf ist kostenlos, Yahoo sieht automatische Abrufe in seinen Nutzungsbedingungen aber nicht vor und kann ausfallen.",
+    "description": "Thesarium fragt dafür Yahoo Finance ab und schlägt fehlende Kurssymbole im offenen Verzeichnis OpenFIGI nach. Beide erfahren deine IP-Adresse und einzelne Wertpapiere, Yahoo auch, was du in die Wertpapiersuche eintippst. Stückzahlen und Beträge erfährt niemand. Der Abruf ist kostenlos, Yahoo sieht automatische Abrufe in seinen Nutzungsbedingungen aber nicht vor und kann ausfallen.",
     "enable": "Einschalten",
     "later": "Nicht jetzt"
   },
@@ -305,7 +305,7 @@
     "progress": "Kurse werden geladen: {{done}} von {{total}}",
     "paused_one": "Der Kursanbieter macht eine Pause. Der letzte Kurs folgt {{when}}",
     "paused_other": "Der Kursanbieter macht eine Pause. {{count}} Kurse folgen {{when}}",
-    "throttled": "Der Kursanbieter lässt gerade keine Abfragen zu. Klarwert lädt den Rest {{when}} von selbst nach."
+    "throttled": "Der Kursanbieter lässt gerade keine Abfragen zu. Thesarium lädt den Rest {{when}} von selbst nach."
   },
   "positionShares": "{{shares}} Stück",
   "tabs": {
@@ -355,7 +355,7 @@
   },
   "targets": {
     "title": "Zielaufteilung",
-    "description": "Lege fest, wie dein Depot aufgeteilt sein soll. Klarwert rechnet aus, was dafür fehlt.",
+    "description": "Lege fest, wie dein Depot aufgeteilt sein soll. Thesarium rechnet aus, was dafür fehlt.",
     "by": "Aufteilen nach",
     "byClass": "Anlageklassen",
     "bySecurity": "Wertpapiere",
@@ -461,7 +461,7 @@
   "ai": {
     "button": "Für KI kopieren",
     "title": "Depot mit einer KI besprechen",
-    "description": "Klarwert schreibt dein Depot als Text auf. Du kopierst ihn und fügst ihn selbst in ChatGPT, Claude oder eine andere KI ein. Klarwert verschickt nichts.",
+    "description": "Thesarium schreibt dein Depot als Text auf. Du kopierst ihn und fügst ihn selbst in ChatGPT, Claude oder eine andere KI ein. Thesarium verschickt nichts.",
     "pick": "Was möchtest du wissen?",
     "mine": "Mein Depot",
     "own": "Mein Depot: {{value}} (zeitgewichtet, unabhängig von Einzahlungen)",
@@ -470,7 +470,7 @@
     "amounts": "Beträge und Stückzahlen mitgeben",
     "amountsHint": "Sonst stehen im Text nur Anteile und Prozente.",
     "preview": "Genau das wird kopiert",
-    "warning": "Was du einfügst, bekommt der Anbieter der KI. Namen, Konten und IBANs nimmt Klarwert nicht auf. Eine KI kann sich irren und ersetzt keine Anlageberatung.",
+    "warning": "Was du einfügst, bekommt der Anbieter der KI. Namen, Konten und IBANs nimmt Thesarium nicht auf. Eine KI kann sich irren und ersetzt keine Anlageberatung.",
     "copy": "Kopieren",
     "copied": "Kopiert. Füge den Text jetzt in deine KI ein.",
     "questions": {
@@ -480,7 +480,7 @@
       "targets": "Wie komme ich näher an meine Zielaufteilung?",
       "against": "Was spricht gegen meinen Plan?"
     },
-    "intro": "Ich möchte mit dir über mein Wertpapierdepot sprechen. Die Zahlen kommen aus Klarwert, meiner App für Finanzen, Stand {{date}}.",
+    "intro": "Ich möchte mit dir über mein Wertpapierdepot sprechen. Die Zahlen kommen aus Thesarium, meiner App für Finanzen, Stand {{date}}.",
     "sections": {
       "questions": "Meine Fragen",
       "rules": "Bitte beachte",

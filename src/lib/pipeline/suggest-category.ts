@@ -78,7 +78,7 @@ function conditionExtras(c: RuleCondition): ConditionExtras {
 
 /**
  * Bedingungsgruppen sind ODER-verknüpft, Bedingungen INNERHALB einer Gruppe UND-verknüpft (siehe
- * klarwert-regelbuilder-erweiterung, zweistufig, bewusst nicht beliebig verschachtelt). Keine
+ * thesarium-regelbuilder-erweiterung, zweistufig, bewusst nicht beliebig verschachtelt). Keine
  * Gruppen ("leer") gilt als unconditional Treffer – das nutzen Händler-Regeln ohne eigene
  * Bedingung als Default-Fallback (siehe pipeline.ts#resolveMerchantCategory).
  */

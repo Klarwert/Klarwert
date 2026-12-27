@@ -55,7 +55,7 @@ describe("buildAiText", () => {
     expect(text).toContain("Beträge habe ich weggelassen.");
   });
 
-  it("nennt Beträge auf Wunsch, auch wenn Klarwert sie gerade verdeckt", () => {
+  it("nennt Beträge auf Wunsch, auch wenn Thesarium sie gerade verdeckt", () => {
     useSettingsStore.setState({ privacyMode: true });
     const text = buildAiText(data({}, { plans: [plan("Weltdepot", WORLD, 15_000, 1)] }), [], true);
     expect(text).toContain("Wert: 15.000,00 €");

@@ -104,7 +104,7 @@ export async function findMerchantDuplicates(): Promise<MerchantDuplicate[]> {
   return found.filter((d) => !kept.has(pairKey(d))).sort((a, b) => b.bookings - a.bookings);
 }
 
-/** „Das sind zwei verschiedene“: Danach fragt Klarwert nicht noch einmal. */
+/** „Das sind zwei verschiedene“: Danach fragt Thesarium nicht noch einmal. */
 export async function keepBoth(duplicate: MerchantDuplicate): Promise<void> {
   await setSetting(KEPT_KEY, [...(await loadKept()).add(pairKey(duplicate))].join("\n"));
 }

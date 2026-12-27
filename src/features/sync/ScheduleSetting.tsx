@@ -13,7 +13,7 @@ const TIMES = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).
 /** Der 4. Januar 1970 war ein Sonntag. */
 const weekdayName = (day: number, language: string) => new Intl.DateTimeFormat(language, { weekday: "long" }).format(new Date(1970, 0, 4 + day));
 
-/** Wann Klarwert von selbst neue Buchungen und Kurse holt. */
+/** Wann Thesarium von selbst neue Buchungen und Kurse holt. */
 export function ScheduleSetting() {
   const { t, i18n } = useTranslation("sync");
   const queryClient = useQueryClient();

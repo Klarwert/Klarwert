@@ -31,10 +31,10 @@ export const setAppPassword = (current: string | null, next: string | null) =>
 /** `null` bei falschem Passwort */
 export const getRecoveryCode = (password: string | null) => invoke<string | null>("protection_code", { password: password && normalized(password) });
 
-const RENEWED = "klarwert.codeRenewed";
+const RENEWED = "thesarium.codeRenewed";
 
 /**
- * Verschlüsselt alles mit einem neuen Schlüssel und lädt neu, danach zeigt Klarwert den neuen Code. `false`: Das Passwort
+ * Verschlüsselt alles mit einem neuen Schlüssel und lädt neu, danach zeigt Thesarium den neuen Code. `false`: Das Passwort
  * stimmt nicht. Nach einem Fehler ist die Datenbank geschlossen, dann hilft nur neu laden.
  */
 export async function renewRecoveryCode(password: string | null): Promise<boolean> {
@@ -83,8 +83,8 @@ export interface Remains {
 /** Was beim restlosen Entfernen gelöscht würde. */
 export const previewRemoval = () => invoke<Remains[]>("removal_preview");
 
-/** Löscht alles und beendet Klarwert. */
-export const removeKlarwert = (keepDocuments: boolean) => invoke("remove_klarwert", { keepDocuments });
+/** Löscht alles und beendet Thesarium. */
+export const removeThesarium = (keepDocuments: boolean) => invoke("remove_thesarium", { keepDocuments });
 
 /** Zeigt die App im Finder oder startet die Deinstallation. Die Daten bleiben. */
-export const showKlarwertProgram = () => invoke("show_klarwert_program");
+export const showThesariumProgram = () => invoke("show_thesarium_program");

@@ -1,4 +1,4 @@
--- migration 022 – Händler & Regel-Vorlagen zusammenführen (siehe klarwert-haendler-regel-konzept-v2.md).
+-- migration 022 – Händler & Regel-Vorlagen zusammenführen (siehe thesarium-haendler-regel-konzept-v2.md).
 -- "Regel-Vorlagen" (Name + Suchbegriff, eigene Pipelinestufe) und "Händler" (Ebene A) lösten dieselbe
 -- Aufgabe über zwei parallele Systeme. Ab jetzt: ein Händler hat eine oder mehrere rules-Zeilen,
 -- die Händler-Erkennung übernimmt die Funktion der separaten Regel-Vorlagen-Stufe vollständig.

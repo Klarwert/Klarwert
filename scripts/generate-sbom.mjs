@@ -1,4 +1,4 @@
-// Schreibt nach bom.json, welche fremden Pakete in Klarwert stecken: die der Oberfläche und die des nativen Teils.
+// Schreibt nach bom.json, welche fremden Pakete in Thesarium stecken: die der Oberfläche und die des nativen Teils.
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { rustPackages } from "./rust-packages.mjs";

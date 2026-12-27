@@ -12,7 +12,7 @@ import { QuoteError } from "./types";
  * braucht keine Anmeldung und erfährt nur die Kennung.
  *
  * Ohne Anmeldung sind 25 Anfragen in der Minute erlaubt, jede mit bis zu 10 Kennungen. Einzeln gefragt
- * wäre ein großes Depot sofort darüber, deshalb sammelt Klarwert die Kennungen kurz und fragt gemeinsam.
+ * wäre ein großes Depot sofort darüber, deshalb sammelt Thesarium die Kennungen kurz und fragt gemeinsam.
  */
 
 const URL = "https://api.openfigi.com/v3/mapping";

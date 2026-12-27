@@ -4,7 +4,7 @@ Ein Release entsteht nur über einen Git-Tag, nie über einen normalen Push nach
 
 ## Einmalig: Schlüssel für Updates
 
-Klarwert installiert nur Updates, die mit dem Schlüssel des Projekts unterschrieben sind. Wer ihn hat, kann ein gültiges
+Thesarium installiert nur Updates, die mit dem Schlüssel des Projekts unterschrieben sind. Wer ihn hat, kann ein gültiges
 Update bauen. Deshalb bekommt ihn im Release-Ablauf nur der Job `sign`, und erst nach deiner Freigabe. Diese Schritte gehen
 nur mit deinem Konto:
 
@@ -17,9 +17,9 @@ nur mit deinem Konto:
    ```bash
    npm run update-key
    ```
-   Der öffentliche Teil bleibt gleich, installierte Versionen merken nichts. **Leg die Datei `klarwert-mit-passwort.key` und
+   Der öffentliche Teil bleibt gleich, installierte Versionen merken nichts. **Leg die Datei `thesarium-mit-passwort.key` und
    das Passwort in deinen Passwortmanager.** Ist eins von beiden weg, bekommen installierte Versionen keine Updates mehr.
-   Die alte `klarwert.key` ohne Passwort kannst du danach löschen.
+   Die alte `thesarium.key` ohne Passwort kannst du danach löschen.
 3. **Tags schützen.** Settings → Rules → Rulesets → New tag ruleset, Muster `v*`: „Restrict creations“, „Restrict updates“ und
    „Restrict deletions“, mit dir (Repository admin) unter „Bypass list“.
 4. **Probelauf.** Er baut und unterschreibt alles, veröffentlicht aber nichts:
@@ -47,13 +47,13 @@ Fehlt einer der ersten beiden Schritte, bricht der Ablauf gleich am Anfang ab un
 5. Hat sich die Händlerliste geändert (`MERCHANT_LIST_VERSION` in `src/db/seedMerchants.ts`), nach dem Release auch die
    gemeinsame Liste erneuern. Danach im Community-Repo prüfen (`npm test`), committen, pushen und „Freigeben“ starten:
    ```bash
-   node scripts/export-merchants.mjs ../Klarwert-Community-Rules
+   node scripts/export-merchants.mjs ../Thesarium-Community-Rules
    ```
 
 6. Etwa zweimal im Jahr die Zusammensetzung der Indizes erneuern, am besten vor Schritt 2. Die Börsenaufsicht SEC verlangt
    dafür eine Kontaktadresse, sie steht nur im Abruf und nicht im Projekt. Danach `npx vitest run src/lib/portfolio`:
    ```bash
-   SEC_CONTACT="Name mail@example.org" node scripts/build-index-data.mjs /tmp/klarwert-index
+   SEC_CONTACT="Name mail@example.org" node scripts/build-index-data.mjs /tmp/thesarium-index
    ```
 
 Fehlt ein Paket oder passt eine Unterschrift nicht zum Schlüssel in der App, bricht der Ablauf vor dem Veröffentlichen ab.
@@ -75,17 +75,17 @@ Haken „Anwendungsdaten löschen“ einmal mit und einmal ohne.
 Wer lokal baut, testet nie mit der echten Kennung, sonst arbeitet der Bau auf den eigenen Daten:
 
 ```bash
-npx tauri build --config '{"identifier":"com.aj.klarwert.test"}'
+npx tauri build --config '{"identifier":"com.aj.thesarium.test"}'
 ```
 
-Der Ordner `Dokumente/Klarwert` ist trotzdem derselbe. Sicherungen darin verschlüsselt der Testbau mit seinem Schlüssel,
+Der Ordner `Dokumente/Thesarium` ist trotzdem derselbe. Sicherungen darin verschlüsselt der Testbau mit seinem Schlüssel,
 deshalb vorher wegkopieren oder in einem eigenen Benutzerkonto testen.
 
 Kleine Updates der Pakete schlägt Dependabot einmal pro Woche gesammelt vor. Neue Hauptversionen zeigt `npm outdated`.
-Meldet `npm run check-rust` eine Schwachstelle, hilft meist `cargo update -p <Paket>` in `src-tauri`. Trifft sie Klarwert
+Meldet `npm run check-rust` eine Schwachstelle, hilft meist `cargo update -p <Paket>` in `src-tauri`. Trifft sie Thesarium
 nicht, kommt sie mit Begründung und Ablaufdatum in `src-tauri/osv-scanner.toml`.
 
-Ändert sich `src/assets/klarwert-icon.svg`, entstehen die App-Symbole mit `npx tauri icon` neu. Gebraucht werden nur die
+Ändert sich `src/assets/thesarium-icon.svg`, entstehen die App-Symbole mit `npx tauri icon` neu. Gebraucht werden nur die
 fünf Dateien aus `tauri.conf.json` und `icon.png`. Für `icon.icns` braucht die Kachel rundum freien Rand (824 von 1024
 Pixeln), sonst wirkt sie im Dock größer als andere.
 
@@ -95,27 +95,27 @@ erkennt die neue Version von selbst.
 
 ## Notfall: Der Schlüssel ist in fremden Händen
 
-Mit dem Schlüssel allein kommt niemand auf die Rechner: Klarwert holt Updates nur aus den Releases auf GitHub. Gefährlich wird
+Mit dem Schlüssel allein kommt niemand auf die Rechner: Thesarium holt Updates nur aus den Releases auf GitHub. Gefährlich wird
 es zusammen mit einem Zugang zum Repository. Deshalb zuerst den Zugang, dann den Schlüssel.
 
-1. **Auslieferung anhalten.** Ein älteres Release wieder zum neuesten machen. Dann findet kein Klarwert mehr das falsche Update,
+1. **Auslieferung anhalten.** Ein älteres Release wieder zum neuesten machen. Dann findet kein Thesarium mehr das falsche Update,
    denn eine ältere Version als die eigene bietet es nie an:
    ```bash
    gh release edit v0.2.3 --latest
    ```
 2. **Zugang sichern.** Passwort bei GitHub ändern, unter Settings → Sessions, Applications und Developer settings alles beenden, was
    du nicht kennst. Unter „Security log“ nachsehen, was passiert ist.
-3. **Releases prüfen.** Jede Datei muss aus dem eigenen Ablauf stammen: `gh attestation verify DATEI --repo Klarwert/Klarwert`. Was durchfällt,
+3. **Releases prüfen.** Jede Datei muss aus dem eigenen Ablauf stammen: `gh attestation verify DATEI --repo Thesarium/Thesarium`. Was durchfällt,
    löschen, und in den Release-Notizen und auf der Website davor warnen.
 4. **Neuen Schlüssel anlegen.** Das trägt den neuen öffentlichen Teil in `tauri.conf.json` ein. Vorher den alten `pubkey` von dort kopieren:
    ```bash
-   npm run update-key -- ~/.tauri/klarwert-neu.key
+   npm run update-key -- ~/.tauri/thesarium-neu.key
    ```
-5. **Ein letztes Release mit dem alten Schlüssel.** Installierte Versionen vertrauen nur ihm, das neue Klarwert darin nur noch dem
+5. **Ein letztes Release mit dem alten Schlüssel.** Installierte Versionen vertrauen nur ihm, das neue Thesarium darin nur noch dem
    neuen. Dafür in der Umgebung `release` die Variable `UPDATE_PUBLIC_KEY` auf den alten `pubkey` setzen und normal veröffentlichen.
 6. **Umstellen.** Variable löschen und den neuen Schlüssel hinterlegen, dazu Schritt 4 noch einmal ausführen. Ab dem nächsten Release
    gilt nur noch er.
-7. **Sagen, was war.** Wer das Release aus Schritt 5 auslässt, bekommt kein Update mehr und muss Klarwert einmal von Hand neu
+7. **Sagen, was war.** Wer das Release aus Schritt 5 auslässt, bekommt kein Update mehr und muss Thesarium einmal von Hand neu
    installieren. Das gehört auf die Website und in die Release-Notizen.
 
 Ist der Schlüssel nicht gestohlen, sondern verloren, geht Schritt 5 nicht mehr. Dann hilft allen nur die Installation von Hand.

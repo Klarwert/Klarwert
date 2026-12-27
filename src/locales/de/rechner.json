@@ -114,7 +114,7 @@
     "state": "Bundesland",
     "stateInfo": "Bestimmt die Grunderwerbsteuer. Sie fällt beim Kauf einmalig an.",
     "statePlaceholder": "Bitte wählen",
-    "stateHint": "Bis dahin rechnet Klarwert mit {{value}} Grunderwerbsteuer.",
+    "stateHint": "Bis dahin rechnet Thesarium mit {{value}} Grunderwerbsteuer.",
     "equity": "Eigenkapital",
     "equityInfo": "Was du ohne Kredit einbringst, auch für die Kaufnebenkosten. Derselbe Betrag liegt im Vergleich von Anfang an im ETF.",
     "rate": "Sollzins",

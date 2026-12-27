@@ -166,7 +166,7 @@ function FileBackupRows() {
   }
 
   async function handleExport(password: string) {
-    const path = await save({ defaultPath: `klarwert-backup-${todayIso()}.json`, filters: [{ name: t("data.jsonFile"), extensions: ["json"] }] });
+    const path = await save({ defaultPath: `thesarium-backup-${todayIso()}.json`, filters: [{ name: t("data.jsonFile"), extensions: ["json"] }] });
     if (!path) return;
     const json = await exportBackupJson();
     await writeTextFile(path, password ? await encryptBackup(json, password) : json);

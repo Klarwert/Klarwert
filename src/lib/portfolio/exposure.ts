@@ -8,7 +8,7 @@ import { isSector, type Sector } from "./sectors";
  * Wie verteilt sich das Depot auf Regionen, Länder und Branchen? Reine Berechnung ohne Datenbank.
  *
  * Woher die Angaben kommen, in dieser Reihenfolge: von Hand eingetragen, der Index hinter einem ETF
- * (steht im Namen, die Zusammensetzung liefert Klarwert mit), bei Aktien die ISIN und die Branche vom
+ * (steht im Namen, die Zusammensetzung liefert Thesarium mit), bei Aktien die ISIN und die Branche vom
  * Kursanbieter. Was danach offen ist, bleibt sichtbar offen und wird nie geschätzt.
  */
 

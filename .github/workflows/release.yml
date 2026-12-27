@@ -1,4 +1,4 @@
-name: "Build & Release Klarwert"
+name: "Build & Release Thesarium"
 
 on:
   push:
@@ -111,9 +111,9 @@ jobs:
         run: |
           mkdir pakete
           # Tauri legt seine Hilfsprogramme zum Teil neben die Pakete.
-          find src-tauri/target -type f -name 'Klarwert*' \( -path '*/bundle/dmg/*.dmg' -o -path '*/bundle/macos/*.app.tar.gz' -o -path '*/bundle/nsis/*-setup.exe' \
+          find src-tauri/target -type f -name 'Thesarium*' \( -path '*/bundle/dmg/*.dmg' -o -path '*/bundle/macos/*.app.tar.gz' -o -path '*/bundle/nsis/*-setup.exe' \
             -o -path '*/bundle/deb/*.deb' -o -path '*/bundle/rpm/*.rpm' -o -path '*/bundle/appimage/*.AppImage' \) -exec cp {} pakete/ \;
-          if [ -f pakete/Klarwert.app.tar.gz ]; then mv pakete/Klarwert.app.tar.gz "pakete/Klarwert_${VERSION}_universal.app.tar.gz"; fi
+          if [ -f pakete/Thesarium.app.tar.gz ]; then mv pakete/Thesarium.app.tar.gz "pakete/Thesarium_${VERSION}_universal.app.tar.gz"; fi
           ls -l pakete
           [ "$(ls pakete | wc -l)" -eq "$EXPECTED" ] || { echo "::error::$EXPECTED Pakete erwartet"; exit 1; }
 
@@ -152,7 +152,7 @@ jobs:
           path: pakete
 
       # Damit kann jeder nachprüfen, dass eine Datei aus genau diesem Quelltext auf GitHub gebaut wurde und nicht auf
-      # einem privaten Rechner: gh attestation verify DATEI --repo Klarwert/Klarwert
+      # einem privaten Rechner: gh attestation verify DATEI --repo Thesarium/Thesarium
       - name: Attest where the packages were built
         if: github.ref_type == 'tag'
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
@@ -217,7 +217,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: v${{ needs.prepare.outputs.version }}
         run: |
-          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --verify-tag --draft --title "Klarwert $TAG" \
-            --notes "Klarwert Multi-Platform Desktop Release (macOS, Windows, Linux)"
+          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --verify-tag --draft --title "Thesarium $TAG" \
+            --notes "Thesarium Multi-Platform Desktop Release (macOS, Windows, Linux)"
           gh release upload "$TAG" pakete/* --clobber
           gh release edit "$TAG" --draft=false --latest

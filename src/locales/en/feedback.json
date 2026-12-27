@@ -1,6 +1,6 @@
 {
   "title": "Feedback & contributing",
-  "description": "Klarwert gets better through the people who use it. No programming needed.",
+  "description": "Thesarium gets better through the people who use it. No programming needed.",
   "back": "Back",
   "continue": "Continue on GitHub",
   "asChange": "Submit directly as a change",
@@ -16,7 +16,7 @@
     },
     "bank": {
       "title": "Suggest a bank file",
-      "hint": "So Klarwert recognises your bank's files for everyone"
+      "hint": "So Thesarium recognises your bank's files for everyone"
     },
     "merchants": {
       "title": "Suggest merchants",
@@ -38,17 +38,17 @@
     "copied": "Text copied"
   },
   "bank": {
-    "description": "Choose a file you downloaded from your bank. If Klarwert does not know its structure yet, the import opens. Assign the columns there, then you can suggest the structure for everyone.",
+    "description": "Choose a file you downloaded from your bank. If Thesarium does not know its structure yet, the import opens. Assign the columns there, then you can suggest the structure for everyone.",
     "file": "Drop a file here or choose one",
     "fileHint": "CSV or Excel. Your transactions stay on your computer.",
-    "known": "Klarwert already recognises this file by itself. You can simply import it.",
+    "known": "Thesarium already recognises this file by itself. You can simply import it.",
     "notShareable": "The column names of this file contain data instead of headings, so its structure cannot be shared.",
     "name": "Which bank is this file from?",
     "namePlaceholder": "For example Sparda-Bank",
     "shared": "Only the column names and their meaning are shared:",
     "noBookings": "The sample row is made up, none of your transactions are included.",
     "offer": "Help others with the same bank",
-    "offerHint": "Klarwert didn't know this file yet. Suggest its structure and it will work for everyone automatically.",
+    "offerHint": "Thesarium didn't know this file yet. Suggest its structure and it will work for everyone automatically.",
     "offerButton": "Take a look"
   }
 }

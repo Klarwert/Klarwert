@@ -82,7 +82,7 @@
   },
   "empty": {
     "title": "Nothing to see yet",
-    "description": "Connect your bank or import a statement. Klarwert then shows your wealth, income and expenses here.",
+    "description": "Connect your bank or import a statement. Thesarium then shows your wealth, income and expenses here.",
     "action": "Add first account"
   },
   "other": "Other",

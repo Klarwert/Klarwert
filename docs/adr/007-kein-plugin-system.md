@@ -9,7 +9,7 @@ Einige Desktop-Apps erlauben Plugins (Erweiterungen zur Laufzeit). Das ermöglic
 
 ## Entscheidung
 
-Klarwert hat **kein Laufzeit-Plugin-System**. Erweiterungen erfolgen durch:
+Thesarium hat **kein Laufzeit-Plugin-System**. Erweiterungen erfolgen durch:
 
 1. **Kuratierte Community-Inhalte** (Händler-DB, Bankformat-Profile, Regelvorlagen) – als Datendateien, kein ausführbarer Code
 2. **Open Source-Beiträge** (Pull Requests gegen das Haupt-Repository)

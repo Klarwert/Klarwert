@@ -15,7 +15,7 @@ import {
 
 /**
  * Integrationstests für die Zusammenführung von Händlern und Regel-Vorlagen
- * (klarwert-haendler-regel-konzept-v2.md), gegen eine echte SQLite-Engine (siehe
+ * (thesarium-haendler-regel-konzept-v2.md), gegen eine echte SQLite-Engine (siehe
  * src/test/sqliteTestDb.ts).
  */
 beforeAll(async () => {

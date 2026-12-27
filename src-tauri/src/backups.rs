@@ -46,7 +46,7 @@ pub fn folders(app: &AppHandle) -> Vec<PathBuf> {
 }
 
 fn is_backup_name(name: &str) -> bool {
-    name.strip_prefix("klarwert-")
+    name.strip_prefix("thesarium-")
         .and_then(|rest| rest.strip_suffix(".db"))
         .is_some_and(|stamp| stamp.len() >= 10 && stamp.chars().all(|c| c.is_ascii_digit() || "-TZ".contains(c)))
 }
@@ -76,8 +76,8 @@ fn outdated<'a>(names: &[&'a str]) -> Vec<&'a str> {
         .iter()
         .enumerate()
         .filter(|(i, name)| {
-            // "klarwert-2026-12"
-            let first_of_month = months.len() < KEEP_MONTHS && months.insert(name.get(..16).unwrap_or(name));
+            // "thesarium-2026-12"
+            let first_of_month = months.len() < KEEP_MONTHS && months.insert(name.get(..17).unwrap_or(name));
             *i >= KEEP_NEWEST && !first_of_month
         })
         .map(|(_, name)| *name)
@@ -138,7 +138,7 @@ pub struct Created {
 }
 
 async fn create(database: &Path, secret: &Secret, standard: &[PathBuf], chosen: Option<&Path>) -> Result<Created, String> {
-    let name = format!("klarwert-{}.db", timestamp(SystemTime::now()));
+    let name = format!("thesarium-{}.db", timestamp(SystemTime::now()));
     let mut result = Err("Kein Ordner für Sicherungen gefunden".to_string());
     for folder in standard {
         result = write_backup(database, secret, folder, &name).await;
@@ -220,7 +220,7 @@ pub struct Picked(Mutex<Option<PathBuf>>);
 #[tauri::command(async)]
 pub fn pick_backup(app: AppHandle, webview: tauri::Webview) -> Result<Option<Backup>, String> {
     ensure_main_window(&webview)?;
-    let Some(file) = app.dialog().file().add_filter("Klarwert", &["db"]).blocking_pick_file() else {
+    let Some(file) = app.dialog().file().add_filter("Thesarium", &["db"]).blocking_pick_file() else {
         return Ok(None);
     };
     let path = file.into_path().map_err(|e| e.to_string())?;
@@ -347,9 +347,9 @@ pub fn choose_backup_folder(app: AppHandle, webview: tauri::Webview) -> Result<b
     let folder = folder.into_path().map_err(|e| e.to_string())?;
     let config = config_folder(&app)?;
     if folder.starts_with(&config) || standard_folders(&app).contains(&folder) {
-        return Err("In diesem Ordner sichert Klarwert schon. Bitte wähle einen anderen.".to_string());
+        return Err("In diesem Ordner sichert Thesarium schon. Bitte wähle einen anderen.".to_string());
     }
-    let text = folder.to_str().ok_or("Der Name des Ordners enthält Zeichen, die Klarwert nicht lesen kann.")?;
+    let text = folder.to_str().ok_or("Der Name des Ordners enthält Zeichen, die Thesarium nicht lesen kann.")?;
     fs::write(config.join(OWN_FOLDER_FILE), text).map_err(|e| e.to_string())?;
     Ok(true)
 }
@@ -369,11 +369,11 @@ mod tests {
 
     #[test]
     fn erkennt_nur_eigene_sicherungen() {
-        assert!(is_backup_name("klarwert-2026-09-04T10-20-30-123Z.db"));
-        assert!(!is_backup_name("klarwert.db"));
-        assert!(!is_backup_name("klarwert-privat.db"));
-        assert!(!is_backup_name("klarwert-unlesbar-1766650000.db"));
-        assert!(!is_backup_name("klarwert-2026-09-04T10-20-30-123Z.db.neu"));
+        assert!(is_backup_name("thesarium-2026-09-04T10-20-30-123Z.db"));
+        assert!(!is_backup_name("thesarium.db"));
+        assert!(!is_backup_name("thesarium-privat.db"));
+        assert!(!is_backup_name("thesarium-unlesbar-1766650000.db"));
+        assert!(!is_backup_name("thesarium-2026-09-04T10-20-30-123Z.db.neu"));
     }
 
     #[test]
@@ -382,7 +382,7 @@ mod tests {
         assert_eq!(at(0), "1970-01-01T00-00-00-007Z");
         assert_eq!(at(1_709_210_096), "2024-02-29T12-34-56-007Z");
         assert_eq!(at(1_798_761_599), "2026-12-31T23-59-59-007Z");
-        assert!(is_backup_name(&format!("klarwert-{}.db", at(1))));
+        assert!(is_backup_name(&format!("thesarium-{}.db", at(1))));
     }
 
     #[test]
@@ -391,7 +391,7 @@ mod tests {
         let mut names = Vec::new();
         for month in (1..=24).rev() {
             for day in (1..=28).rev() {
-                names.push(format!("klarwert-{}-{:02}-{day:02}T08-00-00-000Z.db", 2025 + (month - 1) / 12, (month - 1) % 12 + 1));
+                names.push(format!("thesarium-{}-{:02}-{day:02}T08-00-00-000Z.db", 2025 + (month - 1) / 12, (month - 1) % 12 + 1));
             }
         }
         let names: Vec<&str> = names.iter().map(String::as_str).collect();
@@ -399,13 +399,13 @@ mod tests {
         let kept: Vec<&str> = names.iter().copied().filter(|n| !removed.contains(n)).collect();
         assert_eq!(kept.len(), KEEP_NEWEST + KEEP_MONTHS - 1);
         assert_eq!(&kept[..KEEP_NEWEST], &names[..KEEP_NEWEST]);
-        assert_eq!(kept.last(), Some(&"klarwert-2026-01-28T08-00-00-000Z.db"));
+        assert_eq!(kept.last(), Some(&"thesarium-2026-01-28T08-00-00-000Z.db"));
     }
 
     #[tokio::test]
     async fn erkennt_sicherungen_mit_eigenem_schluessel() {
         let folder = TestFolder::new();
-        let path = folder.path().join("klarwert-2026-09-04T10-20-30-123Z.db");
+        let path = folder.path().join("thesarium-2026-09-04T10-20-30-123Z.db");
         let (own, foreign) = (Secret::random().unwrap(), Secret::random().unwrap());
         encrypted_database(&path, &own, "stand").await;
         assert!(any_opens(&list(&[folder.path().to_path_buf()]), &own).await);
@@ -443,7 +443,7 @@ mod tests {
         let secret = Secret::random().unwrap();
         encrypted_database(&database, &secret, "stand").await;
         fs::create_dir(&standard[0]).unwrap();
-        let old = |day: usize| standard[0].join(format!("klarwert-2026-01-{day:02}T08-00-00-000Z.db"));
+        let old = |day: usize| standard[0].join(format!("thesarium-2026-01-{day:02}T08-00-00-000Z.db"));
         for day in 1..=KEEP_NEWEST + 5 {
             fs::copy(&database, old(day)).unwrap();
         }

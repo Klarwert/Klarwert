@@ -14,7 +14,7 @@ import { listOwnAccountCandidates } from "@/lib/ownAccountDetection";
 import { cleanIban, formatIban, isValidIban } from "@/lib/ownIban";
 import { useUiStore } from "@/stores/uiStore";
 
-/** Woran Klarwert erkennt, dass Geld nur zwischen eigenen Konten wandert. */
+/** Woran Thesarium erkennt, dass Geld nur zwischen eigenen Konten wandert. */
 export function TransferSettings() {
   const { t } = useTranslation("profil");
   const { rescan, busy } = useRescan();

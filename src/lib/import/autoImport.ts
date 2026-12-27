@@ -72,7 +72,7 @@ export async function importFile(file: File): Promise<ImportFileResult> {
 
 /**
  * Der Bericht von PayPal nennt die Läden zu den PayPal-Buchungen der Bank. Führt der Nutzer PayPal als eigenes
- * Konto oder zahlt es nicht über ein Bankkonto, das Klarwert kennt, ist es ein Kontoauszug wie jeder andere (null).
+ * Konto oder zahlt es nicht über ein Bankkonto, das Thesarium kennt, ist es ein Kontoauszug wie jeder andere (null).
  */
 async function addPaypalNames(format: FileFormat): Promise<ImportFileResult | null> {
   const signature = computeHeaderFingerprint(format.file.headers);
@@ -88,12 +88,12 @@ async function addPaypalNames(format: FileFormat): Promise<ImportFileResult | nu
   return { ...NOTHING, status: "imported", reason: "paypal", kind: "account", signature, rowsKnown: linked };
 }
 
-/** Auch wenn offen ist, zu welchem Konto die Datei gehört: Gibt es eins für PayPal, fragt Klarwert lieber nach. */
+/** Auch wenn offen ist, zu welchem Konto die Datei gehört: Gibt es eins für PayPal, fragt Thesarium lieber nach. */
 async function hasPaypalAccount(signature: string): Promise<boolean> {
   const db = await getDb();
   const rows = await db.select<{ n: number }[]>(
     `select count(*) as n from assets where kind = 'account' and is_deleted = 0 and is_archived = 0
-       and (lower(name) like '%paypal%' or id in (select asset_id from import_files where signature = $1 and status = 'imported'))`,
+       and (lower(name) like '%paypal%' or id in (select asset_id from file_history where signature = $1 and status = 'imported'))`,
     [signature],
   );
   return rows[0].n > 0;
@@ -297,7 +297,7 @@ async function findDepot(data: BrokerImport, signature: string): Promise<Match<D
   const target = { depotId: byDepotContent ?? earlier?.assetId ?? null, cashId: byCashContent ?? earlier?.cashAssetId ?? null };
   if (data.depot.length > 0 && target.depotId === null) return null;
   if (data.cash.length > 0 && target.cashId === null) return null;
-  // Kennt Klarwert nur eine Hälfte, gehört die andere sicher dazu, wenn beide schon einmal zusammen kamen.
+  // Kennt Thesarium nur eine Hälfte, gehört die andere sicher dazu, wenn beide schon einmal zusammen kamen.
   const together = earlier !== null && target.depotId === earlier.assetId && target.cashId === earlier.cashAssetId;
   const depotSure = data.depot.length === 0 || byDepotContent !== null || (byCashContent !== null && together);
   const cashSure = data.cash.length === 0 || byCashContent !== null || (byDepotContent !== null && together);

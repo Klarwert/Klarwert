@@ -12,7 +12,7 @@ import { listBankConnections } from "@/db/repositories/bankConnections";
 import { deleteAutoBackups } from "@/lib/backups";
 import { errorText } from "@/lib/errors";
 import { showErrorToast } from "@/lib/errorToast";
-import { previewRemoval, removeKlarwert, showKlarwertProgram } from "@/lib/protection";
+import { previewRemoval, removeThesarium, showThesariumProgram } from "@/lib/protection";
 import { disconnect } from "@/lib/sync/connect";
 import { ENABLE_BANKING_CONSENTS_URL } from "@/lib/sync/providers/enableBanking";
 import { deleteAllSecrets } from "@/lib/sync/vault";
@@ -46,10 +46,10 @@ export function RemoveDialog({ onClose }: { onClose: () => void }) {
     setBusy(true);
     try {
       if (choice === "keep") {
-        await showKlarwertProgram();
+        await showThesariumProgram();
         return;
       }
-      // Danach ist Klarwert leer oder beendet, ein Hinweis käme zu spät. Ein zweiter Klick löscht dann.
+      // Danach ist Thesarium leer oder beendet, ein Hinweis käme zu spät. Ein zweiter Klick löscht dann.
       const left = await disconnectBanks();
       if (left.length > 0 && stillGranted.length === 0) {
         setStillGranted(left);
@@ -57,7 +57,7 @@ export function RemoveDialog({ onClose }: { onClose: () => void }) {
         return;
       }
       if (choice === "everything") {
-        await removeKlarwert(keepBackups);
+        await removeThesarium(keepBackups);
         return;
       }
       await deleteAllData();

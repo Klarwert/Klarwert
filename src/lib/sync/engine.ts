@@ -43,7 +43,7 @@ interface LinkedAccount {
   since: string | null;
 }
 
-/** Konten, die der Nutzer in Klarwert gelöscht hat, werden nicht mehr abgerufen. */
+/** Konten, die der Nutzer in Thesarium gelöscht hat, werden nicht mehr abgerufen. */
 async function linkedAccounts(connection: BankConnectionWithAccounts): Promise<LinkedAccount[]> {
   const db = await getDb();
   const active = await db.select<{ id: number }[]>("select id from assets where is_deleted = 0");
@@ -174,7 +174,7 @@ export function isDueForAutoSync(connection: BankConnectionWithAccounts, schedul
   return isDue(schedule, connection.last_sync_at, now);
 }
 
-/** Hier ist für jeden Abruf der Nutzer gefragt. Klarwert erinnert zur geplanten Zeit, „mehrmals am Tag“ heißt hier einmal die Woche. */
+/** Hier ist für jeden Abruf der Nutzer gefragt. Thesarium erinnert zur geplanten Zeit, „mehrmals am Tag“ heißt hier einmal die Woche. */
 export function isWaitingForTan(connection: BankConnectionWithAccounts, schedule: SyncSchedule, now: Date): boolean {
   if (!needsPin(connection.provider) || connection.status === "expired") return false;
   return isDue(schedule.interval === "hours" ? { ...schedule, interval: "weekly" } : schedule, connection.last_sync_at, now);

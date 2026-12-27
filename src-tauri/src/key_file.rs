@@ -1,6 +1,6 @@
 //! Die Schlüsseldatei von Enable Banking: auswählen und danach in den Papierkorb legen.
 //!
-//! Sie liegt nach dem Einrichten lesbar im Ordner „Downloads“. Klarwert merkt sich genau die Datei, die im Dialog des
+//! Sie liegt nach dem Einrichten lesbar im Ordner „Downloads“. Thesarium merkt sich genau die Datei, die im Dialog des
 //! Systems gewählt wurde. Die Oberfläche nennt keinen Pfad und kann deshalb auch keine andere Datei wegwerfen.
 
 use std::fs;
@@ -69,7 +69,7 @@ pub fn trash_key_file(app: AppHandle, webview: tauri::Webview) -> Result<(), Str
 #[cfg(target_os = "macos")]
 fn move_to_trash(path: &Path) -> Result<(), String> {
     use objc2_foundation::{NSFileManager, NSString, NSURL};
-    let text = path.to_str().ok_or("Der Name der Datei enthält Zeichen, die Klarwert nicht lesen kann.")?;
+    let text = path.to_str().ok_or("Der Name der Datei enthält Zeichen, die Thesarium nicht lesen kann.")?;
     let url = NSURL::fileURLWithPath(&NSString::from_str(text));
     NSFileManager::defaultManager().trashItemAtURL_resultingItemURL_error(&url, None).map_err(|e| e.localizedDescription().to_string())
 }
@@ -96,7 +96,7 @@ fn move_to_trash(path: &Path) -> Result<(), String> {
     }
 }
 
-/// `gio` gehört zu GLib, ohne das Klarwert nicht läuft. Fehlt der Befehl, bleibt die Datei liegen und es gibt eine Meldung.
+/// `gio` gehört zu GLib, ohne das Thesarium nicht läuft. Fehlt der Befehl, bleibt die Datei liegen und es gibt eine Meldung.
 #[cfg(target_os = "linux")]
 fn move_to_trash(path: &Path) -> Result<(), String> {
     let output = std::process::Command::new("gio").args(["trash", "--"]).arg(path).output().map_err(|e| e.to_string())?;

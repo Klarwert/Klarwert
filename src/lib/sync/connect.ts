@@ -37,14 +37,14 @@ export type AccountChoice =
   | { mode: "existing"; assetId: number }
   | { mode: "skip" };
 
-/** Klarwert rechnet keine Währungen um (ADR-002). Andere Konten würden als Euro mitgezählt. */
+/** Thesarium rechnet keine Währungen um (ADR-002). Andere Konten würden als Euro mitgezählt. */
 export const isSupportedCurrency = (account: SyncAccount) => account.currency === "EUR";
 
 const normalizeIban = (iban: string | null) => iban?.replace(/\s+/g, "").toUpperCase() || null;
 
 export interface AccountOptions {
   choices: Record<string, AccountChoice>;
-  /** Klarwert-Konten, die sich zuordnen lassen: noch nicht mit einer anderen Verbindung verknüpft */
+  /** Thesarium-Konten, die sich zuordnen lassen: noch nicht mit einer anderen Verbindung verknüpft */
   available: Asset[];
   /** Beim Erneuern: Jedes Konto ist schon zugeordnet, es gibt nichts zu fragen. */
   complete: boolean;
@@ -116,7 +116,7 @@ export async function saveConnection(
       let assetId: number | null = null;
       if (choice.mode === "existing") {
         assetId = choice.assetId;
-        // An der eigenen IBAN erkennt Klarwert Umbuchungen am sichersten.
+        // An der eigenen IBAN erkennt Thesarium Umbuchungen am sichersten.
         await saveOwnIban(db, assetId, account.iban);
       }
       if (choice.mode === "new") {

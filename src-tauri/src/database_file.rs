@@ -12,7 +12,7 @@ use sqlx::{AssertSqlSafe, Connection, Executor};
 
 use crate::secret::Secret;
 
-pub const DATABASE: &str = "klarwert.db";
+pub const DATABASE: &str = "thesarium.db";
 /// So beginnt jede unverschlüsselte SQLite-Datei. Bei SQLCipher sieht der Anfang zufällig aus.
 const PLAIN_HEADER: &[u8] = b"SQLite format 3\0";
 
@@ -72,7 +72,7 @@ pub async fn is_readable(path: &Path, secret: &Secret) -> bool {
     healthy
 }
 
-/// Wie `is_readable`, aber für die Datenbank, mit der Klarwert gerade arbeitet.
+/// Wie `is_readable`, aber für die Datenbank, mit der Thesarium gerade arbeitet.
 pub async fn is_intact(database: &Path, secret: &Secret) -> bool {
     let Ok(mut db) = connect(database, Some(secret)).await else {
         return false;
@@ -80,6 +80,14 @@ pub async fn is_intact(database: &Path, secret: &Secret) -> bool {
     let healthy = is_healthy(&mut db).await.unwrap_or(false);
     let _ = db.close().await;
     healthy
+}
+
+/// Ersetzt eine Einstellung, wenn dort genau der alte Wert steht.
+pub async fn replace_setting(path: &Path, secret: &Secret, key: &str, (old, new): (&str, &str)) -> Result<(), sqlx::Error> {
+    let mut db = connect(path, Some(secret)).await?;
+    let done = sqlx::query("update settings set value = ?1 where key = ?2 and value = ?3").bind(new).bind(key).bind(old).execute(&mut db).await;
+    db.close().await?;
+    done.map(|_| ())
 }
 
 /// Alle Tabellen mit ihrer Zeilenzahl. So fällt auf, wenn beim Kopieren etwas verloren geht. Tabellen, die
@@ -228,10 +236,19 @@ pub async fn stage(backup: &Path, database: &Path, secret: &Secret, other: Optio
         Kind::Missing => Err("Die Sicherung ist leer".to_string()),
         Kind::Plain => encrypt_in_place(&staged, None, secret).await.map(|()| true),
         Kind::Encrypted if opens(&staged, secret).await => Ok(true),
-        Kind::Encrypted => match other {
-            Some(other) if opens(&staged, other).await => encrypt_in_place(&staged, Some(other), secret).await.map(|()| true),
-            _ => Ok(false),
-        },
+        Kind::Encrypted => {
+            // Sicherungen bis 0.2.4 gehören zum selben Code, aber zu einem anderen Schlüssel.
+            let mut keys = vec![secret.with_old_salt()];
+            keys.extend(other.into_iter().flat_map(|other| [other.clone(), other.with_old_salt()]));
+            let mut done = Ok(false);
+            for key in &keys {
+                if opens(&staged, key).await {
+                    done = encrypt_in_place(&staged, Some(key), secret).await.map(|()| true);
+                    break;
+                }
+            }
+            done
+        }
     };
     let fits = match prepared {
         Ok(true) => check(&staged, secret).await.map(|()| true),
@@ -353,7 +370,7 @@ pub mod tests {
         plain_database(&database).await;
         encrypt_in_place(&database, None, &current).await.unwrap();
 
-        let backup = folder.path().join("klarwert-2026-12-24T10-00-00-000Z.db");
+        let backup = folder.path().join("thesarium-2026-12-24T10-00-00-000Z.db");
         fs::copy(&database, &backup).unwrap();
         encrypt_in_place(&backup, Some(&current), &foreign).await.unwrap();
 
@@ -412,19 +429,20 @@ pub mod tests {
         assert_eq!(fs::read(&copy).unwrap(), b"kaputt");
     }
 
-    /// `testdata/klarwert-0.2.3.db` ist eine Sicherung im WAL-Modus, geschrieben mit SQLCipher 4.5.7 (SQLite 3.45.3)
-    /// aus Klarwert 0.2.3. Sie enthält nur erfundene Zeilen, der Code gehört zu keinem Gerät. Lässt sie sich nach einem
-    /// Wechsel der Bibliothek nicht mehr öffnen, kämen Nutzer nach dem Update nicht an ihre Daten.
+    /// `testdata/0.2.3.db` ist eine Sicherung im WAL-Modus, geschrieben mit SQLCipher 4.5.7 (SQLite 3.45.3)
+    /// aus Thesarium 0.2.3. Sie enthält nur erfundene Zeilen, der Code gehört zu keinem Gerät. Lässt sie sich nach einem
+    /// Wechsel der Bibliothek nicht mehr öffnen, kämen Nutzer nach dem Update nicht an ihre Daten. Der Schlüssel ist noch der von damals.
     #[tokio::test]
     async fn oeffnet_und_uebernimmt_daten_aus_0_2_3() {
         let secret = Secret::from_code("070W-3GE1-R70W-3GE1-R70W-3GE1-R7Q1").unwrap();
         let folder = TestFolder::new();
-        let (database, backup) = (folder.path().join(DATABASE), folder.path().join("klarwert-2026-12-27T10-00-00-000Z.db"));
+        let (database, backup) = (folder.path().join(DATABASE), folder.path().join("thesarium-2026-12-27T10-00-00-000Z.db"));
         for path in [&database, &backup] {
-            fs::write(path, include_bytes!("../testdata/klarwert-0.2.3.db")).unwrap();
+            fs::write(path, include_bytes!("../testdata/0.2.3.db")).unwrap();
         }
         let old = vec![("Gehalt".to_string(),), ("Miete".to_string(),), ("Strom".to_string(),)];
-        assert!(opens(&database, &secret).await);
+        assert!(opens(&database, &secret.with_old_salt()).await);
+        crate::umzug::take_over(folder.path(), &secret, &[]).await.unwrap();
         check(&database, &secret).await.unwrap();
         assert_eq!(texts(&database, &secret).await, old);
 
@@ -487,7 +505,7 @@ pub mod tests {
             let other = TestFolder::new();
             let database = other.path().join(DATABASE);
             assert!(stage(&path, &database, &secret, None).await.is_err() || page == 0, "Seite {page}");
-            assert!(!other.path().join("klarwert.db.sicherung").exists());
+            assert!(!other.path().join("thesarium.db.sicherung").exists());
             fs::write(&database, &damaged).unwrap();
             assert!(!is_intact(&database, &secret).await, "Seite {page}");
 

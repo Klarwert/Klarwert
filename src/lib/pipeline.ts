@@ -206,7 +206,7 @@ interface MerchantRuleRow {
 
 /**
  * Nach einem Alias-Treffer (Ebene A): die verknüpften `rules` dieses Händlers in Prioritätsreihenfolge
- * prüfen, erste treffende gewinnt (siehe klarwert-haendler-regel-konzept-v2.md). Eine Regel ohne
+ * prüfen, erste treffende gewinnt (siehe thesarium-haendler-regel-konzept-v2.md). Eine Regel ohne
  * Bedingungen gilt als Default-Treffer (deckt den einfachen Fall "ein Alias, eine Kategorie" ab).
  * Hat der Händler keine einzige verknüpfte Regel (z. B. noch nicht migrierter/älterer Datensatz),
  * fällt die Funktion auf `fallbackCategoryId` (merchants.default_category_id) zurück.
@@ -576,7 +576,7 @@ async function applyDepotKind(tx: PipelineTx, kind: DepotKind, own: OwnContext, 
   const settlement = isSavingAccount(account);
   const isTrade = kind === "buy" || kind === "sell";
   const isMovement = kind === "deposit" || kind === "withdrawal";
-  // Gibt es das Konto, von dem das Geld kam, in Klarwert, zählt das Sparen dort.
+  // Gibt es das Konto, von dem das Geld kam, in Thesarium, zählt das Sparen dort.
   const elsewhere = [...own.accounts.values()].some((a) => !isSavingAccount(a) && a.account_type === "giro");
   const saving = (isTrade && !settlement) || (isMovement && settlement && !elsewhere);
   const transfer = (isTrade && settlement) || isMovement;
@@ -649,7 +649,7 @@ async function applyRule(tx: PipelineTx, rule: RuleWithConditions, db: Database)
  *
  * Die frühere separate "Regel-Vorlagen"-Stufe (Text-Suchbegriff -> Kategorie) ist entfallen und in
  * die Händler-Erkennung aufgegangen – jede Vorlage ist jetzt ein Händler mit einer verknüpften
- * `rules`-Zeile (siehe klarwert-haendler-regel-konzept-v2.md, migrateRuleTemplatesToMerchants()).
+ * `rules`-Zeile (siehe thesarium-haendler-regel-konzept-v2.md, migrateRuleTemplatesToMerchants()).
  *
  * @param transactionIds  IDs der zu bewertenden Transaktionen.
  * @param dbOrNull        Optionale offene DB-Connection (z. B. aus Import-Transaktion).

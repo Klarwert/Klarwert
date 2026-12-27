@@ -1,6 +1,6 @@
 name: Installation prüfen
 
-# Installiert Klarwert so, wie es Menschen tun: Datei laden, installieren, starten, entfernen. Dazu der Umstieg von 0.1.2, der
+# Installiert Thesarium so, wie es Menschen tun: Datei laden, installieren, starten, entfernen. Dazu der Umstieg von 0.1.2, der
 # letzten Version ohne Verschlüsselung. Die Bildschirmfotos hängen am Lauf unter „Artifacts“.
 # Vor jedem Release prüft das die eben unterschriebenen Pakete, auf Knopfdruck das neueste veröffentlichte Release.
 

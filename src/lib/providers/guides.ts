@@ -17,7 +17,7 @@ export interface Provider {
   id: string;
   name: string;
   group: ProviderGroup;
-  /** Was Klarwert daraus einliest. „none“ = Es gibt keine lesbare Datei, nur Eintragen von Hand. */
+  /** Was Thesarium daraus einliest. „none“ = Es gibt keine lesbare Datei, nur Eintragen von Hand. */
   file: "account" | "depot" | "none";
   steps: Text[];
   note?: Text;
@@ -42,8 +42,8 @@ const SEARCH_EXPORT: Text[] = [
 ];
 const PATH_UNKNOWN: Text = ["Den genauen Weg kennen wir bei dieser Bank noch nicht.", "We do not know the exact path at this bank yet."];
 
-const PDF_ONLY: Text = ["Hier gibt es die Umsätze nur als PDF, und das kann Klarwert nicht zuverlässig lesen.", "Transactions are only available as PDF here, which Klarwert cannot read reliably."];
-const NO_FILE: Text = ["Einen Export, den Klarwert lesen kann, bietet dieser Anbieter nicht an.", "This provider does not offer an export Klarwert can read."];
+const PDF_ONLY: Text = ["Hier gibt es die Umsätze nur als PDF, und das kann Thesarium nicht zuverlässig lesen.", "Transactions are only available as PDF here, which Thesarium cannot read reliably."];
+const NO_FILE: Text = ["Einen Export, den Thesarium lesen kann, bietet dieser Anbieter nicht an.", "This provider does not offer an export Thesarium can read."];
 
 const VOLKSBANK: Text[] = [
   LOGIN,
@@ -60,7 +60,7 @@ const FLEX_QUERY: Text[] = [
   ["Lege mit „+“ eine Abfrage an und wähle „Trades“ mit allen Feldern, als Format CSV.", "Create a query with “+” and choose “Trades” with all fields, format CSV."],
   ["Führe die Abfrage aus und speichere die Datei. Pro Abfrage gehen höchstens 365 Tage.", "Run the query and save the file. One query covers at most 365 days."],
 ];
-const EURO_ONLY: Text = ["Käufe in anderen Währungen als Euro lässt Klarwert aus und zeigt sie dir vor dem Import.", "Klarwert leaves out purchases in currencies other than euro and shows them before the import."];
+const EURO_ONLY: Text = ["Käufe in anderen Währungen als Euro lässt Thesarium aus und zeigt sie dir vor dem Import.", "Thesarium leaves out purchases in currencies other than euro and shows them before the import."];
 
 export const PROVIDERS: Provider[] = [
   // Banken
@@ -74,7 +74,7 @@ export const PROVIDERS: Provider[] = [
     id: "c24", name: "C24", group: "bank", file: "account", popular: true, aliases: "Check24",
     connect: { provider: "enable_banking", bankName: "C24" },
     steps: [LOGIN, ["Öffne „Transaktionen“ und klicke auf das Export-Symbol neben dem Filter.", "Open “Transaktionen” and click the export icon next to the filter."], ["Wähle den Zeitraum und CSV.", "Choose the period and CSV."]],
-    note: ["Mehrere Pockets in einer Datei teilt Klarwert auf einzelne Konten auf.", "If a file contains several pockets, Klarwert splits them into separate accounts."],
+    note: ["Mehrere Pockets in einer Datei teilt Thesarium auf einzelne Konten auf.", "If a file contains several pockets, Thesarium splits them into separate accounts."],
   },
   {
     id: "comdirect", name: "comdirect", group: "bank", file: "account", popular: true,
@@ -147,8 +147,8 @@ export const PROVIDERS: Provider[] = [
     id: "paypal", name: "PayPal", group: "card", file: "account",
     steps: [["Melde dich im Browser an und öffne „Aktivitäten“.", "Sign in in your browser and open “Activity”."], ["Klicke auf das Download-Symbol und wähle „Benutzerdefiniert“.", "Click the download icon and choose “Custom”."], ["Wähle Aktivitätsbericht, Zeitraum und CSV. Ist der Bericht fertig, klicke auf „Herunterladen“.", "Choose the activity report, period and CSV. Once the report is ready, click “Download”."]],
     note: [
-      "Bucht PayPal von deinem Bankkonto ab, trägt Klarwert mit dem Bericht bei diesen Buchungen den Laden nach. Sonst wird PayPal ein eigenes Konto. Ein Bericht umfasst höchstens 12 Monate, zurück geht es bis zu 7 Jahre.",
-      "If PayPal debits your bank account, Klarwert uses the report to add the shop to those transactions. Otherwise PayPal becomes an account of its own. One report covers at most 12 months, going back up to 7 years.",
+      "Bucht PayPal von deinem Bankkonto ab, trägt Thesarium mit dem Bericht bei diesen Buchungen den Laden nach. Sonst wird PayPal ein eigenes Konto. Ein Bericht umfasst höchstens 12 Monate, zurück geht es bis zu 7 Jahre.",
+      "If PayPal debits your bank account, Thesarium uses the report to add the shop to those transactions. Otherwise PayPal becomes an account of its own. One report covers at most 12 months, going back up to 7 years.",
     ],
   },
   {
@@ -226,7 +226,7 @@ export const PROVIDERS: Provider[] = [
   { id: "growney", name: "growney", group: "broker", file: "none", steps: [PDF_ONLY] },
   { id: "oskar", name: "OSKAR", group: "broker", file: "none", steps: [PDF_ONLY] },
   { id: "raisin", name: "Raisin / WeltSparen", group: "broker", file: "none", steps: [PDF_ONLY] },
-  { id: "etoro", name: "eToro", group: "broker", file: "none", steps: [["Den Kontoauszug von eToro kann Klarwert noch nicht lesen.", "Klarwert cannot read the eToro account statement yet."]] },
+  { id: "etoro", name: "eToro", group: "broker", file: "none", steps: [["Den Kontoauszug von eToro kann Thesarium noch nicht lesen.", "Thesarium cannot read the eToro account statement yet."]] },
   {
     id: "other-broker", name: "Anderer Broker", group: "broker", file: "depot", unproven: true, aliases: "sonstige other",
     steps: [["Suche im Browser bei deinem Depot nach „Umsätze“, „Orders“ oder „Transaktionen“.", "In your browser, look for “Umsätze”, “Orders” or “Transactions” in your portfolio."], ["Suche dort nach „Export“ oder „CSV“ und wähle den längsten Zeitraum.", "Look for “Export” or “CSV” there and choose the longest period."]],
@@ -249,8 +249,8 @@ export const PROVIDERS: Provider[] = [
     id: "bison", name: "BISON", group: "crypto", file: "depot", unproven: true,
     steps: [["Öffne in der App „Konto“, dann „Reports“.", "In the app, open “Konto”, then “Reports”."], ["Wähle „Transaktionshistorie (CSV)“ und das Jahr. Die Datei kommt per E-Mail.", "Choose “Transaktionshistorie (CSV)” and the year. The file arrives by email."]],
   },
-  { id: "kraken", name: "Kraken", group: "crypto", file: "none", steps: [["Den Export von Kraken kann Klarwert noch nicht lesen, weil jeder Handel darin auf zwei Zeilen verteilt ist.", "Klarwert cannot read the Kraken export yet because each trade is split across two rows."]] },
-  { id: "binance", name: "Binance", group: "crypto", file: "none", steps: [["Den Export von Binance kann Klarwert noch nicht lesen, weil jeder Handel darin auf mehrere Zeilen verteilt ist.", "Klarwert cannot read the Binance export yet because each trade is split across several rows."]] },
+  { id: "kraken", name: "Kraken", group: "crypto", file: "none", steps: [["Den Export von Kraken kann Thesarium noch nicht lesen, weil jeder Handel darin auf zwei Zeilen verteilt ist.", "Thesarium cannot read the Kraken export yet because each trade is split across two rows."]] },
+  { id: "binance", name: "Binance", group: "crypto", file: "none", steps: [["Den Export von Binance kann Thesarium noch nicht lesen, weil jeder Handel darin auf mehrere Zeilen verteilt ist.", "Thesarium cannot read the Binance export yet because each trade is split across several rows."]] },
 
   // Umzug aus anderen Programmen
   {
@@ -271,7 +271,7 @@ export const PROVIDERS: Provider[] = [
   {
     id: "finanzguru", name: "Finanzguru", group: "app", file: "account",
     steps: [["Tippe in der App auf der Startseite oben rechts auf das Benutzer-Symbol.", "In the app, tap the user icon at the top right of the start page."], ["Gehe nach unten zu „Buchungen exportieren“ und speichere die Excel-Datei.", "Scroll down to “Buchungen exportieren” and save the Excel file."]],
-    note: ["Den Export gibt es nur mit Finanzguru Plus. Alle Konten stecken in einer Datei, Klarwert teilt sie auf.", "The export requires Finanzguru Plus. All accounts are in one file; Klarwert splits them."],
+    note: ["Den Export gibt es nur mit Finanzguru Plus. Alle Konten stecken in einer Datei, Thesarium teilt sie auf.", "The export requires Finanzguru Plus. All accounts are in one file; Thesarium splits them."],
   },
   { id: "getquin", name: "getquin", group: "app", file: "none", steps: [NO_FILE] },
 ];

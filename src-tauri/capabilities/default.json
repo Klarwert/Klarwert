@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Rechte des Hauptfensters. Dateien: der Klarwert-Ordner in „Dokumente“, was der Nutzer im Dateidialog auswählt, und unter Downloads nur das Lesen von CSV- und Excel-Dateien. An die Datenbankdatei und die Sicherungen kommt nur der native Teil (backups.rs, protection.rs). Öffnen darf das Fenster nur feste Ordner und feste Webseiten, nie eine Datei. Die Anmeldung bei der Bank öffnet der native Teil (bank_login.rs).",
+  "description": "Rechte des Hauptfensters. Dateien: der eigene Ordner in „Dokumente“ (Thesarium, bei älteren Installationen Thesarium), was der Nutzer im Dateidialog auswählt, und unter Downloads nur das Lesen von CSV- und Excel-Dateien. An die Datenbankdatei und die Sicherungen kommt nur der native Teil (backups.rs, protection.rs). Öffnen darf das Fenster nur feste Ordner und feste Webseiten, nie eine Datei. Die Anmeldung bei der Bank öffnet der native Teil (bank_login.rs).",
   "windows": [
     "main"
   ],
@@ -20,7 +20,7 @@
       "identifier": "opener:allow-open-url",
       "allow": [
         {
-          "url": "https://github.com/Klarwert/*"
+          "url": "https://github.com/Thesarium/*"
         },
         {
           "url": "https://github.com/ScalableCapital/scalable-cli/releases/latest"
@@ -46,13 +46,13 @@
       "identifier": "opener:allow-open-path",
       "allow": [
         {
-          "path": "$DOCUMENT/Klarwert"
+          "path": "$DOCUMENT/Thesarium"
         },
         {
-          "path": "$DOCUMENT/Klarwert/Backups"
+          "path": "$DOCUMENT/Thesarium/Backups"
         },
         {
-          "path": "$DOCUMENT/Klarwert/Import"
+          "path": "$DOCUMENT/Thesarium/Import"
         },
         {
           "path": "$APPCONFIG"
@@ -113,15 +113,15 @@
       "identifier": "fs:scope",
       "allow": [
         {
-          "path": "$DOCUMENT/Klarwert"
+          "path": "$DOCUMENT/Thesarium"
         },
         {
-          "path": "$DOCUMENT/Klarwert/**"
+          "path": "$DOCUMENT/Thesarium/**"
         }
       ],
       "deny": [
         {
-          "path": "$DOCUMENT/Klarwert/Backups/**"
+          "path": "$DOCUMENT/Thesarium/Backups/**"
         }
       ]
     }

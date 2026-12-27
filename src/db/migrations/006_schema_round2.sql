@@ -1,5 +1,5 @@
 -- migration 006 – schema-erweiterungen für bugfix-runde-2
--- fügt fehlende felder aus klarwert-schema.sql (spec v2) nach
+-- fügt fehlende felder aus thesarium-schema.sql (spec v2) nach
 
 pragma foreign_keys = off;
 pragma legacy_alter_table = on;

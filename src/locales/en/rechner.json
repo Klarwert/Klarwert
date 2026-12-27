@@ -114,7 +114,7 @@
     "state": "Federal state",
     "stateInfo": "Determines the property transfer tax, due once when you buy.",
     "statePlaceholder": "Please choose",
-    "stateHint": "Until then Klarwert assumes {{value}} transfer tax.",
+    "stateHint": "Until then Thesarium assumes {{value}} transfer tax.",
     "equity": "Own funds",
     "equityInfo": "What you put in without a loan, including the purchase costs. In the comparison, the same amount is in the ETF from the start.",
     "rate": "Interest rate",

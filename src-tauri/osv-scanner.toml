@@ -1,4 +1,4 @@
-# Bekannte Meldungen, die Klarwert nicht betreffen oder für die es noch keine Korrektur gibt. Die Prüfung
+# Bekannte Meldungen, die Thesarium nicht betreffen oder für die es noch keine Korrektur gibt. Die Prüfung
 # (npm run check-rust) und der Scorecard-Scan lesen diese Liste. Nach Ablauf melden sie sich wieder.
 
 [[IgnoredVulns]]
@@ -14,7 +14,7 @@ reason = "chrono steht nur in Cargo.lock und wird nicht mitgebaut."
 [[IgnoredVulns]]
 id = "RUSTSEC-2024-0429"
 ignoreUntil = 2027-06-30
-reason = "glib: nur Linux, über GTK 3 von Tauri. Klarwert benutzt VariantStrIter nicht."
+reason = "glib: nur Linux, über GTK 3 von Tauri. Thesarium benutzt VariantStrIter nicht."
 
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0717"

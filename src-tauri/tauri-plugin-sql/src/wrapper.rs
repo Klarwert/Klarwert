@@ -89,20 +89,20 @@ impl DbPool {
 
                 let conn_url = &path_mapper(app_path, conn_url);
 
-                // Klarwert (angepasst): Die Datenbank ist verschlüsselt (SQLCipher).
+                // Thesarium (angepasst): Die Datenbank ist verschlüsselt (SQLCipher).
                 let key = _app
                     .state::<crate::DatabaseKey>()
                     .0
                     .lock()
                     .ok()
                     .and_then(|key| key.clone())
-                    .ok_or_else(|| crate::Error::InvalidDbUrl("Klarwert ist gesperrt".to_string()))?;
+                    .ok_or_else(|| crate::Error::InvalidDbUrl("Thesarium ist gesperrt".to_string()))?;
                 let options = SqliteConnectOptions::from_str(conn_url)?
                     .create_if_missing(true)
                     .pragma("key", format!("\"{key}\""));
                 let pool = sqlx::sqlite::SqlitePoolOptions::new()
                     .max_connections(1)
-                    // Klarwert (angepasst): Die Verbindung muss offen bleiben. Ein Austausch mitten in
+                    // Thesarium (angepasst): Die Verbindung muss offen bleiben. Ein Austausch mitten in
                     // einer Transaktion ließe sie zur Hälfte liegen, und `pragma foreign_keys` ginge verloren.
                     .min_connections(1)
                     .max_lifetime(None)
@@ -164,7 +164,7 @@ impl DbPool {
         }
     }
 
-    // Klarwert (angepasst): Seit sqlx 0.9 braucht zusammengesetztes SQL `AssertSqlSafe`. Welche Abfragen erlaubt
+    // Thesarium (angepasst): Seit sqlx 0.9 braucht zusammengesetztes SQL `AssertSqlSafe`. Welche Abfragen erlaubt
     // sind, prüft `check_query` in commands.rs. Werte kommen nur als Parameter an.
     pub(crate) async fn execute(
         &self,

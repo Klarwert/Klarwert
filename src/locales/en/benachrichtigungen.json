@@ -7,7 +7,7 @@
     "importReminder": "Account {{name}}: last import was {{days}} days ago.",
     "budgetExceeded": "Budget exceeded: {{category}} ({{percent}}%)",
     "budget80": "Budget almost used up: {{category}} ({{percent}}%)",
-    "balanceMismatch": "{{name}}: Klarwert calculates {{calculated}}, the bank reported {{confirmed}}.",
+    "balanceMismatch": "{{name}}: Thesarium calculates {{calculated}}, the bank reported {{confirmed}}.",
     "importFailed": "Import failed ({{asset}}, {{filename}}): {{error}}",
     "importFailedUnknownError": "unknown error",
     "priceChange": "Price change for {{name}}: {{from}} → {{to}}",
@@ -17,8 +17,8 @@
     "contractsDetected_other": "{{count}} new contracts found",
     "transfersDetected_one": "One possible transfer",
     "transfersDetected_other": "{{count}} possible transfers",
-    "ownAccounts_one": "An account in the name of {{name}} is not in Klarwert yet",
-    "ownAccounts_other": "{{count}} accounts in your name are not in Klarwert yet"
+    "ownAccounts_one": "An account in the name of {{name}} is not in Thesarium yet",
+    "ownAccounts_other": "{{count}} accounts in your name are not in Thesarium yet"
   },
-  "osNotificationTitle": "Klarwert Notice"
+  "osNotificationTitle": "Thesarium Notice"
 }

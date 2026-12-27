@@ -43,7 +43,7 @@ export function readReport(report: SecurityReport, place: ProtectionStatus["plac
   return { findings, good: findings.every((f) => GOOD.has(f)) };
 }
 
-/** Wohin Klarwert zurzeit von selbst Verbindungen aufbaut, ohne die Banken */
+/** Wohin Thesarium zurzeit von selbst Verbindungen aufbaut, ohne die Banken */
 export async function getServices(): Promise<{ quotes: "yahoo" | "alpaca" | null; updates: boolean }> {
   const quotes = await getQuoteSettings();
   return {

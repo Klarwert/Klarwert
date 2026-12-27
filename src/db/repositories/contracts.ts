@@ -156,7 +156,7 @@ export async function generateRuleForContract(contractId: number, outer?: Databa
 
 export async function deleteContract(id: number): Promise<void> {
   return runInTransaction(async (tx) => {
-    // Hieß der Vertrag anders als der Absender, erkennt Klarwert nur an ihm, dass es ihn nicht wieder vorschlagen soll.
+    // Hieß der Vertrag anders als der Absender, erkennt Thesarium nur an ihm, dass es ihn nicht wieder vorschlagen soll.
     const [latest] = await tx.select<PayeeText[]>("select counterparty, purpose, real_payee from transactions where contract_id = $1 order by booking_date desc limit 1", [id]);
     await tx.execute("update contracts set is_deleted = 1, sender = $2 where id = $1", [id, latest ? senderOf(latest) : null]);
     await tx.execute(

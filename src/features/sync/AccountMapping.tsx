@@ -20,7 +20,7 @@ interface Props {
   onConfirm: (choices: Record<string, AccountChoice>, ownerIds: number[]) => void;
 }
 
-/** Ordnet die Konten der Bank den Konten in Klarwert zu. Vorausgewählt ist, was am ehesten passt. */
+/** Ordnet die Konten der Bank den Konten in Thesarium zu. Vorausgewählt ist, was am ehesten passt. */
 export function AccountMapping({ pending, connectionId, busy, onConfirm }: Props) {
   const { t } = useTranslation(["sync", "vermoegen"]);
   const { data: persons } = usePersons();

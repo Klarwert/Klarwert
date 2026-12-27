@@ -6,7 +6,7 @@ const read = (path: string) => readFileSync(new URL(`../../${path}`, import.meta
 const docs = read("docs/sicherheit.md");
 
 /** Wer eine Adresse freischaltet, muss sie auch erklären. */
-it("nennt jede Adresse, mit der Klarwert sprechen darf", () => {
+it("nennt jede Adresse, mit der Thesarium sprechen darf", () => {
   const rules = JSON.parse(read("src-tauri/src/http_rules.json")) as { host: string }[];
   const config = JSON.parse(read("src-tauri/tauri.conf.json")) as { app: { security: { csp: Record<string, string> } }; plugins: { updater: { endpoints: string[] } } };
   const fromWindow = config.app.security.csp["connect-src"].match(/https:\/\/[^\s]+/g) ?? [];

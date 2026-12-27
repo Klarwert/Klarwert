@@ -1,4 +1,4 @@
--- klarwert – phase 2: default-tags (seed-data.md abschnitt 2b), voll editier-/löschbar
+-- thesarium – phase 2: default-tags (seed-data.md abschnitt 2b), voll editier-/löschbar
 
 insert into tags (name, color) values ('Geschäftlich', '#4a6fa5');
 insert into tags (name, color) values ('Erstattungsfähig', '#b79a5b');

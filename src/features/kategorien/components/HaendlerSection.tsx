@@ -28,7 +28,7 @@ const PAGE = 40;
 
 type Scope = "used" | "own" | "all";
 
-/** Händler, die in deinen Buchungen vorkommen, eigene und alle anderen, die Klarwert kennt. */
+/** Händler, die in deinen Buchungen vorkommen, eigene und alle anderen, die Thesarium kennt. */
 export function HaendlerSection() {
   const { t, i18n } = useTranslation(["kategorien", "app"]);
   const queryClient = useQueryClient();

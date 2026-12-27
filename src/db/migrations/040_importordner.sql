@@ -2,7 +2,7 @@
 -- `signature` (Spaltenköpfe) zusammen mit dem Konto, wohin die nächste Datei dieser Art gehört.
 create table import_files (
   id integer primary key
-, folder text not null check (folder in ('klarwert', 'downloads', 'manual'))
+, folder text not null check (folder in ('own', 'downloads', 'manual'))
 , name text not null
 , size integer not null
 , modified_ms integer not null

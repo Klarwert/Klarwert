@@ -48,7 +48,7 @@ it("öffnet das Festlegen gleich dort", async () => {
   await waitFor(() => expect(screen.getByLabelText("Neues Passwort")).toBeVisible());
 });
 
-it("schweigt mit App-Passwort, ab der zweiten Bank und wo Klarwert keinen Zugang speichert", async () => {
+it("schweigt mit App-Passwort, ab der zweiten Bank und wo Thesarium keinen Zugang speichert", async () => {
   place("password");
   const first = show();
   expect(await screen.findByText("Bank verbinden")).toBeVisible();

@@ -1,4 +1,4 @@
-# Klarwert – Architektur
+# Thesarium – Architektur
 
 ## Schichtenmodell
 
@@ -147,15 +147,19 @@ Nicht ohne ausdrücklichen Anlass:
 
 ## Speicherorte & Datenhoheit
 
-Klarwert ist strikt lokal und verfolgt den Grundsatz der absoluten Datenhoheit für den Nutzer.
+Thesarium ist strikt lokal und verfolgt den Grundsatz der absoluten Datenhoheit für den Nutzer.
 
 | Was | Wo |
 |---|---|
-| Datenbank `klarwert.db`, `schutz.json` (nur mit App-Passwort oder ohne Schlüsselbund) | Konfigurationsordner `com.aj.klarwert`: `~/Library/Application Support` (macOS), `%APPDATA%` (Windows), `~/.config` (Linux) |
+| Datenbank `thesarium.db`, `schutz.json` (nur mit App-Passwort oder ohne Schlüsselbund) | Konfigurationsordner `com.aj.thesarium`: `~/Library/Application Support` (macOS), `%APPDATA%` (Windows), `~/.config` (Linux) |
 | Zugangsdaten der Banken, verschlüsselt in `zugaenge.tresor` | derselbe Konfigurationsordner |
 | Geheimnis, aus dem beide Schlüssel entstehen | Schlüsselbund des Systems |
-| Automatische Sicherungen | `Dokumente/Klarwert/Backups`, ersatzweise `Backups` neben der Datenbank, auf Wunsch zusätzlich ein eigener Ordner |
+| Automatische Sicherungen | `Dokumente/Thesarium/Backups`, ersatzweise `Backups` neben der Datenbank, auf Wunsch zusätzlich ein eigener Ordner |
 | Sprache, Farben und Fensterinhalt | Speicher der Webansicht |
+
+Bis 0.2.4 trug die App einen anderen Namen. Ordner, Datenbank, Sicherungen, Schlüssel und der Speicher der Webansicht ziehen beim
+ersten Start um: `src-tauri/src/umzug.rs` und `src/lib/umzug.ts`. Nur dort, in `src-tauri/windows/hooks.nsh` und in den Angaben
+für die Linux-Pakete steht der alte Name noch.
 
 Der native Teil (`src-tauri/src/`) ist dafür so aufgeteilt:
 
@@ -167,29 +171,30 @@ Der native Teil (`src-tauri/src/`) ist dafür so aufgeteilt:
 | `secret.rs` | Geheimnis, Wiederherstellungscode, Ableitung und Verpackung mit Passwort |
 | `database_file.rs` | erkennt lesbare Datenbanken, verschlüsselt sie, prüft und ersetzt Dateien |
 | `backups.rs` | Sicherungen anlegen, aufräumen, zurückholen |
-| `removal.rs`, `instance.rs` | restloses Löschen, auch als `klarwert --delete-all-data` |
+| `umzug.rs` | holt die Daten aus der Zeit vor dem neuen Namen |
+| `removal.rs`, `instance.rs` | restloses Löschen, auch als `thesarium --delete-all-data` |
 
 Die Oberfläche gibt nie einen Pfad vor, der gelöscht oder überschrieben wird. Ordner wählt nur der native Dialog aus.
 
 **Niemand ist eingesperrt.** Alles lässt sich jederzeit exportieren: als eine JSON-Datei (auf Wunsch mit Passwort, siehe
 `lib/backupCrypto.ts`) oder als CSV je Tabelle. Mit dem Wiederherstellungscode lässt sich auch die Datenbank selbst ohne
-Klarwert öffnen, die Ableitung steht in [ADR-011](docs/adr/011-verschluesselung.md).
+Thesarium öffnen, die Ableitung steht in [ADR-011](docs/adr/011-verschluesselung.md).
 
 ---
 
 ## Netzwerkzugriffe
 
-Ohne Zutun des Nutzers fragt Klarwert nichts ab. Jeder Zugriff ist einzeln einzuschalten:
+Ohne Zutun des Nutzers fragt Thesarium nichts ab. Jeder Zugriff ist einzeln einzuschalten:
 
 | Zugriff | Wohin | Was wird übertragen | Voreinstellung |
 |---|---|---|---|
-| Bankkonten | Enable Banking (und darüber die Bank) | Kontonummern und Zeitraum hin, Buchungen und Kontostand zurück. Beim Anmelden die Zugangsdaten, eingegeben auf der Seite von Enable Banking oder der Bank, nie in Klarwert | aus |
+| Bankkonten | Enable Banking (und darüber die Bank) | Kontonummern und Zeitraum hin, Buchungen und Kontostand zurück. Beim Anmelden die Zugangsdaten, eingegeben auf der Seite von Enable Banking oder der Bank, nie in Thesarium | aus |
 | comdirect | comdirect | Anmeldung, dann Buchungen, Kontostand und Bestand zurück | aus |
 | Scalable Capital | über das installierte Programm von Scalable | Bestand, Buchungen und Guthaben zurück | aus |
 | Kurse, Dividenden, Aktiensplits und Branche | Yahoo Finance oder Alpaca (nur Kurse) | Kennungen und Namen der Wertpapiere, keine Stückzahlen oder Beträge | aus |
 | Kurssymbol suchen, wenn Yahoo keins kennt | OpenFIGI | nur die ISIN oder WKN | aus, gehört zu „Kurse“ |
 | Bank direkt über FinTS | die Bank selbst | Anmeldung, dann Buchungen, Kontostand und Bestand zurück | noch nicht verfügbar ([ADR-012](docs/adr/012-fints.md)) |
-| App-Updates | GitHub Releases | nichts über den Nutzer | aus, Klarwert fragt einmal danach |
+| App-Updates | GitHub Releases | nichts über den Nutzer | aus, Thesarium fragt einmal danach |
 | Community-Daten | GitHub | nichts über den Nutzer | aus, sonst auf Klick |
 
 Bankschnittstellen und Kurse ruft der native Teil auf (`src-tauri/src/http.rs`). Er lässt nur die Adressen aus
@@ -203,14 +208,14 @@ eingefügt wird er vom Nutzer selbst.
 
 ### App-Updates
 Der native Teil (`src-tauri/src/update.rs`) liest `latest.json` aus dem neuesten Release. Auf Klick lädt er das Paket,
-prüft die Unterschrift, ersetzt Klarwert und startet neu. Adresse und öffentlicher Schlüssel stehen in `tauri.conf.json`,
+prüft die Unterschrift, ersetzt Thesarium und startet neu. Adresse und öffentlicher Schlüssel stehen in `tauri.conf.json`,
 die Oberfläche kann daran nichts ändern. Begründung und Grenzen: [ADR-013](docs/adr/013-updates-in-der-app.md).
 
-Auf dem Mac bietet Klarwert außerdem an, in den Ordner „Programme“ umzuziehen, wenn es noch vom Installationsabbild läuft.
+Auf dem Mac bietet Thesarium außerdem an, in den Ordner „Programme“ umzuziehen, wenn es noch vom Installationsabbild läuft.
 Dort ist alles schreibgeschützt, ein Update wäre nicht möglich.
 
 ### Community-Daten (pull-only, keine Kontodaten)
-- Quelle: `raw.githubusercontent.com/Klarwert/Klarwert-Community-Rules`
+- Quelle: `raw.githubusercontent.com/Thesarium/Thesarium-Community-Rules`
 - Wird auf Klick geladen. Wer „Updates von selbst suchen“ einschaltet, bekommt sie einmal pro Woche von selbst
 - Geladen wird nur der freigegebene Stand (Branch `stable`), siehe [ADR-009](docs/adr/009-community-daten-aus-tag.md)
 - Übertragen werden ausschließlich kuratierte Händler- und Bankprofil-Daten aus dem öffentlichen Repo.
@@ -222,10 +227,10 @@ Dort ist alles schreibgeschützt, ein Update wäre nicht möglich.
 
 ## Community-Rules-Architektur
 
-Die App arbeitet mit einem separaten Repository (`Klarwert-Community-Rules`) zusammen, das gemeinsam gepflegte Händler-Zuordnungen und Bankprofile bereitstellt.
+Die App arbeitet mit einem separaten Repository (`Thesarium-Community-Rules`) zusammen, das gemeinsam gepflegte Händler-Zuordnungen und Bankprofile bereitstellt.
 
 **Trust Model:**
-Klarwert unterscheidet bei Händlern drei Vertrauensstufen (`source`):
+Thesarium unterscheidet bei Händlern drei Vertrauensstufen (`source`):
 1. **`system`**: Fest eingebaut, unveränderlich (höchstes Vertrauen).
 2. **`community`**: Aus dem Community-Rules-Repo importiert. Diese können vom App-Code als veraltet markiert ("deprecated") werden.
 3. **`user`**: Vom Nutzer selbst lokal angelegt. Eigene Änderungen (z. B. Umbenennungen, eigene Kategorie) haben immer Vorrang und setzen das Flag `is_modified=1`. Ein Community-Update überschreibt niemals lokale Nutzeranpassungen.
@@ -235,5 +240,5 @@ Beide Repos (App und Community-Rules) teilen sich einen festen Schema-Versions-V
 Die App erzwingt zur Laufzeit einen exakten Match der `schema_version` in den geladenen JSON-Dateien. Bricht die Struktur der Community-Daten, führt dies zu einer sauberen Ablehnung in der App, ohne dass diese abstürzt.
 
 ### Kein Tracking, keine Telemetrie
-Klarwert enthält **keinerlei Telemetrie, Analytics, Crash-Reporter oder sonstige Datenerfassung**.
+Thesarium enthält **keinerlei Telemetrie, Analytics, Crash-Reporter oder sonstige Datenerfassung**.
 Es gibt keinen Server, keine Cloud-Komponente, kein User-Account.

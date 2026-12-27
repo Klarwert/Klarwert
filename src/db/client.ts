@@ -21,7 +21,7 @@ export function getCurrentBatchId(): string {
 export async function getDb(): Promise<Database> {
   if (dbInstance) return dbInstance;
   if (!loading) {
-    loading = Database.load("sqlite:klarwert.db")
+    loading = Database.load("sqlite:thesarium.db")
       .then(async (db) => {
         await db.execute("PRAGMA journal_mode = WAL;");
         await db.execute("PRAGMA busy_timeout = 5000;");

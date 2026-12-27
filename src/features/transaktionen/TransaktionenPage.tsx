@@ -103,7 +103,7 @@ const QUICK_FILTERS = [
   { key: "saving", value: "only", label: "savings" },
 ] as const;
 
-const SHOW_DEPOT_KEY = "klarwert.transactions.showDepot";
+const SHOW_DEPOT_KEY = "thesarium.transactions.showDepot";
 
 const UNDOABLE_ACTION_TYPES = new Set(["bulk_field_update", "bulk_join_add", "rule_reorder", "soft_delete"]);
 

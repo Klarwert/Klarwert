@@ -4,7 +4,7 @@ use ring::rand::{SecureRandom, SystemRandom};
 
 use super::syntax::{binary, escape, to_latin1};
 
-/// Alles, was Klarwert je senden kann. Aufträge, die Geld bewegen, stehen nicht darin und werden deshalb
+/// Alles, was Thesarium je senden kann. Aufträge, die Geld bewegen, stehen nicht darin und werden deshalb
 /// auch bei einem Fehler im Programm nicht gebaut.
 const READ_ONLY: [&str; 11] = ["HKIDN", "HKVVB", "HKSYN", "HKEND", "HKTAN", "HKTAB", "HKSPA", "HKSAL", "HKKAZ", "HKCAZ", "HKWPD"];
 
@@ -61,7 +61,7 @@ fn line(name: &str, number: usize, version: u16, fields: &[String]) -> String {
 
 pub fn build(frame: &Frame, parts: &[Part]) -> Result<Vec<u8>, String> {
     if let Some(wrong) = parts.iter().find(|p| !READ_ONLY.contains(&p.name)) {
-        return Err(format!("Klarwert sendet diesen Auftrag nicht: {}", wrong.name));
+        return Err(format!("Thesarium sendet diesen Auftrag nicht: {}", wrong.name));
     }
     let mut number = 1;
     let mut next = || {

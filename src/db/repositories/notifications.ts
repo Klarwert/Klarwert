@@ -310,7 +310,7 @@ export async function checkSystemNotifications(): Promise<void> {
     is_dismissed: number;
     just_ended: number;
   }[]>(
-    // Nur wenn Klarwert den Vertrag noch laufend kannte. Beim ersten Import liegt manches seit Jahren zurück.
+    // Nur wenn Thesarium den Vertrag noch laufend kannte. Beim ersten Import liegt manches seit Jahren zurück.
     `select c.id, c.name, c.status, c.current_amount_cents, c.previous_amount_cents, c.is_dismissed,
        (julianday(c.detected_at) - julianday(p.last) < p.patience and julianday('now') - julianday(p.last) between p.patience and p.patience + 60) as just_ended
      from contracts c

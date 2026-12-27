@@ -26,7 +26,7 @@ beforeEach(() => {
 it("sucht nach einem Ja sofort und fragt nicht noch einmal", async () => {
   const { unmount } = show();
   fireEvent.click(await screen.findByRole("button", { name: "Ja, suchen" }));
-  await waitFor(() => expect(info).toHaveBeenCalledWith("Klarwert 0.3.0 ist da.", expect.anything()));
+  await waitFor(() => expect(info).toHaveBeenCalledWith("Thesarium 0.3.0 ist da.", expect.anything()));
   expect(saved.get("check_updates_on_startup")).toBe("1");
   expect(screen.queryByText(/nach Updates suchen/)).toBeNull();
   unmount();

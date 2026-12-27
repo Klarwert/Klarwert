@@ -1,4 +1,4 @@
-//! Zeigt dem Aufräumen im Terminal, ob Klarwert gerade läuft.
+//! Zeigt dem Aufräumen im Terminal, ob Thesarium gerade läuft.
 //!
 //! Die App hält eine Sperre auf eine leere Datei. Endet sie, auch durch einen Absturz, gibt das
 //! System die Sperre von selbst frei.

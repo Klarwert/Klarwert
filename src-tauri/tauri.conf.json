@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Klarwert",
-  "version": "0.2.4",
-  "identifier": "com.aj.klarwert",
+  "productName": "Thesarium",
+  "version": "0.2.5",
+  "identifier": "com.aj.thesarium",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Klarwert",
+        "title": "Thesarium",
         "width": 1280,
         "height": 820,
         "minWidth": 720,
@@ -23,7 +23,7 @@
     "security": {
       "csp": {
         "default-src": "'self'",
-        "connect-src": "'self' ipc: http://ipc.localhost https://raw.githubusercontent.com/Klarwert/Klarwert-Community-Rules/stable/dist/",
+        "connect-src": "'self' ipc: http://ipc.localhost https://raw.githubusercontent.com/Thesarium/Thesarium-Community-Rules/stable/dist/",
         "img-src": "'self' data:",
         "style-src": "'self' 'unsafe-inline'",
         "object-src": "'none'",
@@ -67,7 +67,18 @@
     },
     "linux": {
       "deb": {
-        "depends": []
+        "depends": [],
+        "conflicts": [
+          "klarwert"
+        ],
+        "replaces": [
+          "klarwert"
+        ]
+      },
+      "rpm": {
+        "obsoletes": [
+          "klarwert"
+        ]
       }
     }
   },
@@ -75,7 +86,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDg4QTQyQjczQTgzMDdBOUQKUldTZGVqQ29jeXVraUpucVBmbzdmMXRxcThTMStmWGd2cG1lblhibnhjRVk0Qkt5VG1FV3l3ekMK",
       "endpoints": [
-        "https://github.com/Klarwert/Klarwert/releases/latest/download/latest.json"
+        "https://github.com/Thesarium/Thesarium/releases/latest/download/latest.json"
       ],
       "requireSignedVersion": true
     }

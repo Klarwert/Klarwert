@@ -47,7 +47,7 @@
     "noDepot": "No portfolio yet",
     "noDepotDescription": "Connect your portfolio or import its transactions. Then you will see return, dividends and allocation here.",
     "empty": "This portfolio is still empty",
-    "emptyDescription": "Import your transactions or enter them yourself. With buys and sells, Klarwert can calculate your return precisely.",
+    "emptyDescription": "Import your transactions or enter them yourself. With buys and sells, Thesarium can calculate your return precisely.",
     "tabs": "Section",
     "addFile": "Import a broker file",
     "refreshed": "last updated {{when}}"
@@ -82,7 +82,7 @@
     "summary": "Portfolio value from {{from}} to {{to}}, return {{rate}}",
     "benchmarkAhead": "Had you put every purchase into the {{name}} instead, you would have {{amount}} less today.",
     "benchmarkBehind": "Had you put every purchase into the {{name}} instead, you would have {{amount}} more today.",
-    "noHistory": "Without buys and sells, Klarwert assumes you held today's positions for the whole period.",
+    "noHistory": "Without buys and sells, Thesarium assumes you held today's positions for the whole period.",
     "incomplete": "Earlier purchases are missing for these securities, they count as already held: {{names}}",
     "gain": "Gain",
     "benchmark": "Benchmark",
@@ -254,7 +254,7 @@
       "sell": "The amount that arrived in your account.",
       "dividend": "The amount that arrived in your account.",
       "transfer_in": "For shares that came from another broker. With the cost basis, the gain will be right later on.",
-      "transfer_out": "For shares that went to a portfolio outside Klarwert.",
+      "transfer_out": "For shares that went to a portfolio outside Thesarium.",
       "move": "The cost basis moves along, gain and return do not change.",
       "split": "Example: for a 4-for-1 split, enter 4. The holding adjusts, the cost basis stays.",
       "fee": "For example custody fees. The security may stay empty.",
@@ -283,17 +283,17 @@
     "bought": "Bought",
     "sold": "Sold",
     "lastQuote": "Price from {{when}}.",
-    "noCost": "The purchase price is missing, so Klarwert shows no gain. This often happens after a portfolio transfer: import the bookings of the old portfolio and Klarwert fills it in.",
+    "noCost": "The purchase price is missing, so Thesarium shows no gain. This often happens after a portfolio transfer: import the bookings of the old portfolio and Thesarium fills it in.",
     "symbol": "Ticker symbol",
     "symbolPlaceholder": "e.g. SAP.DE",
-    "symbolHint": "Klarwert uses it to find the price. Only change it if the price is missing or wrong.",
+    "symbolHint": "Thesarium uses it to find the price. Only change it if the price is missing or wrong.",
     "symbolSaved": "Price found",
     "symbolFailed": "No price found for {{symbol}}. Check the spelling.",
     "range": "12-month low and high"
   },
   "consent": {
     "title": "Load prices automatically?",
-    "description": "Klarwert asks Yahoo Finance for this and looks up missing price symbols in the open directory OpenFIGI. Both learn your IP address and individual securities, Yahoo also learns what you type into the security search. Nobody learns quantities or amounts. The service is free, but Yahoo’s terms do not provide for automated requests and it can fail.",
+    "description": "Thesarium asks Yahoo Finance for this and looks up missing price symbols in the open directory OpenFIGI. Both learn your IP address and individual securities, Yahoo also learns what you type into the security search. Nobody learns quantities or amounts. The service is free, but Yahoo’s terms do not provide for automated requests and it can fail.",
     "enable": "Turn on",
     "later": "Not now"
   },
@@ -305,7 +305,7 @@
     "progress": "Loading prices: {{done}} of {{total}}",
     "paused_one": "The price provider needs a break. The last price follows {{when}}",
     "paused_other": "The price provider needs a break. {{count}} prices follow {{when}}",
-    "throttled": "The price provider isn't accepting requests right now. Klarwert loads the rest by itself {{when}}."
+    "throttled": "The price provider isn't accepting requests right now. Thesarium loads the rest by itself {{when}}."
   },
   "positionShares": "{{shares}} shares",
   "tabs": {
@@ -355,7 +355,7 @@
   },
   "targets": {
     "title": "Target allocation",
-    "description": "Decide how your portfolio should be split. Klarwert works out what is missing.",
+    "description": "Decide how your portfolio should be split. Thesarium works out what is missing.",
     "by": "Split by",
     "byClass": "Asset classes",
     "bySecurity": "Securities",
@@ -461,7 +461,7 @@
   "ai": {
     "button": "Copy for AI",
     "title": "Discuss your portfolio with an AI",
-    "description": "Klarwert writes your portfolio down as text. You copy it and paste it into ChatGPT, Claude or another AI yourself. Klarwert sends nothing.",
+    "description": "Thesarium writes your portfolio down as text. You copy it and paste it into ChatGPT, Claude or another AI yourself. Thesarium sends nothing.",
     "pick": "What would you like to know?",
     "mine": "My portfolio",
     "own": "My portfolio: {{value}} (time-weighted, independent of deposits)",
@@ -470,7 +470,7 @@
     "amounts": "Include amounts and share counts",
     "amountsHint": "Otherwise the text only contains weights and percentages.",
     "preview": "This is exactly what gets copied",
-    "warning": "Whatever you paste goes to the AI provider. Klarwert leaves out names, accounts and IBANs. An AI can be wrong and does not replace investment advice.",
+    "warning": "Whatever you paste goes to the AI provider. Thesarium leaves out names, accounts and IBANs. An AI can be wrong and does not replace investment advice.",
     "copy": "Copy",
     "copied": "Copied. Now paste the text into your AI.",
     "questions": {
@@ -480,7 +480,7 @@
       "targets": "How do I get closer to my target allocation?",
       "against": "What speaks against my plan?"
     },
-    "intro": "I would like to talk with you about my investment portfolio. The figures come from Klarwert, my finance app, as of {{date}}.",
+    "intro": "I would like to talk with you about my investment portfolio. The figures come from Thesarium, my finance app, as of {{date}}.",
     "sections": {
       "questions": "My questions",
       "rules": "Please keep in mind",

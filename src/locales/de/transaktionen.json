@@ -10,7 +10,7 @@
     "unreviewed": "Ungeprüft",
     "transfers": "Umbuchungen",
     "savings": "Gespart",
-    "info": "Unkategorisiert: Klarwert konnte die Buchung nicht einordnen.\n\nUngeprüft: Klarwert hat sie eingeordnet, du hast sie aber noch nicht bestätigt.\n\nUmbuchungen: Geld zwischen deinen eigenen Konten. Es zählt weder als Einnahme noch als Ausgabe.\n\nGespart: Geld, das du zurückgelegt oder angelegt hast.",
+    "info": "Unkategorisiert: Thesarium konnte die Buchung nicht einordnen.\n\nUngeprüft: Thesarium hat sie eingeordnet, du hast sie aber noch nicht bestätigt.\n\nUmbuchungen: Geld zwischen deinen eigenen Konten. Es zählt weder als Einnahme noch als Ausgabe.\n\nGespart: Geld, das du zurückgelegt oder angelegt hast.",
     "depot_one": "Eine Depotbuchung zeigen",
     "depot_other": "{{count}} Depotbuchungen zeigen"
   },

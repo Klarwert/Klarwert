@@ -6,12 +6,12 @@ import { todayIso } from "@/lib/dates";
 import { applyBankProfileRelease, parseBankProfileRelease, type BankProfileRelease } from "@/lib/import/bankProfileRelease";
 
 /**
- * Händler und Bankformate aus Klarwert-Community-Rules (docs/adr/009-community-daten-aus-tag.md).
+ * Händler und Bankformate aus Thesarium-Community-Rules (docs/adr/009-community-daten-aus-tag.md).
  * `stable` zeigt immer auf den zuletzt freigegebenen Stand, nie auf `main`: Ein fehlerhafter Beitrag
  * kommt so bei niemandem an, und zurücknehmen heißt, `stable` zurückzusetzen. Gibt es `stable` nicht,
- * ist nichts neuer als die Listen, die Klarwert selbst mitbringt.
+ * ist nichts neuer als die Listen, die Thesarium selbst mitbringt.
  */
-const SOURCE = "https://raw.githubusercontent.com/Klarwert/Klarwert-Community-Rules/stable/dist";
+const SOURCE = "https://raw.githubusercontent.com/Thesarium/Thesarium-Community-Rules/stable/dist";
 
 const CHECK_EVERY_DAYS = 7;
 

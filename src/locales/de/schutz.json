@@ -11,12 +11,12 @@
   "wrongCode": "Der Code passt nicht. Prüfe ihn auf Tippfehler.",
   "screen": {
     "locked": {
-      "title": "Klarwert ist gesperrt",
+      "title": "Thesarium ist gesperrt",
       "text": "Gib dein App-Passwort ein."
     },
     "code": {
       "title": "Mit Code entsperren",
-      "text": "Gib den Wiederherstellungscode ein, den du dir notiert hast. Danach ist Klarwert ohne Passwort offen, und du kannst ein neues festlegen."
+      "text": "Gib den Wiederherstellungscode ein, den du dir notiert hast. Danach ist Thesarium ohne Passwort offen, und du kannst ein neues festlegen."
     },
     "needs_code": {
       "title": "Der Schlüssel fehlt",
@@ -34,7 +34,7 @@
   "startOver": {
     "button": "Neu anfangen",
     "title": "Ohne die alten Daten neu anfangen?",
-    "text": "Klarwert startet leer. Die alte Datei bleibt auf deinem Gerät liegen, falls du den Code später doch findest."
+    "text": "Thesarium startet leer. Die alte Datei bleibt auf deinem Gerät liegen, falls du den Code später doch findest."
   },
   "code": {
     "label": "Wiederherstellungscode",
@@ -43,9 +43,9 @@
     "copy": "Kopieren",
     "copied": "Code kopiert",
     "save": "Speichern",
-    "where": "Am besten in den Passwortmanager oder ausgedruckt zu deinen Unterlagen. Nicht nur auf diesem Rechner. Im Alltag brauchst du ihn nie, Klarwert öffnet sich ohne Passwort.",
-    "fileName": "Klarwert-Wiederherstellungscode.txt",
-    "fileText": "Wiederherstellungscode für Klarwert\n\n{{code}}\n\nMit diesem Code lassen sich deine Daten und Sicherungen öffnen. Bewahre ihn getrennt von deinem Rechner auf und gib ihn niemandem.\n",
+    "where": "Am besten in den Passwortmanager oder ausgedruckt zu deinen Unterlagen. Nicht nur auf diesem Rechner. Im Alltag brauchst du ihn nie, Thesarium öffnet sich ohne Passwort.",
+    "fileName": "Thesarium-Wiederherstellungscode.txt",
+    "fileText": "Wiederherstellungscode für Thesarium\n\n{{code}}\n\nMit diesem Code lassen sich deine Daten und Sicherungen öffnen. Bewahre ihn getrennt von deinem Rechner auf und gib ihn niemandem.\n",
     "screenTitle": "Leg deinen Ersatzschlüssel ab",
     "screenText": "Deine Daten sind verschlüsselt und liegen nur auf diesem Gerät. Geht es kaputt oder ziehst du um, kommst du nur mit diesem Code wieder an deine Sicherungen.",
     "print": "Drucken",
@@ -66,7 +66,7 @@
   "backups": {
     "open": "Sicherung zurückholen",
     "title": "Sicherung zurückholen",
-    "text": "Die Sicherung ersetzt deine jetzigen Daten. Vorher legt Klarwert vom jetzigen Stand eine eigene Sicherung an.",
+    "text": "Die Sicherung ersetzt deine jetzigen Daten. Vorher legt Thesarium vom jetzigen Stand eine eigene Sicherung an.",
     "none": "Hier liegen noch keine Sicherungen.",
     "at": "{{date}}, {{time}} Uhr",
     "restore": "Zurückholen",
@@ -80,9 +80,9 @@
       "remove": "App-Passwort abschalten?"
     },
     "text": {
-      "set": "Klarwert fragt dann bei jedem Start danach. Ohne Passwort oder Wiederherstellungscode kommt niemand an deine Daten, auch nicht über die Dateien.",
+      "set": "Thesarium fragt dann bei jedem Start danach. Ohne Passwort oder Wiederherstellungscode kommt niemand an deine Daten, auch nicht über die Dateien.",
       "change": "Dein Wiederherstellungscode bleibt gleich.",
-      "remove": "Deine Daten bleiben verschlüsselt. Der Schlüssel liegt dann wieder im Schlüsselbund deines Systems, und Klarwert öffnet sich ohne Nachfrage."
+      "remove": "Deine Daten bleiben verschlüsselt. Der Schlüssel liegt dann wieder im Schlüsselbund deines Systems, und Thesarium öffnet sich ohne Nachfrage."
     },
     "current": "Jetziges Passwort",
     "new": "Neues Passwort",
@@ -105,8 +105,8 @@
   "settings": {
     "lockTitle": "App-Sperre",
     "password": "App-Passwort (freiwillig)",
-    "passwordOff": "Aus. Klarwert öffnet sich ohne Nachfrage.",
-    "passwordOn": "Klarwert fragt bei jedem Start danach.",
+    "passwordOff": "Aus. Thesarium öffnet sich ohne Nachfrage.",
+    "passwordOn": "Thesarium fragt bei jedem Start danach.",
     "set": "Festlegen",
     "change": "Ändern",
     "remove": "Abschalten",
@@ -130,17 +130,17 @@
     "codeNoted": "Abgelegt. Du kannst ihn jederzeit noch einmal ansehen.",
     "codeOpen": "Noch nicht abgelegt. Ohne ihn sind deine Daten verloren, wenn der Rechner kaputtgeht.",
     "showCode": "Anzeigen",
-    "lockAction": "Klarwert sperren",
+    "lockAction": "Thesarium sperren",
     "key": "Schlüssel",
     "lockWithScreen": "Mit dem Bildschirm sperren",
-    "lockWithScreenHint": "Sperrst du den Rechner, ist auch Klarwert zu.",
+    "lockWithScreenHint": "Sperrst du den Rechner, ist auch Thesarium zu.",
     "renewCode": "Erneuern"
   },
   "news": {
     "code": "Wiederherstellungscode ablegen"
   },
   "remove": {
-    "title": "Klarwert zurücksetzen oder entfernen",
+    "title": "Thesarium zurücksetzen oder entfernen",
     "text": "Du entscheidest, was mit deinen Daten passiert.",
     "restart": {
       "title": "Von vorn anfangen",
@@ -149,18 +149,18 @@
     },
     "keep": {
       "title": "App entfernen, Daten behalten",
-      "text": "Deine Daten bleiben verschlüsselt auf diesem Gerät. Installierst du Klarwert wieder, ist alles da.",
-      "button": "Klarwert beenden"
+      "text": "Deine Daten bleiben verschlüsselt auf diesem Gerät. Installierst du Thesarium wieder, ist alles da.",
+      "button": "Thesarium beenden"
     },
     "everything": {
       "title": "Alles löschen",
-      "text": "Datenbank, Sicherungen, Zugangsdaten, Einstellungen, Zwischenspeicher und der Schlüssel. Kopien in deiner Cloud, in Time Machine oder auf Sticks erreicht Klarwert nicht. Lesbar sind sie nur noch mit deinem Wiederherstellungscode. Exporte, die du woanders abgelegt hast, löschst du selbst.",
+      "text": "Datenbank, Sicherungen, Zugangsdaten, Einstellungen, Zwischenspeicher und der Schlüssel. Kopien in deiner Cloud, in Time Machine oder auf Sticks erreicht Thesarium nicht. Lesbar sind sie nur noch mit deinem Wiederherstellungscode. Exporte, die du woanders abgelegt hast, löschst du selbst.",
       "button": "Alles löschen und beenden"
     },
     "program": {
-      "mac": "Klarwert beendet sich und zeigt dir die App im Finder. Zieh sie dort in den Papierkorb.",
-      "windows": "Klarwert beendet sich und startet die Deinstallation. Klappt das nicht, entferne es unter „Einstellungen“, „Apps“.",
-      "linux": "Klarwert beendet sich. Entferne danach das Paket mit deiner Paketverwaltung oder lösche die AppImage-Datei."
+      "mac": "Thesarium beendet sich und zeigt dir die App im Finder. Zieh sie dort in den Papierkorb.",
+      "windows": "Thesarium beendet sich und startet die Deinstallation. Klappt das nicht, entferne es unter „Einstellungen“, „Apps“.",
+      "linux": "Thesarium beendet sich. Entferne danach das Paket mit deiner Paketverwaltung oder lösche die AppImage-Datei."
     },
     "keepBackups": "Sicherungen behalten",
     "keepDocuments": "Sicherungen und Exporte behalten",
@@ -173,17 +173,17 @@
     "word": "löschen"
   },
   "waiting": {
-    "title": "Klarwert öffnet deine Daten …",
-    "mac": "Fragt dein Mac nach einem Passwort? Dann ist dein Schlüsselbund gesperrt. Gemeint ist das Passwort, mit dem du dich am Mac anmeldest. Klarwert selbst hat keins.",
-    "other": "Fragt dein System nach dem Schlüsselbund? Entsperre ihn und erlaube Klarwert den Zugriff. Klarwert holt sich dort nur den eigenen Schlüssel."
+    "title": "Thesarium öffnet deine Daten …",
+    "mac": "Fragt dein Mac nach einem Passwort? Dann ist dein Schlüsselbund gesperrt. Gemeint ist das Passwort, mit dem du dich am Mac anmeldest. Thesarium selbst hat keins.",
+    "other": "Fragt dein System nach dem Schlüsselbund? Entsperre ihn und erlaube Thesarium den Zugriff. Thesarium holt sich dort nur den eigenen Schlüssel."
   },
   "status": {
-    "checking": "Klarwert prüft Datenbank und Sicherungen …",
+    "checking": "Thesarium prüft Datenbank und Sicherungen …",
     "failed": "Die Prüfung hat nicht geklappt: {{error}}",
     "checkedAt": "Geprüft um {{time}} Uhr",
     "again": "Noch einmal prüfen",
     "encrypted": "Deine Datenbank ist verschlüsselt.",
-    "notEncrypted": "Deine Datenbank ist nicht verschlüsselt. Starte Klarwert neu, dann holt es das nach.",
+    "notEncrypted": "Deine Datenbank ist nicht verschlüsselt. Starte Thesarium neu, dann holt es das nach.",
     "damaged": "Teile der Datenbank lassen sich nicht mehr lesen. Hol unter „Daten & App“ eine Sicherung zurück.",
     "keyInFile": "Der Schlüssel liegt offen daneben, weil dieses System keinen Schlüsselbund hat. Leg ein App-Passwort fest.",
     "backupGood": "Die letzte Sicherung ist vollständig lesbar.",
@@ -195,8 +195,8 @@
   },
   "connections": {
     "title": "Verbindungen nach außen",
-    "text": "Damit ist Klarwert verbunden. Einen eigenen Server hat es nicht.",
-    "none": "Zurzeit fragt Klarwert von selbst nichts im Internet ab.",
+    "text": "Damit ist Thesarium verbunden. Einen eigenen Server hat es nicht.",
+    "none": "Zurzeit fragt Thesarium von selbst nichts im Internet ab.",
     "via": {
       "enable_banking": "Über Enable Banking",
       "comdirect": "Direkt bei comdirect",
@@ -207,12 +207,12 @@
     "lastSync": "zuletzt {{when}}",
     "validUntil": "freigegeben bis {{date}}",
     "expired": "Freigabe abgelaufen",
-    "program": "Klarwert ruft dieses Programm auf: {{path}}",
+    "program": "Thesarium ruft dieses Programm auf: {{path}}",
     "info": {
-      "enable_banking": "Enable Banking holt Kontostände und Buchungen bei der Bank ab und reicht sie an Klarwert weiter. „Trennen“ beendet auch die Freigabe. Auf der Internetseite von Enable Banking kannst du sie jederzeit selbst einsehen und beenden.",
-      "comdirect": "Jeder Abruf braucht deine PIN und eine TAN, Klarwert speichert beides nicht. Danach meldet es sich wieder ab. „Trennen“ löscht die API-Daten auf diesem Gerät. Den Entwicklerzugang schaltest du bei comdirect ab.",
-      "scalable": "Klarwert kennt nur fünf Lesebefehle. Angemeldet ist das Programm von Scalable, nicht Klarwert. „Trennen“ lässt diese Anmeldung bestehen, beenden kannst du sie im Terminal mit „sc logout“.",
-      "fints": "Jeder Abruf braucht deine PIN, Klarwert speichert sie nicht. „Trennen“ löscht den Zugang auf diesem Gerät."
+      "enable_banking": "Enable Banking holt Kontostände und Buchungen bei der Bank ab und reicht sie an Thesarium weiter. „Trennen“ beendet auch die Freigabe. Auf der Internetseite von Enable Banking kannst du sie jederzeit selbst einsehen und beenden.",
+      "comdirect": "Jeder Abruf braucht deine PIN und eine TAN, Thesarium speichert beides nicht. Danach meldet es sich wieder ab. „Trennen“ löscht die API-Daten auf diesem Gerät. Den Entwicklerzugang schaltest du bei comdirect ab.",
+      "scalable": "Thesarium kennt nur fünf Lesebefehle. Angemeldet ist das Programm von Scalable, nicht Thesarium. „Trennen“ lässt diese Anmeldung bestehen, beenden kannst du sie im Terminal mit „sc logout“.",
+      "fints": "Jeder Abruf braucht deine PIN, Thesarium speichert sie nicht. „Trennen“ löscht den Zugang auf diesem Gerät."
     },
     "quotes": "Wertpapierkurse",
     "quotesHint": {
@@ -226,16 +226,16 @@
     "allHint": "Konten und Buchungen bleiben.",
     "allButton": "Alle trennen",
     "allTitle": "Alle Verbindungen trennen?",
-    "allText": "Klarwert beendet die Freigaben bei deinen Banken, löscht alle gespeicherten Zugänge und schaltet Kurse und Update-Suche ab. Deine Konten und Buchungen bleiben. Zum Abrufen richtest du die Banken danach neu ein.",
+    "allText": "Thesarium beendet die Freigaben bei deinen Banken, löscht alle gespeicherten Zugänge und schaltet Kurse und Update-Suche ab. Deine Konten und Buchungen bleiben. Zum Abrufen richtest du die Banken danach neu ein.",
     "allDone": "Alle Verbindungen getrennt"
   },
   "renew": {
     "title": "Neuer Wiederherstellungscode",
-    "text": "Sinnvoll, wenn jemand den alten Code gesehen hat oder du ihn verloren hast. Klarwert verschlüsselt Datenbank, Zugangsdaten und Sicherungen neu. Der alte Code öffnet sie danach nicht mehr.",
-    "copies": "Kopien, die Klarwert nicht erreicht, bleiben beim alten Code: ein Stick, der gerade nicht steckt, oder ältere Fassungen in deiner Cloud.",
+    "text": "Sinnvoll, wenn jemand den alten Code gesehen hat oder du ihn verloren hast. Thesarium verschlüsselt Datenbank, Zugangsdaten und Sicherungen neu. Der alte Code öffnet sie danach nicht mehr.",
+    "copies": "Kopien, die Thesarium nicht erreicht, bleiben beim alten Code: ein Stick, der gerade nicht steckt, oder ältere Fassungen in deiner Cloud.",
     "confirm": "Code erneuern",
-    "busy": "Klarwert verschlüsselt neu …",
-    "failed": "Das hat nicht geklappt. Dein bisheriger Code gilt, bis Klarwert dir einen neuen zeigt. Grund: {{error}}",
+    "busy": "Thesarium verschlüsselt neu …",
+    "failed": "Das hat nicht geklappt. Dein bisheriger Code gilt, bis Thesarium dir einen neuen zeigt. Grund: {{error}}",
     "reload": "Weiter"
   }
 }

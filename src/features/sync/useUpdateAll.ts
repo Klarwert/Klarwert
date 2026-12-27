@@ -14,7 +14,7 @@ import { useSyncActions } from "./useSync";
 
 const isToday = (iso: string | null) => iso !== null && new Date(iso).toDateString() === new Date().toDateString();
 
-/** Holt auf Knopfdruck alles, was eingerichtet ist. Ist noch nichts eingerichtet, zeigt Klarwert, was geht. */
+/** Holt auf Knopfdruck alles, was eingerichtet ist. Ist noch nichts eingerichtet, zeigt Thesarium, was geht. */
 export function useUpdateAll(): () => Promise<void> {
   const { t } = useTranslation("sync");
   const { sync, reload } = useSyncActions();

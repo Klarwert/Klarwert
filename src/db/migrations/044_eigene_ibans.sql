@@ -1,5 +1,5 @@
 -- migration 044 – Kontonummern auf den eigenen Namen, die laut Nutzer nicht dazugehören sollen.
--- Klarwert fragt dann nicht noch einmal danach.
+-- Thesarium fragt dann nicht noch einmal danach.
 create table if not exists dismissed_own_ibans (
   iban text primary key
 );

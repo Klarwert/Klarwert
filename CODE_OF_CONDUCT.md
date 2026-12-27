@@ -1,6 +1,6 @@
 # Umgang miteinander
 
-Klarwert lebt davon, dass Menschen mit ganz unterschiedlichem Vorwissen mitmachen.
+Thesarium lebt davon, dass Menschen mit ganz unterschiedlichem Vorwissen mitmachen.
 
 - **Sei freundlich.** Jede Frage ist willkommen, auch die vermeintlich einfache.
 - **Kritisiere die Sache, nicht die Person.** Sag, was dir auffällt und was besser wäre.

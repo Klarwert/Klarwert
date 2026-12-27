@@ -65,23 +65,33 @@ jobs:
       - run: npm ci
       - run: npx tauri build --bundles nsis
       - shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = "Stop"
           $setup = Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
-          Start-Process $setup.FullName -ArgumentList "/S" -Wait
-          $app = Join-Path $env:LOCALAPPDATA "Klarwert/klarwert.exe"
-          if (-not (Test-Path $app)) { throw "Klarwert wurde nicht installiert" }
-          $data = Join-Path $env:APPDATA "com.aj.klarwert"
-          $documents = Join-Path ([Environment]::GetFolderPath("MyDocuments")) "Klarwert/Backups"
-          New-Item -ItemType Directory -Force $data, $documents | Out-Null
-          # Umstieg von 0.1.x: Der erste Start muss die unverschlüsselte Datenbank verschlüsseln.
-          $database = Join-Path $data "klarwert.db"
-          node -e "new (require('node:sqlite').DatabaseSync)(process.argv[1]).exec('create table alt (id integer)')" $database
+          # Bis 0.2.4 hieß die App Klarwert. Wie beim Update aus der App: Das alte Programm muss dem neuen weichen.
+          gh release download v0.2.4 --pattern "*-setup.exe" --dir alt
+          Start-Process (Get-ChildItem alt/*-setup.exe).FullName -ArgumentList "/S" -Wait
+          $old = Join-Path $env:LOCALAPPDATA "Klarwert"
+          if (-not (Test-Path $old)) { throw "Die alte Version wurde nicht installiert" }
+          Start-Process $setup.FullName -ArgumentList "/P /UPDATE" -Wait
+          $entry = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Klarwert"
+          if ((Test-Path $old) -or (Test-Path $entry)) { throw "Klarwert ist neben Thesarium noch installiert" }
+          $app = Join-Path $env:LOCALAPPDATA "Thesarium/thesarium.exe"
+          if (-not (Test-Path $app)) { throw "Thesarium wurde nicht installiert" }
+          $data = Join-Path $env:APPDATA "com.aj.thesarium"
+          $oldData = Join-Path $env:APPDATA "com.aj.klarwert"
+          $documents = Join-Path ([Environment]::GetFolderPath("MyDocuments")) "Thesarium/Backups"
+          New-Item -ItemType Directory -Force $oldData, $documents | Out-Null
+          # Umstieg von 0.1.x: Der erste Start muss die unverschlüsselte Datenbank unter ihren neuen Namen holen und verschlüsseln.
+          $database = Join-Path $data "thesarium.db"
+          node -e "new (require('node:sqlite').DatabaseSync)(process.argv[1]).exec('create table alt (id integer)')" (Join-Path $oldData "klarwert.db")
           $running = Start-Process $app -PassThru
           $encrypted = $false
           foreach ($second in 1..60) {
             Start-Sleep 1
-            if ($running.HasExited) { throw "Klarwert hat sich beim Start beendet" }
+            if ($running.HasExited) { throw "Thesarium hat sich beim Start beendet" }
             try {
               $stream = [IO.File]::Open($database, "Open", "Read", "ReadWrite,Delete")
               $start = New-Object byte[] 15
@@ -92,14 +102,15 @@ jobs:
             if ($encrypted) { break }
           }
           if (-not $encrypted) { throw "Der erste Start hat die Datenbank nicht verschlüsselt" }
+          if (Test-Path $oldData) { throw "Der alte Ordner ist nach dem Umzug noch da" }
           Start-Sleep 5
-          if ($running.HasExited) { throw "Klarwert läuft nach dem ersten Start nicht weiter" }
+          if ($running.HasExited) { throw "Thesarium läuft nach dem ersten Start nicht weiter" }
           taskkill /PID $running.Id /T /F | Out-Null
           Start-Sleep 3
-          Set-Content (Join-Path $data "klarwert.db") "x"
-          Set-Content (Join-Path $documents "klarwert-2026-01-01T00-00-00-000Z.db") "x"
+          Set-Content $database "x"
+          Set-Content (Join-Path $documents "thesarium-2026-01-01T00-00-00-000Z.db") "x"
           $keep = Start-Process $app -ArgumentList "--delete-all-data --yes --keep-documents" -Wait -PassThru
           if ($keep.ExitCode -ne 0 -or (Test-Path $data) -or -not (Test-Path $documents)) { throw "Löschen ohne Dokumente ging schief" }
           $all = Start-Process $app -ArgumentList "--delete-all-data --yes" -Wait -PassThru
           if ($all.ExitCode -ne 0 -or (Test-Path (Split-Path $documents))) { throw "Restloses Löschen ging schief" }
-          Start-Process (Join-Path $env:LOCALAPPDATA "Klarwert/uninstall.exe") -ArgumentList "/S" -Wait
+          Start-Process (Join-Path $env:LOCALAPPDATA "Thesarium/uninstall.exe") -ArgumentList "/S" -Wait

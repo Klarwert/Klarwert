@@ -1,5 +1,5 @@
 {
-  "title": "Klarwert",
+  "title": "Thesarium",
   "nav": {
     "uebersicht": "Übersicht",
     "vermoegen": "Vermögen",
@@ -107,7 +107,7 @@
       },
       "columns": {
         "title": "Was steht in welcher Spalte?",
-        "description": "Klarwert braucht Datum, Betrag und den Empfänger oder Verwendungszweck. Die Zuordnung merkt es sich fürs nächste Mal."
+        "description": "Thesarium braucht Datum, Betrag und den Empfänger oder Verwendungszweck. Die Zuordnung merkt es sich fürs nächste Mal."
       },
       "accounts": {
         "title": "Mehrere Konten in einer Datei",
@@ -132,8 +132,8 @@
       "hint": "CSV oder Excel (.xlsx), bis 20 MB",
       "guides": "Wie bekomme ich die Datei von meiner Bank?",
       "otherFile": "Andere Datei",
-      "errorFormat": "Diese Datei kann Klarwert nicht lesen. Es braucht eine CSV- oder Excel-Datei (.xlsx).",
-      "errorPdf": "Ein PDF kann Klarwert nicht lesen. Lade im Online-Banking stattdessen die Umsätze als CSV herunter.",
+      "errorFormat": "Diese Datei kann Thesarium nicht lesen. Es braucht eine CSV- oder Excel-Datei (.xlsx).",
+      "errorPdf": "Ein PDF kann Thesarium nicht lesen. Lade im Online-Banking stattdessen die Umsätze als CSV herunter.",
       "errorSize": "Die Datei ist zu groß. Wähle einen kürzeren Zeitraum.",
       "errorEmpty": "In der Datei stehen keine Buchungen.",
       "errorDepot": "Das ist eine Datei aus einem Depot. Importiere sie auf der Seite „Depot“ über „Hinzufügen“.",
@@ -175,7 +175,7 @@
     "balance": {
       "label": "Heutiger Kontostand",
       "labelOptional": "Heutiger Kontostand (optional)",
-      "hint": "Damit rechnet Klarwert den Verlauf aus.",
+      "hint": "Damit rechnet Thesarium den Verlauf aus.",
       "fromFile": "Aus der Datei, Stand {{date}}.",
       "unknown": "Weiß ich gerade nicht",
       "enter": "Doch eingeben",
@@ -248,23 +248,23 @@
     },
     "auto": {
       "title": "Neue Daten holen",
-      "description": "Automatisch oder mit einer Datei. Was Klarwert schon kennt, überspringt es.",
+      "description": "Automatisch oder mit einer Datei. Was Thesarium schon kennt, überspringt es.",
       "drop": "Dateien auswählen oder hierher ziehen",
       "dropHint": "CSV oder Excel, auch mehrere auf einmal",
       "dropAnywhere": "Loslassen zum Importieren",
       "reading": "Wird gelesen …",
       "guides": "So kommst du an die Datei deiner Bank",
       "watch": "Neue Dateien von selbst einlesen",
-      "watchHelp": "Klarwert schaut beim Start, alle 30 Minuten und beim Zurückkehren ins Fenster nach neuen Dateien. Es liest sie nur und ändert oder löscht nichts. Bekannte Buchungen werden übersprungen. Nennt eine Datei weder die IBAN deines Kontos noch Buchungen, die Klarwert schon kennt, fragt es dich vorher.",
+      "watchHelp": "Thesarium schaut beim Start, alle 30 Minuten und beim Zurückkehren ins Fenster nach neuen Dateien. Es liest sie nur und ändert oder löscht nichts. Bekannte Buchungen werden übersprungen. Nennt eine Datei weder die IBAN deines Kontos noch Buchungen, die Thesarium schon kennt, fragt es dich vorher.",
       "folders": {
         "off": "Aus",
         "downloads": "Downloads",
-        "klarwert": "Eigener Ordner"
+        "own": "Eigener Ordner"
       },
       "folderHint": {
         "off": "Dateien liest du nur von Hand ein.",
-        "downloads": "Lade den Kontoauszug bei deiner Bank herunter, mehr ist nicht zu tun. Klarwert öffnet dort nur CSV- und Excel-Dateien.",
-        "klarwert": "Lege Dateien in „Dokumente/Klarwert/Import“ ab."
+        "downloads": "Lade den Kontoauszug bei deiner Bank herunter, mehr ist nicht zu tun. Thesarium öffnet dort nur CSV- und Excel-Dateien.",
+        "own": "Lege Dateien in deinen Importordner. Er liegt in „Dokumente“."
       },
       "openFolder": "Ordner öffnen",
       "history": "Letzte Dateien",
@@ -281,24 +281,24 @@
       "waiting_other": "{{count}} neue Dateien gefunden. Zu welchen Konten gehören sie?",
       "reason": {
         "account": "Zu welchem Konto gehört die Datei?",
-        "columns": "Der Aufbau ist unbekannt. Zeig Klarwert einmal, was wo steht.",
+        "columns": "Der Aufbau ist unbekannt. Zeig Thesarium einmal, was wo steht.",
         "changed": "Bekannte Buchungen haben hier andere Beträge.",
-        "pdf": "Ein PDF kann Klarwert nicht lesen. Lade die Umsätze als CSV herunter.",
+        "pdf": "Ein PDF kann Thesarium nicht lesen. Lade die Umsätze als CSV herunter.",
         "size": "Die Datei ist zu groß.",
         "empty": "In der Datei stehen keine Buchungen.",
         "error": "Die Datei ließ sich nicht lesen.",
         "paypal": "Läden zu deinen PayPal-Buchungen"
       },
       "offer": "Beim nächsten Mal von selbst einlesen",
-      "offerHint": "Klarwert findet neue Kontoauszüge dann im Ordner „Downloads“.",
+      "offerHint": "Thesarium findet neue Kontoauszüge dann im Ordner „Downloads“.",
       "byItself": "Automatisch",
       "byFile": "Mit einer Datei",
-      "connectText": "Verbinde deine Bank einmal, danach kommen neue Buchungen und Depotstände von selbst. Kostenlos, nur lesend und ohne Klarwert-Server.",
+      "connectText": "Verbinde deine Bank einmal, danach kommen neue Buchungen und Depotstände von selbst. Kostenlos, nur lesend und ohne Thesarium-Server.",
       "connectOther": "Andere Bank oder anderes Depot",
       "connectMore": "Weitere Bank verbinden",
       "paypal_one": "Eine PayPal-Buchung kennt jetzt ihren Laden",
       "paypal_other": "{{count}} PayPal-Buchungen kennen jetzt ihren Laden",
-      "paypalNone": "Bericht gelesen. Noch passt keine Buchung deiner Bank dazu, neue ergänzt Klarwert von selbst.",
+      "paypalNone": "Bericht gelesen. Noch passt keine Buchung deiner Bank dazu, neue ergänzt Thesarium von selbst.",
       "paypalAccount": "Lieber als Konto",
       "paypalRows_one": "eine Buchung ergänzt",
       "paypalRows_other": "{{count}} Buchungen ergänzt"
@@ -312,46 +312,46 @@
     "text": "Deine Daten sind sicher. Versuche es noch einmal oder öffne eine andere Seite.",
     "retry": "Nochmal versuchen",
     "report": "Fehler melden",
-    "withheld": "Klarwert hat den Text der Meldung weggelassen, weil er persönliche Daten enthalten könnte."
+    "withheld": "Thesarium hat den Text der Meldung weggelassen, weil er persönliche Daten enthalten könnte."
   },
   "start": {
-    "errorTitle": "Klarwert konnte nicht starten",
+    "errorTitle": "Thesarium konnte nicht starten",
     "errorText": "Deine Daten sind noch da. Versuche zuerst die Reparatur.",
-    "newerTitle": "Bitte aktualisiere Klarwert",
+    "newerTitle": "Bitte aktualisiere Thesarium",
     "newerText": "Deine Daten sind sicher und wurden nicht verändert.",
     "repair": "Reparieren und neu starten",
     "busy": "Einen Moment…",
     "reset": "Zurücksetzen",
-    "resetTitle": "Klarwert zurücksetzen?",
-    "resetText": "Alle Konten, Buchungen und Regeln werden entfernt. Vorher legt Klarwert eine Kopie deiner Daten im Backup-Ordner an.",
+    "resetTitle": "Thesarium zurücksetzen?",
+    "resetText": "Alle Konten, Buchungen und Regeln werden entfernt. Vorher legt Thesarium eine Kopie deiner Daten im Backup-Ordner an.",
     "resetConfirm": "Zurücksetzen",
     "cancel": "Abbrechen",
-    "openText": "Deine Daten sind noch da, Klarwert kommt nur gerade nicht an sie heran."
+    "openText": "Deine Daten sind noch da, Thesarium kommt nur gerade nicht an sie heran."
   },
   "update": {
-    "question": "Soll Klarwert beim Start nach Updates suchen?",
+    "question": "Soll Thesarium beim Start nach Updates suchen?",
     "questionHint": "Es fragt dafür GitHub und holt einmal pro Woche neue Händler und Bankformate. GitHub sieht dabei deine IP-Adresse, aber nichts aus deinen Daten. Installiert wird erst, wenn du zustimmst.",
     "yes": "Ja, suchen",
     "no": "Nein",
-    "available": "Klarwert {{version}} ist da.",
+    "available": "Thesarium {{version}} ist da.",
     "install": "Jetzt aktualisieren",
-    "loading": "Klarwert {{version}} wird geladen: {{percent}} %",
-    "installing": "Klarwert wird aktualisiert und startet gleich neu …",
-    "failed": "Das Update hat nicht geklappt. Klarwert ist unverändert.",
+    "loading": "Thesarium {{version}} wird geladen: {{percent}} %",
+    "installing": "Thesarium wird aktualisiert und startet gleich neu …",
+    "failed": "Das Update hat nicht geklappt. Thesarium ist unverändert.",
     "download": "Zum Download",
     "none": "Es gibt noch keine neuere Version.",
     "search": "Nach Update suchen",
-    "offline": "Klarwert kann gerade nicht nach Updates suchen. Prüf deine Internetverbindung.",
-    "backup": "Klarwert legt vorher eine Sicherung an …",
+    "offline": "Thesarium kann gerade nicht nach Updates suchen. Prüf deine Internetverbindung.",
+    "backup": "Thesarium legt vorher eine Sicherung an …",
     "skip": "Überspringen",
     "notes": "Was ist neu?"
   },
   "move": {
-    "title": "Klarwert in „Programme“ legen?",
-    "text": "Klarwert läuft gerade direkt aus dem Installationsfenster. Dort findet dein Mac es später nicht wieder, und Updates sind nicht möglich. Klarwert zieht um und startet neu, deine Daten bleiben.",
+    "title": "Thesarium in „Programme“ legen?",
+    "text": "Thesarium läuft gerade direkt aus dem Installationsfenster. Dort findet dein Mac es später nicht wieder, und Updates sind nicht möglich. Thesarium zieht um und startet neu, deine Daten bleiben.",
     "confirm": "In „Programme“ legen",
     "later": "Später",
-    "failed": "Das hat nicht geklappt. Zieh Klarwert im Installationsfenster selbst auf „Programme“. ({{error}})"
+    "failed": "Das hat nicht geklappt. Zieh Thesarium im Installationsfenster selbst auf „Programme“. ({{error}})"
   },
   "quickSearch": {
     "title": "Suchen",

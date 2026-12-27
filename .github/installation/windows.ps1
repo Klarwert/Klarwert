@@ -1,4 +1,4 @@
-# Installiert Klarwert unter Windows wie ein Mensch und prüft es: Assistent durchklicken, starten, noch einmal
+# Installiert Thesarium unter Windows wie ein Mensch und prüft es: Assistent durchklicken, starten, noch einmal
 # starten, deinstallieren. Macht von jedem Schritt ein Bildschirmfoto.
 #
 #   windows.ps1 -Neu <setup.exe> [-Alt <setup.exe oder .msi von 0.1.2, von der aus aktualisiert wird>]
@@ -15,9 +15,12 @@ Add-Type -Namespace Win -Name Fenster -MemberDefinition @"
 "@
 New-Item -ItemType Directory -Force bilder | Out-Null
 
-$programm = Join-Path $env:LOCALAPPDATA "Klarwert\klarwert.exe"
-$daten = Join-Path $env:APPDATA "com.aj.klarwert"
-$datenbank = Join-Path $daten "klarwert.db"
+# Bis 0.2.4 hieß die App Klarwert. Beim ersten Start ziehen ihre Daten um.
+$programm = Join-Path $env:LOCALAPPDATA "Thesarium\thesarium.exe"
+$programmAlt = Join-Path $env:LOCALAPPDATA "Klarwert\klarwert.exe"
+$daten = Join-Path $env:APPDATA "com.aj.thesarium"
+$datenbank = Join-Path $daten "thesarium.db"
+$datenbankAlt = Join-Path $env:APPDATA "com.aj.klarwert\klarwert.db"
 $script:nummer = 0
 
 function Foto($name) {
@@ -28,9 +31,9 @@ function Foto($name) {
   $bild.Save((Join-Path (Resolve-Path bilder) ("{0:d2}-{1}.png" -f $script:nummer, $name)))
 }
 
-function Verschluesselt {
+function Verschluesselt($datei) {
   try {
-    $strom = [IO.File]::Open($datenbank, "Open", "Read", "ReadWrite,Delete")
+    $strom = [IO.File]::Open($datei, "Open", "Read", "ReadWrite,Delete")
     $anfang = New-Object byte[] 15
     $gelesen = $strom.Read($anfang, 0, 15)
     $strom.Dispose()
@@ -39,20 +42,21 @@ function Verschluesselt {
   } catch { return $null }
 }
 
-function Pruefe-Start($name, [bool]$verschluesselt, $datei = $programm) {
-  if (-not (Get-Process klarwert -ErrorAction SilentlyContinue)) { Start-Process $datei }
+function Pruefe-Start($name, [bool]$verschluesselt, $datei = $programm, $daten = $datenbank) {
+  $prozess = [IO.Path]::GetFileNameWithoutExtension($datei)
+  if (-not (Get-Process $prozess -ErrorAction SilentlyContinue)) { Start-Process $datei }
   $fertig = $false
   foreach ($sekunde in 1..60) {
     Start-Sleep 1
-    if ((Verschluesselt) -eq $verschluesselt) { $fertig = $true; break }
+    if ((Verschluesselt $daten) -eq $verschluesselt) { $fertig = $true; break }
   }
   Start-Sleep 8
   Foto $name
-  $laeuft = Get-Process klarwert -ErrorAction SilentlyContinue
-  if (-not $laeuft) { throw "${name}: Klarwert läuft nicht" }
+  $laeuft = Get-Process $prozess -ErrorAction SilentlyContinue
+  if (-not $laeuft) { throw "${name}: Thesarium läuft nicht" }
   if (-not $fertig) { throw "${name}: Die Datenbank ist nicht im erwarteten Zustand" }
   if (-not ($laeuft | Where-Object MainWindowHandle -ne 0)) { throw "${name}: Es gibt kein Fenster" }
-  taskkill /IM klarwert.exe /T /F | Out-Null
+  taskkill /IM "$prozess.exe" /T /F | Out-Null
   Start-Sleep 3
   Write-Host "✓ ${name}: läuft, Datenbank wie erwartet"
 }
@@ -70,7 +74,7 @@ function Finde-Knopf {
   $weiter = "^(Next|Weiter|I Agree|Install|Uninstall|Deinstall|Finish|Fertig|Beenden|Close|Schlie|OK$|Yes$|Ja$)"
   $dialog = [IntPtr]::Zero
   while (($dialog = [Win.Fenster]::FindWindowEx([IntPtr]::Zero, $dialog, "#32770", [NullString]::Value)) -ne [IntPtr]::Zero) {
-    if (-not [Win.Fenster]::IsWindowVisible($dialog) -or (Titel $dialog) -notmatch "Klarwert|Windows Installer") { continue }
+    if (-not [Win.Fenster]::IsWindowVisible($dialog) -or (Titel $dialog) -notmatch "Thesarium|Windows Installer") { continue }
     $knopf = [IntPtr]::Zero
     while (($knopf = [Win.Fenster]::FindWindowEx($dialog, $knopf, "Button", [NullString]::Value)) -ne [IntPtr]::Zero) {
       if ([Win.Fenster]::IsWindowVisible($knopf) -and [Win.Fenster]::IsWindowEnabled($knopf) -and (Titel $knopf) -match $weiter) {
@@ -88,7 +92,7 @@ function Klicke-Durch($setup, $name) {
   foreach ($schritt in 1..20) {
     Start-Sleep 3
     Foto "$name-$schritt"
-    if (Get-Process klarwert -ErrorAction SilentlyContinue) { return }
+    if (Get-Process thesarium -ErrorAction SilentlyContinue) { return }
     $knopf = Finde-Knopf
     if ($knopf) { [Win.Fenster]::PostMessage($knopf.Dialog, 0x111, [IntPtr][Win.Fenster]::GetDlgCtrlID($knopf.Knopf), $knopf.Knopf) | Out-Null }
   }
@@ -110,14 +114,14 @@ Write-Host "Signatur: $((Get-AuthenticodeSignature $Neu).Status), $([Environment
 $programmMsi = Join-Path $env:ProgramFiles "Klarwert\klarwert.exe"
 if ($Alt -like "*.msi") {
   Start-Process msiexec -ArgumentList "/i `"$Alt`" /qn" -Wait
-  Pruefe-Start "alte-version" $false $programmMsi
+  Pruefe-Start "alte-version" $false $programmMsi $datenbankAlt
 } elseif ($Alt) {
   Start-Process $Alt -ArgumentList "/S" -Wait
-  Pruefe-Start "alte-version" $false
+  Pruefe-Start "alte-version" $false $programmAlt $datenbankAlt
 }
 if ($Alt) {
   # An diesen 3 MB lässt sich später erkennen, dass die alten Daten den Umstieg überstanden haben.
-  python -c "import sqlite3, sys; d = sqlite3.connect(sys.argv[1]); d.execute('create table pruefung (x)'); d.execute('insert into pruefung values (randomblob(3000000))'); d.commit(); d.execute('pragma wal_checkpoint(truncate)')" $datenbank
+  python -c "import sqlite3, sys; d = sqlite3.connect(sys.argv[1]); d.execute('create table pruefung (x)'); d.execute('insert into pruefung values (randomblob(3000000))'); d.commit(); d.execute('pragma wal_checkpoint(truncate)')" $datenbankAlt
   if ($LASTEXITCODE -ne 0) { throw "Die alte Datenbank lässt sich nicht öffnen" }
 }
 Klicke-Durch (Resolve-Path $Neu).Path "assistent"
@@ -125,16 +129,19 @@ Pruefe-Start "erster-start" $true
 Pruefe-Start "zweiter-start" $true
 if ($Alt) {
   $version = (Get-Item $programm).VersionInfo.ProductVersion
-  if (Test-Path $programmMsi) { throw "Die alte Version ist neben der neuen noch installiert" }
+  if ((Test-Path $programmMsi) -or (Test-Path (Split-Path $programmAlt))) { throw "Die alte Version ist neben der neuen noch installiert" }
   if ((Get-Item $datenbank).Length -lt 3000000) { throw "Die Daten der alten Version sind weg" }
-  Write-Host "✓ Aktualisiert auf $version, die alten Daten sind noch da"
+  $reste = @($env:APPDATA, $env:LOCALAPPDATA, [Environment]::GetFolderPath("MyDocuments")) |
+    ForEach-Object { Get-ChildItem $_ -ErrorAction SilentlyContinue | Where-Object Name -match "klarwert" }
+  if ($reste) { throw "Der alte Name ist nach dem Umstieg noch da: $($reste.FullName -join ', ')" }
+  Write-Host "✓ Aktualisiert auf $version, die alten Daten sind umgezogen"
 }
 
 $weg = Start-Process $programm -ArgumentList "--delete-all-data --yes" -Wait -PassThru
 if ($weg.ExitCode -ne 0 -or (Test-Path $daten)) { throw "Das Löschen aller Daten ging schief" }
-Start-Process (Join-Path $env:LOCALAPPDATA "Klarwert\uninstall.exe") -ArgumentList "/S" -Wait
+Start-Process (Join-Path $env:LOCALAPPDATA "Thesarium\uninstall.exe") -ArgumentList "/S" -Wait
 Start-Sleep 5
 $reste = @($env:APPDATA, $env:LOCALAPPDATA, [Environment]::GetFolderPath("MyDocuments"), [Environment]::GetFolderPath("Desktop"), (Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs")) |
-  ForEach-Object { Get-ChildItem $_ -Filter "*klarwert*" -ErrorAction SilentlyContinue }
+  ForEach-Object { Get-ChildItem $_ -ErrorAction SilentlyContinue | Where-Object Name -match "klarwert|thesarium" }
 if ($reste) { throw "Nach dem Entfernen bleibt etwas übrig: $($reste.FullName -join ', ')" }
 Write-Host "✓ Entfernt, keine Reste"

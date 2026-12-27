@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { KlarwertMark } from "@/components/KlarwertMark";
+import { ThesariumMark } from "@/components/ThesariumMark";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,7 +17,7 @@ interface LockScreenProps {
   onRetry: () => Promise<void>;
 }
 
-/** Steht vor der App, solange Klarwert die Datenbank nicht öffnen darf oder kann. */
+/** Steht vor der App, solange Thesarium die Datenbank nicht öffnen darf oder kann. */
 export function LockScreen({ status, onRetry }: LockScreenProps) {
   const { t } = useTranslation("schutz");
   const [codeWanted, setCodeWanted] = useState(false);
@@ -29,7 +29,7 @@ export function LockScreen({ status, onRetry }: LockScreenProps) {
   return (
     <div className="flex h-screen overflow-y-auto bg-canvas p-6 text-ink">
       <main className="m-auto w-full max-w-[380px]">
-        <KlarwertMark className="mx-auto size-14 rounded-[14px] shadow-raised" />
+        <ThesariumMark className="mx-auto size-14 rounded-[14px] shadow-raised" />
         <h1 className="mt-6 text-center text-[22px] font-semibold tracking-tight">{t(`screen.${view}.title`)}</h1>
         <p className="mx-auto mt-2 max-w-[340px] text-center text-sm leading-relaxed text-subtle">{t(`screen.${view}.text`)}</p>
 

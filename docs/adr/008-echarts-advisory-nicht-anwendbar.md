@@ -1,7 +1,7 @@
 # ADR-008: ECharts Advisory GHSA-pj4x-2xr3-cq3v – nicht anwendbar
 
 **Datum:** 2026-09-03  
-**Status:** Überholt. Klarwert zeichnet Diagramme seit 0.2.0 selbst, ECharts ist entfernt.
+**Status:** Überholt. Thesarium zeichnet Diagramme seit 0.2.0 selbst, ECharts ist entfernt.
 
 ## Kontext
 
@@ -13,7 +13,7 @@ npm audit meldet das Advisory GHSA-pj4x-2xr3-cq3v für Apache ECharts < 6.1.0: e
 grep -rn "'lines'\|\"lines\"" src/
 ```
 
-→ **Kein Treffer.** Klarwert verwendet Sankey, Donut, Balken und normale Liniendiagramme (`type: 'line'`), aber **nicht** die Geo-/Routen-Series (`type: 'lines'`). Der Angriffspfad existiert nicht.
+→ **Kein Treffer.** Thesarium verwendet Sankey, Donut, Balken und normale Liniendiagramme (`type: 'line'`), aber **nicht** die Geo-/Routen-Series (`type: 'lines'`). Der Angriffspfad existiert nicht.
 
 ## Entscheidung
 

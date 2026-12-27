@@ -852,7 +852,7 @@ export interface MultiAccountImportInput {
   mode: ImportMode;
   /** Spaltenindex der Kontokennung (Kontoname/Kontonummer laut Bank-Export). */
   accountColumnIndex: number;
-  /** Kontokennungs-Wert (aus der Datei) -> Klarwert-Konto-ID, siehe import_profile_account_map. */
+  /** Kontokennungs-Wert (aus der Datei) -> Thesarium-Konto-ID, siehe import_profile_account_map. */
   accountMap: Record<string, number>;
   /** Optional: manuell bestätigter Kontostand je Konto (nur relevant beim jeweiligen Erstimport). */
   currentBalanceInputByAsset?: Record<number, number | null>;

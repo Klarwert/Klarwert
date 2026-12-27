@@ -4,7 +4,7 @@ alter table securities add column sector_at text; -- wann zuletzt danach gefragt
 alter table securities add column index_key text; -- von hand: verhält sich wie dieser index
 alter table securities add column splits_from text; -- ab diesem tag sind aktiensplits bekannt und die kurse darum bereinigt
 
--- nur von Hand eingetragene Anteile, alles andere rechnet Klarwert beim Anzeigen aus
+-- nur von Hand eingetragene Anteile, alles andere rechnet Thesarium beim Anzeigen aus
 create table if not exists security_exposure (
   isin text not null
 , kind text not null check (kind in ('country', 'sector'))

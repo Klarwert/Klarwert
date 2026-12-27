@@ -42,7 +42,7 @@ it("sagt bei einem Fehler, dass der alte Code gilt, und geht nur mit Neuladen we
   invoke.mockRejectedValueOnce("Kein Platz auf dem Laufwerk");
   render(<RenewCodeDialog onClose={vi.fn()} />);
   renew("richtig");
-  expect(await screen.findByRole("alert")).toHaveTextContent("Dein bisheriger Code gilt, bis Klarwert dir einen neuen zeigt. Grund: Kein Platz auf dem Laufwerk");
+  expect(await screen.findByRole("alert")).toHaveTextContent("Dein bisheriger Code gilt, bis Thesarium dir einen neuen zeigt. Grund: Kein Platz auf dem Laufwerk");
   expect(renewedCode()).toBeNull();
   expect(screen.queryByRole("button", { name: "Abbrechen" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Weiter" }));

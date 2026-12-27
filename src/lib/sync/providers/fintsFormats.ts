@@ -30,7 +30,7 @@ function readEntry(entry: Element): SyncCashTransaction[] {
   const status = textAt(entry, "Sts/Cd", "Sts");
   const bookingDate = firstValidDate(textAt(entry, "BookgDt/Dt", "BookgDt/DtTm"), textAt(entry, "ValDt/Dt", "ValDt/DtTm"));
   const cents = toCents(Number(amount?.textContent));
-  // Vorgemerktes ändert sich noch, und Fremdwährungen rechnet Klarwert nicht um.
+  // Vorgemerktes ändert sich noch, und Fremdwährungen rechnet Thesarium nicht um.
   if (status === "PDNG" || amount?.getAttribute("Ccy") !== "EUR" || !bookingDate || !Number.isFinite(cents) || cents === 0) return [];
 
   const outgoing = textAt(entry, "CdtDbtInd") === "DBIT";

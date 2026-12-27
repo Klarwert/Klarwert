@@ -13,6 +13,8 @@ vi.mock("@/lib/backups", () => ({ createAutoBackup }));
 const VERSION_0_1_2 = 34;
 /** Letzte Migration, bevor FinTS als Weg dazukam. */
 const BEFORE_FINTS = 44;
+/** Stand von 0.2.4 */
+const VERSION_0_2_4 = 48;
 
 /** Was jemand in 0.1.2 angelegt haben kann, in den damaligen Spalten. */
 const USER_DATA = [
@@ -91,4 +93,28 @@ it("behält Verbindungen und ihre Konten, wenn FinTS als Weg dazukommt", async (
   // Die Verknüpfung zeigt weiter auf die richtige Tabelle: Mit der Verbindung verschwinden ihre Konten.
   await db.execute("delete from bank_connections where id = 7");
   expect(await accounts()).toEqual([]);
+});
+
+it("behält den Verlauf der eingelesenen Dateien und den gewählten Importordner", async () => {
+  const later = MIGRATIONS.splice(VERSION_0_2_4);
+  await runMigrations();
+  const db = await getDb();
+  // So stand es bis 0.2.4 in der Datenbank.
+  await db.execute("pragma ignore_check_constraints = on");
+  await db.execute("insert into assets (id, name, kind, account_type) values (900, 'Giro', 'account', 'giro')");
+  await db.execute(
+    `insert into import_files (id, folder, name, size, modified_ms, signature, status, reason, kind, asset_id, rows_new, rows_known, created_at) values
+       (5, 'klarwert', 'a.csv', 10, 20, 's', 'imported', null, 'account', 900, 3, 4, '2026-12-01 08:00:00')
+     , (9, 'downloads', 'b.csv', 11, 21, null, 'waiting', 'account', null, null, 0, 0, '2026-12-02 08:00:00')`,
+  );
+  await db.execute("insert or replace into settings (key, value) values ('import_watch', 'klarwert')");
+  const before = await db.select<object[]>("select * from import_files order by id");
+
+  MIGRATIONS.push(...later);
+  await repairDatabase();
+
+  expect(await db.select("select * from file_history order by id")).toEqual([{ ...before[0], folder: "own" }, before[1]]);
+  expect(await db.select("select value from settings where key = 'import_watch'")).toEqual([{ value: "own" }]);
+  expect(await db.select("select name from sqlite_master where name like '%import_files%'")).toEqual([]);
+  expect(await db.select("pragma foreign_key_check")).toEqual([]);
 });

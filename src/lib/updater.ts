@@ -12,8 +12,8 @@ import { errorText } from "@/lib/errors";
  * Neue Versionen suchen und installieren. Laden, Unterschrift prüfen und Ersetzen erledigt der native Teil
  * (`src-tauri/src/update.rs`).
  */
-const DOWNLOAD_PAGE = "https://github.com/Klarwert/Klarwert/releases/latest";
-const CHANGELOG_PAGE = "https://github.com/Klarwert/Klarwert/blob/main/CHANGELOG.md";
+const DOWNLOAD_PAGE = "https://github.com/Thesarium/Thesarium/releases/latest";
+const CHANGELOG_PAGE = "https://github.com/Thesarium/Thesarium/blob/main/CHANGELOG.md";
 
 /** Liefert die neue Versionsnummer oder null, wenn die App aktuell ist. */
 export const findUpdate = () => invoke<string | null>("update_check");
@@ -29,7 +29,7 @@ let running = false;
 /** Der Hinweis bleibt stehen, bis man ihn schließt. Mit fester Kennung stapelt er sich nicht nach jedem Entsperren. */
 const OFFER = "update-available";
 
-/** Lädt die zuletzt gefundene Version, ersetzt Klarwert damit und startet neu. Meldet sich unten mit dem Stand. */
+/** Lädt die zuletzt gefundene Version, ersetzt Thesarium damit und startet neu. Meldet sich unten mit dem Stand. */
 export async function installUpdate(version: string): Promise<void> {
   if (running) return;
   running = true;
@@ -84,10 +84,10 @@ export function offerUpdate(version: string): void {
   });
 }
 
-/** macOS: Klarwert läuft noch vom Installationsfenster und kann sich dort nicht aktualisieren. */
+/** macOS: Thesarium läuft noch vom Installationsfenster und kann sich dort nicht aktualisieren. */
 export const mustMoveToApplications = () => invoke<boolean>("must_move_to_applications");
 
-/** Legt Klarwert in „Programme“ und startet es von dort. */
+/** Legt Thesarium in „Programme“ und startet es von dort. */
 export async function moveToApplications(): Promise<void> {
   await writesDone();
   await invoke("move_to_applications");

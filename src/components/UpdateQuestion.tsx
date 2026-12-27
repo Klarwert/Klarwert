@@ -9,7 +9,7 @@ import { useSettingsStore } from "@/stores/settingsStore";
 
 const loadOpen = async () => (await getSetting("update_question_done")) !== "1" && (await getSetting("check_updates_on_startup")) !== "1";
 
-/** Fragt einmal, ob Klarwert nach Updates suchen darf. Ohne Ja fragt es niemanden im Netz, neue Versionen blieben sonst unbemerkt. */
+/** Fragt einmal, ob Thesarium nach Updates suchen darf. Ohne Ja fragt es niemanden im Netz, neue Versionen blieben sonst unbemerkt. */
 export function UpdateQuestion() {
   const { t } = useTranslation("app");
   const queryClient = useQueryClient();

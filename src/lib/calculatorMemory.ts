@@ -9,7 +9,7 @@ import type { SettingsMap } from "@/lib/settings/registry";
 type Key = "calculator_inputs" | "calculator_scenarios";
 
 /** Bis 0.2.1 lagen sie unverschlüsselt im Speicher der Oberfläche. */
-const OLD_KEYS: Record<Key, string> = { calculator_inputs: "klarwert_rechner_persistent_inputs", calculator_scenarios: "klarwert_rechner_scenarios" };
+const OLD_KEYS: Record<Key, string> = { calculator_inputs: "thesarium_rechner_persistent_inputs", calculator_scenarios: "thesarium_rechner_scenarios" };
 
 const memory = new Map<Key, string>();
 

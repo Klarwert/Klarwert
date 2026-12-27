@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Der Schlüssel, mit dem Releases unterschrieben werden. Klarwert installiert nur Updates, die dazu passen.
+ * Der Schlüssel, mit dem Releases unterschrieben werden. Thesarium installiert nur Updates, die dazu passen.
  *
  * Das Skript legt die Schlüsseldatei mit Passwort bei GitHub ab: in der Umgebung `release`, an die nur der Schritt zum
  * Unterschreiben kommt, und der erst nach einer Freigabe. Nur wenn du ausdrücklich eine Datei nennst, die es noch nicht
@@ -19,12 +19,12 @@ import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";
 import { changePassword, isKeyFor } from "./minisign.mjs";
 
-const REPO = "Klarwert/Klarwert";
+const REPO = "Thesarium/Thesarium";
 const root = path.resolve(import.meta.dirname, "..");
 const configFile = path.join(root, "src-tauri/tauri.conf.json");
 const withPassword = (file) => file.replace(/(\.key)?$/, "-mit-passwort.key");
 const given = process.argv[2] && path.resolve(process.argv[2]);
-const usual = path.join(homedir(), ".tauri/klarwert.key");
+const usual = path.join(homedir(), ".tauri/thesarium.key");
 // Die Datei ohne Passwort darf weg sein, sobald es die mit Passwort gibt.
 const keyFile = given || (existsSync(withPassword(usual)) ? withPassword(usual) : usual);
 
@@ -58,7 +58,7 @@ if (!existsSync(keyFile)) {
   const password = await newPassword();
   mkdirSync(path.dirname(keyFile), { recursive: true });
   // Tauri nimmt das Passwort nur als Argument, dort könnte es jedes Programm lesen. Deshalb kommt es erst danach dazu.
-  const folder = mkdtempSync(path.join(tmpdir(), "klarwert-"));
+  const folder = mkdtempSync(path.join(tmpdir(), "thesarium-"));
   try {
     execFileSync("npx", ["tauri", "signer", "generate", "--ci", "--password", "", "--write-keys", path.join(folder, "neu")], { cwd: root, stdio: "ignore" });
     writeFileSync(keyFile, changePassword(readFileSync(path.join(folder, "neu"), "utf8"), "", password), { mode: 0o600 });

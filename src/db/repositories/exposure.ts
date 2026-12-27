@@ -25,7 +25,7 @@ export async function loadExposures(positions: Pick<ReportPosition, "isin" | "na
   );
 }
 
-/** Speichert die Zuordnung von Hand. Leere Listen und kein Index heißen: Klarwert ordnet wieder selbst zu. */
+/** Speichert die Zuordnung von Hand. Leere Listen und kein Index heißen: Thesarium ordnet wieder selbst zu. */
 export async function saveExposure(isin: string, indexKey: IndexKey | null, manual: { kind: ExposureKind; key: string; weight_bp: number }[]): Promise<void> {
   await runInTransaction(async (db) => {
     await db.execute(

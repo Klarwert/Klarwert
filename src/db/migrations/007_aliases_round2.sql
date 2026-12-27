@@ -1,4 +1,4 @@
--- klarwert - migration 007: extended aliases per round 2
+-- thesarium - migration 007: extended aliases per round 2
 -- kein eigenes begin/commit hier: migrate.ts kapselt seit dem transaktions-disziplin-fix
 -- (siehe applyMigrations) jede migration bereits selbst in einer echten transaktion; ein
 -- zusätzliches begin hier kollidiert damit ("cannot start a transaction within a transaction").

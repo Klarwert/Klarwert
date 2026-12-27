@@ -5,7 +5,7 @@
 
 ## Kontext
 
-Klarwert richtet sich an Nutzer aus verschiedenen Ländern. Finanz-Apps werden häufig mit Konten in mehreren Währungen verwendet (z. B. EUR + CHF, EUR + USD). Eine spätere Nachrüstung des Währungsfelds wäre eine Migration über die zentralste Tabelle des Systems (`transactions`, zig Tausende Zeilen bei aktiven Nutzern).
+Thesarium richtet sich an Nutzer aus verschiedenen Ländern. Finanz-Apps werden häufig mit Konten in mehreren Währungen verwendet (z. B. EUR + CHF, EUR + USD). Eine spätere Nachrüstung des Währungsfelds wäre eine Migration über die zentralste Tabelle des Systems (`transactions`, zig Tausende Zeilen bei aktiven Nutzern).
 
 ## Entscheidung
 

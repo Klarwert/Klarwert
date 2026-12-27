@@ -258,7 +258,7 @@ async function applyMigrations(): Promise<void> {
   const databaseVersion = Math.max(0, ...appliedVersions);
   if (databaseVersion > newestKnown) {
     throw new NewerDatabaseError(
-      "Deine Daten wurden mit einer neueren Version von Klarwert gespeichert. Bitte installiere die aktuelle Version.",
+      "Deine Daten wurden mit einer neueren Version von Thesarium gespeichert. Bitte installiere die aktuelle Version.",
       `Datenbank: Version ${databaseVersion}, diese App: bis ${newestKnown}`,
     );
   }

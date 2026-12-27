@@ -6,12 +6,12 @@
 ## Kontext
 
 Die App lädt Händler-Kategorien (`dist/haendler.json`) und Bankprofile (`dist/bankprofile.json`) aus
-dem separaten `Klarwert-Community-Rules`-Repository über `raw.githubusercontent.com` (siehe
+dem separaten `Thesarium-Community-Rules`-Repository über `raw.githubusercontent.com` (siehe
 `src/features/kategorien/components/MerchantUpdateCheckDialog.tsx` und
 `src/features/profil/components/CommunityUpdateChecker.tsx`). Bisher zeigten beide URLs auf den
 `main`-Branch.
 
-Ein fehlerhafter Merge in `Klarwert-Community-Rules` (z. B. ein kaputtes JSON, ein versehentlich
+Ein fehlerhafter Merge in `Thesarium-Community-Rules` (z. B. ein kaputtes JSON, ein versehentlich
 gelöschter Händler, eine ungültige Regex trotz `validate.mjs`) würde damit **sofort** und **für
 alle Nutzer gleichzeitig** ausgeliefert – es gibt keinen Rückfallpunkt, und ein Rollback bedeutet
 `git revert` + neuen Build, während der fehlerhafte Stand bereits produktiv ist.
@@ -19,11 +19,11 @@ alle Nutzer gleichzeitig** ausgeliefert – es gibt keinen Rückfallpunkt, und e
 ## Entscheidung
 
 Die App lädt Community-Daten ab sofort aus einem **getaggten Release** des
-`Klarwert-Community-Rules`-Repos, niemals aus `main`:
+`Thesarium-Community-Rules`-Repos, niemals aus `main`:
 
 ```
-https://raw.githubusercontent.com/Klarwert/Klarwert-Community-Rules/<TAG>/dist/haendler.json
-https://raw.githubusercontent.com/Klarwert/Klarwert-Community-Rules/<TAG>/dist/bankprofile.json
+https://raw.githubusercontent.com/Thesarium/Thesarium-Community-Rules/<TAG>/dist/haendler.json
+https://raw.githubusercontent.com/Thesarium/Thesarium-Community-Rules/<TAG>/dist/bankprofile.json
 ```
 
 `main` bleibt der Ort, an dem Beiträge landen und validiert werden (CI: `validate.mjs` + Tests bei
@@ -31,7 +31,7 @@ jedem PR, `publish-dist` aktualisiert `dist/` bei jedem Merge). Ein Tag wird ers
 Stand auf `main` als veröffentlichungswürdig gilt – das ist der Rückfallpunkt: ein fehlerhafter
 Merge auf `main` erreicht keinen Nutzer, bis jemand bewusst einen neuen Tag setzt.
 
-Tag-Format: `vJJJJ-MM-TT` (z. B. `v2026-09-04`), analog zu Klarwerts eigenem `vX.Y.Z`-Schema, aber
+Tag-Format: `vJJJJ-MM-TT` (z. B. `v2026-09-04`), analog zu Thesariums eigenem `vX.Y.Z`-Schema, aber
 datumsbasiert, weil die Community-Daten kein Semver-Konzept haben (kein Breaking-Change-Begriff für
 eine reine Datendatei) – ein Datum beantwortet direkt "wie aktuell ist mein Stand", was für ein sich
 laufend erweiterndes Datenkorpus die relevantere Frage ist.

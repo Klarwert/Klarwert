@@ -52,7 +52,7 @@ describe("Rechner", () => {
   });
 
   it("übersteht leere Felder und holt alte Speicherstände in die Datenbank", async () => {
-    old.set("klarwert_rechner_persistent_inputs", JSON.stringify({ activeTab: "vermietung", rentalPrice: "", propCapitalTax: "26.375", rentalRent: 5 }));
+    old.set("thesarium_rechner_persistent_inputs", JSON.stringify({ activeTab: "vermietung", rentalPrice: "", propCapitalTax: "26.375", rentalRent: 5 }));
     await loadCalculatorMemory({ calculator_inputs: "", calculator_scenarios: "" });
     expect(old.size).toBe(0);
     expect(saved.get("calculator_inputs")).toContain("vermietung");

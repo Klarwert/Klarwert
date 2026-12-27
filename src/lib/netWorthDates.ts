@@ -19,7 +19,7 @@ export function periodStart(period: Exclude<NetWorthPeriod, "max">, today: strin
 }
 
 /**
- * Stichtage für den Vermögensverlauf, der letzte ist heute. Vor der ersten bekannten Angabe wüsste Klarwert
+ * Stichtage für den Vermögensverlauf, der letzte ist heute. Vor der ersten bekannten Angabe wüsste Thesarium
  * nichts und die Kurve begänne bei null, deshalb fängt sie frühestens dort an.
  */
 export function netWorthDates(period: NetWorthPeriod, today: string, first: string | null): string[] {

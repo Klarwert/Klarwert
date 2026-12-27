@@ -34,12 +34,12 @@ use std::collections::HashMap;
 #[derive(Default)]
 pub struct DbInstances(pub RwLock<HashMap<String, DbPool>>);
 
-/// Klarwert (angepasst): Schlüssel der Datenbank in der Form `x'…'`. Die App setzt ihn nach dem
+/// Thesarium (angepasst): Schlüssel der Datenbank in der Form `x'…'`. Die App setzt ihn nach dem
 /// Entsperren. Ohne ihn lässt sich keine Datenbank öffnen.
 #[derive(Default)]
 pub struct DatabaseKey(pub std::sync::Mutex<Option<String>>);
 
-/// Klarwert (angepasst): Schließt die Datenbank vollständig, zum Beispiel beim Sperren.
+/// Thesarium (angepasst): Schließt die Datenbank vollständig, zum Beispiel beim Sperren.
 pub async fn close_all<R: Runtime>(app: &tauri::AppHandle<R>) {
     let instances = app.state::<DbInstances>();
     let mut instances = instances.0.write().await;

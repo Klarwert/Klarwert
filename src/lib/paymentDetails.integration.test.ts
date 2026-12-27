@@ -42,7 +42,7 @@ const line = (date: string, name: string, amount: string, code: string, { type =
   `"${date}","10:00:00","CET","${name}","${type}","${status}","${currency}","${amount}","0,00","${amount}","${code}","${item}","${reference}"`;
 const report = (lines: string[]) => {
   const text = [HEADER, ...lines].join("\n");
-  return importAndRecord(new File([text], "paypal.csv"), { folder: "klarwert", name: "paypal.csv", size: text.length, modifiedMs: (counter += 1) });
+  return importAndRecord(new File([text], "paypal.csv"), { folder: "own", name: "paypal.csv", size: text.length, modifiedMs: (counter += 1) });
 };
 
 describe("Laden im Verwendungszweck", () => {
@@ -140,7 +140,7 @@ describe("nur „PayPal“ auf dem Auszug", () => {
     await (await getDb()).execute("update assets set name = 'Online' where id in ($1, $2)", [first, second]);
     const { signature } = await report([line("02.12.2026", "Laden Blau", "-49,99", "A1")]);
     for (const id of [first, second]) {
-      await (await getDb()).execute("insert into import_files (folder, name, size, modified_ms, signature, status, kind, asset_id) values ('klarwert', $1, 1, 1, $2, 'imported', 'account', $3)", [`alt${id}`, signature, id]);
+      await (await getDb()).execute("insert into file_history (folder, name, size, modified_ms, signature, status, kind, asset_id) values ('own', $1, 1, 1, $2, 'imported', 'account', $3)", [`alt${id}`, signature, id]);
     }
     expect(await report([line("04.12.2026", "Laden Rot", "-9,99", "A2")])).toMatchObject({ status: "waiting", reason: "account" });
   });
@@ -152,7 +152,7 @@ describe("nur „PayPal“ auf dem Auszug", () => {
     expect(await load(await book("2026-02-06", -1299))).toMatchObject({ key: "shopping_unterhaltung.tv_video_musik", source: "similarity" });
     expect((await load(await book("2026-01-20", -1299))).key).toBeNull();
     expect((await load(await book("2026-02-05", -1300))).key).toBeNull();
-    // Widersprechen sich zwei Zuordnungen, rät Klarwert nicht.
+    // Widersprechen sich zwei Zuordnungen, rät Thesarium nicht.
     await updateTransaction(await book("2026-03-05", -1299), { category_id: other, categorization_source: "manual" });
     expect((await load(await book("2026-04-05", -1299))).key).toBeNull();
   });

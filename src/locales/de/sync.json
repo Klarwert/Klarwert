@@ -2,12 +2,12 @@
   "copy": "Kopieren",
   "copied": "Kopiert",
   "approval": {
-    "left": "Die Freigabe für {{names}} ließ sich nicht beenden. Klarwert ruft nichts mehr ab, bei Enable Banking läuft sie aber bis zum Enddatum weiter. Beenden kannst du sie dort auf der Seite."
+    "left": "Die Freigabe für {{names}} ließ sich nicht beenden. Thesarium ruft nichts mehr ab, bei Enable Banking läuft sie aber bis zum Enddatum weiter. Beenden kannst du sie dort auf der Seite."
   },
   "add": {
     "title": "Konto oder Depot hinzufügen",
     "description": "Wo liegt es? Dann siehst du Schritt für Schritt, wie es geht.",
-    "privacy": "Der Abruf läuft von diesem Gerät aus über offizielle Wege. Einen Klarwert-Server gibt es nicht, und Klarwert kann kein Geld bewegen.",
+    "privacy": "Der Abruf läuft von diesem Gerät aus über offizielle Wege. Einen Thesarium-Server gibt es nicht, und Thesarium kann kein Geld bewegen.",
     "search": "Bank, Broker oder App suchen",
     "popular": "Häufig genutzt",
     "groups": {
@@ -39,15 +39,15 @@
     "done": "Verbunden.",
     "doneCount_one": "Eine Buchung übernommen.",
     "doneCount_other": "{{count}} Buchungen übernommen.",
-    "doneAuto": "Neue Buchungen holt Klarwert ab jetzt von selbst.",
-    "doneManual": "{{name}} verlangt für jeden Abruf PIN und TAN. Klarwert erinnert dich, sobald es wieder Zeit ist.",
+    "doneAuto": "Neue Buchungen holt Thesarium ab jetzt von selbst.",
+    "doneManual": "{{name}} verlangt für jeden Abruf PIN und TAN. Thesarium erinnert dich, sobald es wieder Zeit ist.",
     "savedWithError": "Die Verbindung ist gespeichert, aber der erste Abruf hat nicht geklappt.",
     "close": "Fertig",
     "otherBank": "Bank",
     "renewed": "Neu angemeldet."
   },
   "mapping": {
-    "intro": "Diese Konten hat deine Bank freigegeben. Klarwert legt sie neu an oder führt ein vorhandenes Konto weiter.",
+    "intro": "Diese Konten hat deine Bank freigegeben. Thesarium legt sie neu an oder führt ein vorhandenes Konto weiter.",
     "targetLabel": "Ziel für {{name}}",
     "new": "Neu anlegen",
     "existing": "Weiterführen: {{name}}",
@@ -59,18 +59,18 @@
     "confirm": "Übernehmen und abrufen",
     "loading": "Buchungen werden geholt…",
     "loadingHint": "Beim ersten Mal kann das ein bis zwei Minuten dauern.",
-    "currency": "Dieses Konto läuft in {{currency}}. Klarwert rechnet keine Währungen um und übernimmt es deshalb nicht."
+    "currency": "Dieses Konto läuft in {{currency}}. Thesarium rechnet keine Währungen um und übernimmt es deshalb nicht."
   },
   "prompt": {
     "continue": "Weiter",
     "pin": {
       "title": "PIN für {{bank}}",
-      "description": "Klarwert speichert die PIN nicht. Danach bestätigst du den Abruf mit einer TAN.",
+      "description": "Thesarium speichert die PIN nicht. Danach bestätigst du den Abruf mit einer TAN.",
       "label": "PIN"
     },
     "push": {
       "title": "In der comdirect-App bestätigen",
-      "description": "Öffne die photoTAN-App und gib den Zugriff frei. Klarwert macht danach von selbst weiter.",
+      "description": "Öffne die photoTAN-App und gib den Zugriff frei. Thesarium macht danach von selbst weiter.",
       "waiting": "Warte auf deine Freigabe…"
     },
     "photo": {
@@ -93,11 +93,11 @@
     },
     "bankApp": {
       "title": "In der App deiner Bank freigeben",
-      "description": "Öffne die App deiner Bank und gib den Zugriff frei. Klarwert macht danach von selbst weiter."
+      "description": "Öffne die App deiner Bank und gib den Zugriff frei. Thesarium macht danach von selbst weiter."
     },
     "method": {
       "title": "Welches TAN-Verfahren?",
-      "description": "Klarwert merkt sich deine Wahl."
+      "description": "Thesarium merkt sich deine Wahl."
     },
     "medium": {
       "title": "Welches Gerät?",
@@ -106,11 +106,11 @@
   },
   "enableBanking": {
     "setup": {
-      "intro": "Die Verbindung läuft über Enable Banking, einen in der EU beaufsichtigten Dienst für den Kontozugriff. Er leitet deine Buchungen von der Bank an Klarwert weiter. Den Zugang richtest du einmal ein, das dauert etwa zehn Minuten. Dabei meldest du dich einmal bei Enable Banking und zweimal bei deiner Bank an, wozu, steht jeweils dabei. Für deine eigenen Konten kostet der Zugang nichts und gilt danach für alle Banken.",
+      "intro": "Die Verbindung läuft über Enable Banking, einen in der EU beaufsichtigten Dienst für den Kontozugriff. Er leitet deine Buchungen von der Bank an Thesarium weiter. Den Zugang richtest du einmal ein, das dauert etwa zehn Minuten. Dabei meldest du dich einmal bei Enable Banking und zweimal bei deiner Bank an, wozu, steht jeweils dabei. Für deine eigenen Konten kostet der Zugang nichts und gilt danach für alle Banken.",
       "open": "Enable Banking öffnen",
       "chooseFile": "Datei auswählen",
       "appId": "Application ID (steht bei der Anwendung)",
-      "storage": "Klarwert speichert den Schlüssel verschlüsselt auf diesem Gerät und zeigt ihn nicht mehr an. In Sicherungen steht er nicht.",
+      "storage": "Thesarium speichert den Schlüssel verschlüsselt auf diesem Gerät und zeigt ihn nicht mehr an. In Sicherungen steht er nicht.",
       "check": "Zugang prüfen",
       "signIn": "Bei Enable Banking anmelden",
       "signInText": "Gib deine E-Mail-Adresse ein. Du bekommst einen Link zugeschickt, ein Passwort gibt es nicht. Danach öffnet sich die Seite „API applications“ mit dem Formular.",
@@ -122,7 +122,7 @@
       "search": "Bank suchen",
       "noMatch": "Keine Bank gefunden.",
       "notFound": "„{{bank}}“ steht nicht in der Liste. Wähle deine Bank aus:",
-      "description": "Im nächsten Schritt öffnet sich in deinem Browser die Anmeldeseite von {{bank}}. Deine Zugangsdaten gibst du nur dort ein, Klarwert bekommt sie nicht zu sehen.",
+      "description": "Im nächsten Schritt öffnet sich in deinem Browser die Anmeldeseite von {{bank}}. Deine Zugangsdaten gibst du nur dort ein, Thesarium bekommt sie nicht zu sehen.",
       "start": "Bei {{bank}} anmelden",
       "waiting": "Warte auf die Anmeldung…",
       "windowTitle": "Anmeldung bei {{bank}}",
@@ -135,14 +135,14 @@
         "c24": "C24 fragt nach deiner Telefonnummer und deiner PIN. Lass als Verfahren „Online Banking App“ stehen. Öffne danach die C24-App und bestätige die Anfrage dort."
       },
       "renewText": "Banken verlangen alle paar Monate eine neue Anmeldung. Deine Konten, Buchungen und Kategorien bleiben, wie sie sind.",
-      "why": "Mit dieser Anmeldung erlaubst du Klarwert, deine Konten abzurufen. Sie hält meist mehrere Monate.",
-      "descriptionInApp": "Im nächsten Schritt öffnet sich in deinem Browser die Seite von Enable Banking. Dort gibst du deine Zugangsdaten für {{bank}} ein, Enable Banking reicht sie an die Bank weiter. Klarwert bekommt sie nicht zu sehen.",
+      "why": "Mit dieser Anmeldung erlaubst du Thesarium, deine Konten abzurufen. Sie hält meist mehrere Monate.",
+      "descriptionInApp": "Im nächsten Schritt öffnet sich in deinem Browser die Seite von Enable Banking. Dort gibst du deine Zugangsdaten für {{bank}} ein, Enable Banking reicht sie an die Bank weiter. Thesarium bekommt sie nicht zu sehen.",
       "confirm": "Zugangsdaten eingegeben? Dann öffne deine Banking-App und bestätige die Anfrage. Liegen dort mehrere, lehne die älteren ab.",
       "slow": "Dauert es länger? Brich ab und melde dich neu an.",
       "slowInApp": "Steht auf der Seite noch „Warten auf Abschluss der Authentifizierung“? Dann ist deine Bestätigung nicht angekommen, und die Seite wartet ohne Ende. Sieh direkt in der Banking-App nach, nicht jede Anfrage kommt als Mitteilung. Findest du keine, melde dich neu an.",
       "cancel": "Abbrechen",
       "reference": "Vorgang bei Enable Banking: {{id}}",
-      "useWindow": "Klappt nicht? Im Klarwert-Fenster anmelden",
+      "useWindow": "Klappt nicht? Im Thesarium-Fenster anmelden",
       "address": "Prüf vor dem Eintippen die Adresszeile: Die Adresse beginnt mit https:// und endet vor dem ersten Schrägstrich auf enablebanking.com oder die Adresse deiner Bank.",
       "reopen": "Seite noch einmal öffnen",
       "validity": {
@@ -155,7 +155,7 @@
     "form": {
       "environment": "„Production“ anklicken. Voreingestellt ist „Sandbox“, damit gibt es keine echten Konten.",
       "key": "„Generate in the browser (using SubtleCrypto) and export private key“ so lassen.",
-      "descriptionValue": "Meine eigenen Konten in Klarwert ansehen",
+      "descriptionValue": "Meine eigenen Konten in Thesarium ansehen",
       "email": "Deine eigene E-Mail-Adresse.",
       "register": "Zum Schluss auf diesen Knopf klicken. Liegt der Cookie-Hinweis darüber, bestätige oder schließe ihn zuerst. Dein Browser lädt dann eine Datei mit der Endung .pem herunter. Das ist dein Schlüssel, gib ihn niemandem.",
       "optional": "Bei den letzten vier Feldern steht vielleicht „(optional)“. Für „Production“ verlangt Enable Banking sie trotzdem meist. Geprüft werden sie nicht, solange du nur eigene Konten verknüpfst."
@@ -163,11 +163,11 @@
     "link": {
       "title": "{{bank}} bei Enable Banking freischalten",
       "yourBank": "deine Bank",
-      "open": "Öffne bei Enable Banking die Seite „API applications“. Dort steht deine Anwendung „Klarwert“, am Anfang mit dem Hinweis „Inactive“.",
+      "open": "Öffne bei Enable Banking die Seite „API applications“. Dort steht deine Anwendung „Thesarium“, am Anfang mit dem Hinweis „Inactive“.",
       "choose": "Klicke auf „Activate by linking accounts“, bei einer schon aktiven Anwendung auf „Link accounts“. Wähle „Germany“, dann {{bank}}, dann „personal“ und klicke auf „Link“.",
-      "login": "Melde dich bei {{bank}} an und gib alle Konten frei, die du in Klarwert sehen willst.",
+      "login": "Melde dich bei {{bank}} an und gib alle Konten frei, die du in Thesarium sehen willst.",
       "every": "Das ist für jede Bank einmal nötig. Enable Banking gibt nur Konten heraus, die hier verknüpft sind.",
-      "twice": "{{bank}} verlangt beim Einrichten zwei Anmeldungen: Mit der ersten zeigst du Enable Banking, dass die Konten dir gehören. Mit der zweiten erlaubst du Klarwert, sie abzurufen. Danach genügt alle paar Monate eine.",
+      "twice": "{{bank}} verlangt beim Einrichten zwei Anmeldungen: Mit der ersten zeigst du Enable Banking, dass die Konten dir gehören. Mit der zweiten erlaubst du Thesarium, sie abzurufen. Danach genügt alle paar Monate eine.",
       "done": "{{bank}} ist freigeschaltet, weiter"
     },
     "keyFile": {
@@ -185,7 +185,7 @@
     "clientSecret": "Client-Secret",
     "username": "Zugangsnummer",
     "pin": "PIN",
-    "pinHint": "Klarwert speichert die PIN nicht und fragt sie bei jedem Abruf neu.",
+    "pinHint": "Thesarium speichert die PIN nicht und fragt sie bei jedem Abruf neu.",
     "connect": "Anmelden",
     "unlock": "Ich habe mich bei comdirect angemeldet, Sperre aufheben",
     "activate": {
@@ -197,7 +197,7 @@
     },
     "copy": {
       "title": "Die beiden API-Daten hierher kopieren",
-      "hint": "Kopiere sie vollständig und ohne Leerzeichen. Klarwert speichert sie verschlüsselt auf diesem Gerät und zeigt sie danach nicht mehr an."
+      "hint": "Kopiere sie vollständig und ohne Leerzeichen. Thesarium speichert sie verschlüsselt auf diesem Gerät und zeigt sie danach nicht mehr an."
     },
     "login": {
       "title": "Mit deinem Online-Banking anmelden"
@@ -206,17 +206,17 @@
     "known": "Zugangsnummer •••{{end}}. Gib nur noch deine PIN ein."
   },
   "scalable": {
-    "intro": "Scalable bietet dafür ein eigenes kleines Programm an, die „Scalable CLI“. Klarwert ruft damit nur Bestand, Buchungen und Guthaben ab.",
+    "intro": "Scalable bietet dafür ein eigenes kleines Programm an, die „Scalable CLI“. Thesarium ruft damit nur Bestand, Buchungen und Guthaben ab.",
     "check": "Verbindung prüfen",
-    "writable": "Das Programm ist ohne Leseschutz angemeldet. Klarwert liest trotzdem nur, aber andere Programme auf diesem Gerät könnten damit Orders aufgeben. Besser: mit dem Befehl oben neu anmelden.",
+    "writable": "Das Programm ist ohne Leseschutz angemeldet. Thesarium liest trotzdem nur, aber andere Programme auf diesem Gerät könnten damit Orders aufgeben. Besser: mit dem Befehl oben neu anmelden.",
     "continueAnyway": "Trotzdem verbinden",
-    "renewIntro": "Die Anmeldung im Scalable-Programm gilt nur eine Zeit lang. Melde dich noch einmal an, deine Daten in Klarwert bleiben.",
+    "renewIntro": "Die Anmeldung im Scalable-Programm gilt nur eine Zeit lang. Melde dich noch einmal an, deine Daten in Thesarium bleiben.",
     "showAll": "Alle Schritte zeigen",
     "allow": {
       "title": "Zugriff bei Scalable erlauben",
       "web": "Melde dich im Browser bei Scalable an. In der Smartphone-App gibt es diese Einstellung nicht.",
       "path": "Öffne „Profil“, dann „Sicherheit“, dann „Agentic Investing“.",
-      "toggle": "Schalte „Scalable CLI“ ein. „Scalable MCP“ bleibt aus, das braucht Klarwert nicht.",
+      "toggle": "Schalte „Scalable CLI“ ein. „Scalable MCP“ bleibt aus, das braucht Thesarium nicht.",
       "confirm": "Setze unten den Haken, dass du die Sicherheitsrisiken verstehst („I understand the associated security risks“).",
       "open": "Scalable im Browser öffnen"
     },
@@ -236,11 +236,11 @@
       "mac": "Öffne das Terminal (⌘ + Leertaste, „Terminal“ eintippen, Enter), füge diesen Befehl ein und drücke Enter:",
       "windows": "Öffne im Startmenü das „Terminal“, füge diesen Befehl ein und drücke Enter:",
       "linux": "Öffne ein Terminal, füge diesen Befehl ein und drücke Enter:",
-      "after": "Danach öffnet sich dein Browser. Melde dich dort bei Scalable an und bestätige am Telefon. Zurück in Klarwert klickst du auf „Verbindung prüfen“."
+      "after": "Danach öffnet sich dein Browser. Melde dich dort bei Scalable an und bestätige am Telefon. Zurück in Thesarium klickst du auf „Verbindung prüfen“."
     },
     "program": {
-      "found": "Klarwert hat dieses Programm gefunden:",
-      "question": "Hast du es von Scalable installiert? Klarwert ruft nur auf, was du einmal bestätigt hast.",
+      "found": "Thesarium hat dieses Programm gefunden:",
+      "question": "Hast du es von Scalable installiert? Thesarium ruft nur auf, was du einmal bestätigt hast.",
       "approve": "Ja, dieses Programm verwenden"
     }
   },
@@ -258,7 +258,7 @@
     "expires_one": "Die Freigabe der Bank läuft in einem Tag ab.",
     "expires_other": "Die Freigabe der Bank läuft in {{count}} Tagen ab.",
     "disconnectTitle": "{{name}} trennen?",
-    "disconnectDescription": "Klarwert ruft dieses Konto dann nicht mehr ab und löscht die gespeicherten Zugangsdaten. Eine Freigabe bei Enable Banking beendet es dabei. Deine Konten und Buchungen bleiben.",
+    "disconnectDescription": "Thesarium ruft dieses Konto dann nicht mehr ab und löscht die gespeicherten Zugangsdaten. Eine Freigabe bei Enable Banking beendet es dabei. Deine Konten und Buchungen bleiben.",
     "disconnectConfirm": "Trennen"
   },
   "menu": {
@@ -275,7 +275,7 @@
     "add": "Konto verbinden",
     "forget": "Zugangsdaten entfernen",
     "forgetTitle": "Alle Zugangsdaten entfernen?",
-    "forgetText": "Klarwert beendet die Freigaben bei Enable Banking und löscht alle gespeicherten Zugangsdaten zu deinen Banken. Konten und Buchungen bleiben. Zum Abrufen meldest du dich danach neu an.",
+    "forgetText": "Thesarium beendet die Freigaben bei Enable Banking und löscht alle gespeicherten Zugangsdaten zu deinen Banken. Konten und Buchungen bleiben. Zum Abrufen meldest du dich danach neu an.",
     "forgetConfirm": "Entfernen",
     "forgetDone": "Zugangsdaten entfernt",
     "cancel": "Abbrechen",
@@ -284,7 +284,7 @@
     "credentials": "Zugangsdaten",
     "credentialsHint": "Verschlüsselt auf diesem Gerät, nicht in Sicherungen. Ein App-Passwort schützt sie zusätzlich vor anderen Programmen.",
     "credentialsLocked": "Verschlüsselt auf diesem Gerät und nur mit deinem App-Passwort zu öffnen. In Sicherungen stehen sie nicht.",
-    "credentialsInfo": "Hinterlegte Schlüssel lassen sich nur benutzen und löschen, nicht wieder anzeigen. Klarwert darf damit nur lesen, Überweisungen und Orders sind fest gesperrt. Deine Banking-PIN speichert Klarwert nie.",
+    "credentialsInfo": "Hinterlegte Schlüssel lassen sich nur benutzen und löschen, nicht wieder anzeigen. Thesarium darf damit nur lesen, Überweisungen und Orders sind fest gesperrt. Deine Banking-PIN speichert Thesarium nie.",
     "protect": "App-Passwort festlegen"
   },
   "result": {
@@ -292,7 +292,7 @@
     "new_other": "{{count}} neue Buchungen.",
     "nothingNew": "Alles aktuell, keine neuen Buchungen.",
     "pricesFailed": "Die Kurse ließen sich gerade nicht laden.",
-    "pricesPaused": "Der Kursanbieter lässt gerade keine Abfragen zu. Klarwert lädt die fehlenden Kurse später von selbst nach.",
+    "pricesPaused": "Der Kursanbieter lässt gerade keine Abfragen zu. Thesarium lädt die fehlenden Kurse später von selbst nach.",
     "upToDate": "Alles aktuell."
   },
   "errors": {
@@ -308,17 +308,17 @@
     "login_cancelled": "Die Anmeldung wurde abgebrochen.",
     "login_failed": "Die Anmeldung hat nicht geklappt. Versuche es noch einmal.",
     "tan_timeout": "Die Freigabe kam nicht rechtzeitig. Versuche es noch einmal und bestätige innerhalb einer Minute.",
-    "tan_locked": "Drei TAN-Anfragen blieben unbeantwortet. Nach der fünften sperrt comdirect dein Online-Banking, deshalb hält Klarwert hier an. Melde dich einmal ganz normal bei comdirect an und hebe dann die Sperre auf.",
+    "tan_locked": "Drei TAN-Anfragen blieben unbeantwortet. Nach der fünften sperrt comdirect dein Online-Banking, deshalb hält Thesarium hier an. Melde dich einmal ganz normal bei comdirect an und hebe dann die Sperre auf.",
     "not_installed": "Das Programm von Scalable wurde nicht gefunden. Installiere es wie in Schritt 2 und versuche es noch einmal.",
-    "unexpected": "Der Anbieter hat unerwartet geantwortet. Versuche es noch einmal. Bleibt es dabei, hilft die Meldung darunter bei einer Fehlermeldung an Klarwert.",
+    "unexpected": "Der Anbieter hat unerwartet geantwortet. Versuche es noch einmal. Bleibt es dabei, hilft die Meldung darunter bei einer Fehlermeldung an Thesarium.",
     "accounts_not_linked": "Die Anmeldung hat geklappt, aber Enable Banking gibt die Konten noch nicht heraus. Schalte die Bank zuerst dort frei, so wie unten beschrieben.",
-    "not_registered": "Die Bank lässt Klarwert auf diesem Weg noch nicht zu.",
+    "not_registered": "Die Bank lässt Thesarium auf diesem Weg noch nicht zu.",
     "login_timeout": "Nach zehn Minuten kam keine Bestätigung von deiner Bank an. Öffne deine Banking-App, lehne alte Anfragen ab und melde dich noch einmal an. Klappt es wieder nicht, hol dir die Buchungen vorerst als Datei.",
-    "vault_unreadable": "Die gespeicherten Zugangsdaten lassen sich nicht mehr lesen, zum Beispiel nach einem Umzug. Richte die Bank neu ein. Klarwert hebt die alte Datei auf und überschreibt sie nicht.",
-    "program_unconfirmed": "Bestätige einmal, welches Programm Klarwert für Scalable aufrufen darf."
+    "vault_unreadable": "Die gespeicherten Zugangsdaten lassen sich nicht mehr lesen, zum Beispiel nach einem Umzug. Richte die Bank neu ein. Thesarium hebt die alte Datei auf und überschreibt sie nicht.",
+    "program_unconfirmed": "Bestätige einmal, welches Programm Thesarium für Scalable aufrufen darf."
   },
   "guide": {
-    "introAuto": "Klarwert holt neue Buchungen von selbst ab.",
+    "introAuto": "Thesarium holt neue Buchungen von selbst ab.",
     "introFile": "So kommst du an die Datei:",
     "introManual": "Hier geht es nur von Hand.",
     "connect": "Automatisch verbinden",
@@ -326,7 +326,7 @@
     "file": "Datei auswählen oder hierher ziehen",
     "fileHint": "CSV oder Excel (.xlsx)",
     "unproven": "Mit einer Datei von hier konnten wir noch nicht testen. Die Vorschau zeigt dir vor dem Import, ob alles stimmt.",
-    "manualDepot": "Trage deine Wertpapiere einmal mit Stückzahl und Kaufpreis ein. Den Wert rechnet Klarwert danach aus den Kursen aus.",
+    "manualDepot": "Trage deine Wertpapiere einmal mit Stückzahl und Kaufpreis ein. Den Wert rechnet Thesarium danach aus den Kursen aus.",
     "manualAccount": "Lege das Konto an und trage den Kontostand ab und zu nach.",
     "createDepot": "Depot anlegen",
     "createAccount": "Konto anlegen",
@@ -337,7 +337,7 @@
   "broker": {
     "title": "Umsätze aus dem Depot importieren",
     "titleFor": "{{name}} importieren",
-    "description": "Klarwert liest Käufe, Verkäufe und Dividenden aus der Datei deines Brokers.",
+    "description": "Thesarium liest Käufe, Verkäufe und Dividenden aus der Datei deines Brokers.",
     "check": "Stimmt das so? Bereits bekannte Buchungen werden übersprungen.",
     "choose": "Dateien auswählen oder hierher ziehen",
     "chooseHint": "CSV oder Excel (.xlsx), gern mehrere auf einmal",
@@ -350,7 +350,7 @@
     "reason": {
       "type": "{{label}} ({{count}}): unbekannter Vorgang",
       "security": "{{label}} ({{count}}): Wertpapier ohne ISIN",
-      "currency": "{{label}} ({{count}}): Klarwert rechnet keine Währungen um",
+      "currency": "{{label}} ({{count}}): Thesarium rechnet keine Währungen um",
       "incomplete": "{{label}} ({{count}}): Datum, Stückzahl oder Betrag fehlt"
     },
     "depot": "Depot",
@@ -359,10 +359,10 @@
     "cashAccount": "Verrechnungskonto",
     "balanceHint": "Vorausgefüllt mit der Summe aller Buchungen. Weicht der Stand in der App ab, trage den aus der App ein.",
     "problem": {
-      "pdf": "„{{file}}“ ist ein PDF, das kann Klarwert nicht lesen. Es braucht den CSV-Export.",
+      "pdf": "„{{file}}“ ist ein PDF, das kann Thesarium nicht lesen. Es braucht den CSV-Export.",
       "size": "„{{file}}“ ist zu groß.",
       "account": "„{{file}}“ ist ein Kontoauszug. Importiere ihn auf der Seite „Vermögen“ über „Datei importieren“.",
-      "unknown": "In „{{file}}“ fehlen Spalten für Datum, ISIN und Stückzahl. Klarwert kann die Datei deshalb nicht zuordnen.",
+      "unknown": "In „{{file}}“ fehlen Spalten für Datum, ISIN und Stückzahl. Thesarium kann die Datei deshalb nicht zuordnen.",
       "empty": "In der Datei stehen keine Käufe, Verkäufe oder Dividenden."
     },
     "shares": "{{shares}} Stück",
@@ -377,11 +377,11 @@
     "weekday": "Wochentag",
     "time": "Uhrzeit",
     "next": "Das nächste Mal am {{at}}.",
-    "catchUp": "War Klarwert zu oder offline, holt es das beim nächsten Öffnen nach.",
+    "catchUp": "War Thesarium zu oder offline, holt es das beim nächsten Öffnen nach.",
     "offHint": "Wähle oben rechts „Buchungen und Kurse holen“, wenn du Neues willst."
   },
   "banner": {
-    "expired": "Die Freigabe für {{name}} ist abgelaufen. Nach einer neuen Anmeldung holt Klarwert alles nach.",
+    "expired": "Die Freigabe für {{name}} ist abgelaufen. Nach einer neuen Anmeldung holt Thesarium alles nach.",
     "soon_one": "Die Freigabe für {{name}} läuft morgen ab.",
     "soon_other": "Die Freigabe für {{name}} läuft in {{count}} Tagen ab.",
     "several": "Diese Freigaben brauchen eine neue Anmeldung: {{names}}.",
@@ -396,16 +396,16 @@
   "fints": {
     "offer": "Du kannst dich auch direkt bei der {{bank}} anmelden. Dann ist kein Dienst dazwischen, dafür gibst du bei jedem Abruf PIN und TAN ein.",
     "choose": "Direkt anmelden",
-    "intro": "Klarwert spricht über FinTS direkt mit der Bank ({{bank}}), so wie andere Finanzprogramme auch. Es kann damit nur lesen.",
+    "intro": "Thesarium spricht über FinTS direkt mit der Bank ({{bank}}), so wie andere Finanzprogramme auch. Es kann damit nur lesen.",
     "user": "Anmeldename",
     "userHint": "Derselbe wie im Online-Banking deiner Bank.",
     "pin": "PIN oder Passwort",
-    "pinHint": "Klarwert speichert die PIN nicht und fragt sie bei jedem Abruf neu.",
+    "pinHint": "Thesarium speichert die PIN nicht und fragt sie bei jedem Abruf neu.",
     "connect": "Anmelden"
   },
   "passwordAdvice": {
     "title": "Vorher ein App-Passwort festlegen?",
-    "text": "Gleich kommen Zugänge zu deiner Bank dazu. Klarwert verschlüsselt sie, der Schlüssel liegt im Schlüsselbund deines Systems. Dort können ihn auch andere Programme lesen, die du auf diesem Rechner startest. Mit einem App-Passwort geht das nicht mehr.",
+    "text": "Gleich kommen Zugänge zu deiner Bank dazu. Thesarium verschlüsselt sie, der Schlüssel liegt im Schlüsselbund deines Systems. Dort können ihn auch andere Programme lesen, die du auf diesem Rechner startest. Mit einem App-Passwort geht das nicht mehr.",
     "set": "App-Passwort festlegen",
     "later": "Später",
     "where": "Das geht jederzeit auch unter Einstellungen → Sicherheit."

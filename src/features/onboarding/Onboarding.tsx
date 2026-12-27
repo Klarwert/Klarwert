@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Plus, X } from "lucide-react";
-import { KlarwertLogo } from "@/components/KlarwertMark";
+import { ThesariumLogo } from "@/components/ThesariumMark";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -62,7 +62,7 @@ export function Onboarding() {
   return (
     <div className="flex h-screen overflow-y-auto bg-canvas p-6 text-ink">
       <div className="card m-auto w-full max-w-[440px] p-8">
-        <KlarwertLogo className="mb-6 w-40" />
+        <ThesariumLogo className="mb-6 w-40" />
         <h1 className="page-title">{t("title")}</h1>
         <p className="mt-2 text-sm text-subtle">{t("description")}</p>
 

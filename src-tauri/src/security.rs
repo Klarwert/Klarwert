@@ -14,8 +14,8 @@ use crate::ensure_main_window;
 use crate::protection::{config_folder, required, Unlocked};
 use crate::scalable;
 
-/// Stürzt Klarwert ab, soll kein Abbild des Speichers mit Schlüssel und Buchungen auf der Platte landen.
-/// Gilt auch für alle Programme, die Klarwert startet.
+/// Stürzt Thesarium ab, soll kein Abbild des Speichers mit Schlüssel und Buchungen auf der Platte landen.
+/// Gilt auch für alle Programme, die Thesarium startet.
 #[cfg(unix)]
 pub fn forbid_core_dumps() {
     let none = libc::rlimit { rlim_cur: 0, rlim_max: 0 };
@@ -38,7 +38,7 @@ pub struct Report {
     backup: Option<Checked>,
     /// Neueste Sicherung im Ordner nach Wahl
     copy: Option<Checked>,
-    /// Das Programm von Scalable, das Klarwert aufrufen würde
+    /// Das Programm von Scalable, das Thesarium aufrufen würde
     scalable: Option<PathBuf>,
 }
 

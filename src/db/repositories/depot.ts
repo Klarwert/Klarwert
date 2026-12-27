@@ -101,7 +101,7 @@ export async function upsertDepotPrice(
 
 /**
  * Alle Kurse je ISIN, aufsteigend nach Datum. Automatisch geladene Kurse in fremder Währung bleiben
- * außen vor: Klarwert rechnet keine Währungen um (ADR-002), ein Dollarkurs wäre als Eurobetrag falsch.
+ * außen vor: Thesarium rechnet keine Währungen um (ADR-002), ein Dollarkurs wäre als Eurobetrag falsch.
  */
 export async function fetchPriceSeries(isins?: string[]): Promise<Map<string, PricePoint[]>> {
   const db = await getDb();

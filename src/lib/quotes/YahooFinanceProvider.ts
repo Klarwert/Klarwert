@@ -120,7 +120,7 @@ export function groupListings(listings: Listing[], currency: string): SecurityMa
 /**
  * Kurssymbole zu einer ISIN, die naheliegenden zuerst. Weitergesucht wird nur, wenn die bisherigen
  * nichts taugen: Das Verzeichnis erfährt also nichts von Wertpapieren, die Yahoo selbst kennt.
- * Antwortet das Verzeichnis nicht, sucht Klarwert über den Namen weiter und meldet den Ausfall erst am Ende.
+ * Antwortet das Verzeichnis nicht, sucht Thesarium über den Namen weiter und meldet den Ausfall erst am Ende.
  * Die Branche nennt Yahoo in derselben Antwort, `onSector` hebt sie auf.
  */
 async function* findCandidates(request: QuoteRequest, useDirectory: boolean, onSector: (sector: Sector | null) => void): AsyncGenerator<string> {

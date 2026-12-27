@@ -67,9 +67,9 @@ export function columnLabel(t: TFunction<["transaktionen", "app"]>, column: Opti
   return t(`app:import.roles.${column.key as ColumnRole}`, { defaultValue: column.label });
 }
 
-const STORAGE_KEY = "klarwert.transactions.visibleColumns.v2";
+const STORAGE_KEY = "thesarium.transactions.visibleColumns.v2";
 /** Bis 0.2.2: Dort war anfangs keine Spalte an, auch das Konto nicht. */
-const OLD_STORAGE_KEY = "klarwert.transactions.visibleColumns";
+const OLD_STORAGE_KEY = "thesarium.transactions.visibleColumns";
 const DEFAULT_COLUMNS = ["asset_name"];
 
 function readVisibleColumns(): string[] {

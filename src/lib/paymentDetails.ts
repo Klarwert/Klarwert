@@ -4,7 +4,7 @@ import { calculateSimilarity, containsName, extractMerchantFromPaymentProvider, 
 import { addDays } from "@/lib/portfolio/performance";
 
 /**
- * Auf dem Bankkonto steht oft nur „PayPal“. Der Aktivitätsbericht von PayPal nennt den Laden. Klarwert
+ * Auf dem Bankkonto steht oft nur „PayPal“. Der Aktivitätsbericht von PayPal nennt den Laden. Thesarium
  * merkt sich seine Zahlungen und trägt den Namen bei der Buchung der Bank nach. Eigene Buchungen
  * entstehen daraus nicht, das Geld wäre sonst zweimal ausgegeben.
  */

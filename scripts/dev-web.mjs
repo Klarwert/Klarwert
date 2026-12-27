@@ -1,34 +1,34 @@
 /**
- * `npm run dev:web`: Klarwert im Browser entwickeln, ohne Rust und ohne Tauri.
+ * `npm run dev:web`: Thesarium im Browser entwickeln, ohne Rust und ohne Tauri.
  *
  * Das Vite-Plugin bildet die nativen Aufrufe nach: SQLite über `node:sqlite` mit einer eigenen
- * Entwicklungsdatenbank (.dev/klarwert.db), Webabrufe mit derselben Freigabeliste wie die echte App
+ * Entwicklungsdatenbank (.dev/thesarium.db), Webabrufe mit derselben Freigabeliste wie die echte App
  * (src-tauri/src/http_rules.json) und einen Schlüsselbund, der nur im Speicher liegt. Sperre und
  * Sicherungen sind nachgestellt, die Entwicklungsdatenbank ist unverschlüsselt. Nur für die Entwicklung,
  * nichts davon landet im fertigen Programm.
  *
  * Die Datenbank liegt an einem anderen Ort als die der installierten App. Zum Zurücksetzen `.dev`
- * löschen, ein anderer Pfad geht über die Umgebungsvariable KLARWERT_DEV_DB.
+ * löschen, ein anderer Pfad geht über die Umgebungsvariable THESARIUM_DEV_DB.
  */
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { dirname, resolve, sep } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-const ENDPOINT = "/__klarwert_dev__/invoke";
+const ENDPOINT = "/__thesarium_dev__/invoke";
 const root = resolve(import.meta.dirname, "..");
 const rules = JSON.parse(readFileSync(resolve(root, "src-tauri/src/http_rules.json"), "utf8"));
 
 /** Übersteht einen Neustart von Vite im selben Prozess, sonst sperrt die alte Verbindung die neue aus. */
-const state = (globalThis.__klarwertDevWeb ??= { database: null, vault: {}, alpaca: false, owner: null, lastUse: 0 });
+const state = (globalThis.__thesariumDevWeb ??= { database: null, vault: {}, alpaca: false, owner: null, lastUse: 0 });
 state.protection ??= { password: null, locked: false };
 state.protection.renewed ??= 0;
 state.scalableApproved ??= false;
 state.ownBackupFolder ??= null;
 
-const file = process.env.KLARWERT_DEV_DB ?? resolve(root, ".dev/klarwert.db");
+const file = process.env.THESARIUM_DEV_DB ?? resolve(root, ".dev/thesarium.db");
 
 function ensureUnlocked() {
-  if (state.protection.locked) throw new Error("Klarwert ist gesperrt");
+  if (state.protection.locked) throw new Error("Thesarium ist gesperrt");
 }
 
 function openDatabase() {
@@ -90,10 +90,10 @@ async function httpRequest({ request }) {
     url.protocol === "https:" &&
     url.port === "" &&
     rules.some((r) => r.host === url.hostname && r.method === request.method && pathMatches(r.path, url.pathname));
-  if (!allowed) throw new Error(`Klarwert darf diese Adresse nicht aufrufen: ${request.method} ${url.hostname}${url.pathname}`);
+  if (!allowed) throw new Error(`Thesarium darf diese Adresse nicht aufrufen: ${request.method} ${url.hostname}${url.pathname}`);
   const response = await fetch(url, {
     method: request.method,
-    headers: { ...request.headers, "User-Agent": "Klarwert" },
+    headers: { ...request.headers, "User-Agent": "Thesarium" },
     body: request.body ?? undefined,
     redirect: "manual",
     signal: AbortSignal.timeout(60_000),
@@ -109,20 +109,20 @@ async function httpRequest({ request }) {
 // --- Sperre, Sicherungen und Entfernen ---------------------------------------------
 
 const DEV_CODE = "KWDE-V000-0000-0000-0000-0000-00DE";
-const BACKUPS = "/dev/Klarwert/Backups";
+const BACKUPS = "/dev/Thesarium/Backups";
 const isRightPassword = (password) => state.protection.password === null || state.protection.password === password;
 
 function listBackups() {
   const folder = devPath(BACKUPS);
   if (!existsSync(folder)) return [];
-  const names = readdirSync(folder).filter((name) => /^klarwert-[\dTZ-]+\.db$/.test(name));
+  const names = readdirSync(folder).filter((name) => /^thesarium-[\dTZ-]+\.db$/.test(name));
   return names.sort().reverse().map((name) => ({ path: `${BACKUPS}/${name}`, name, size: statSync(resolve(folder, name)).size }));
 }
 
 function createBackup() {
   openDatabase().exec("pragma wal_checkpoint(truncate)");
   mkdirSync(devPath(BACKUPS), { recursive: true });
-  const path = `${BACKUPS}/klarwert-${new Date().toISOString().replace(/[:.]/g, "-")}.db`;
+  const path = `${BACKUPS}/thesarium-${new Date().toISOString().replace(/[:.]/g, "-")}.db`;
   copyFileSync(file, devPath(path));
   return { path, verified: true, copied: state.ownBackupFolder ? true : null };
 }
@@ -169,7 +169,7 @@ const protection = {
   },
   delete_backups: () => listBackups().forEach(({ path }) => rmSync(devPath(path))),
   backup_folders: () => ({ standard: BACKUPS, chosen: state.ownBackupFolder, available: true }),
-  choose_backup_folder: () => Boolean((state.ownBackupFolder = "/dev/Cloud/Klarwert")),
+  choose_backup_folder: () => Boolean((state.ownBackupFolder = "/dev/Cloud/Thesarium")),
   forget_backup_folder: () => void (state.ownBackupFolder = null),
   // Im Browser gibt es keine Verschlüsselung. Damit sich die Seite ansehen lässt, meldet er trotzdem alles in Ordnung.
   security_check: () => {
@@ -178,13 +178,13 @@ const protection = {
     return { encrypted: true, intact: true, backup: checked, copy: state.ownBackupFolder ? checked : null, scalable: "/opt/homebrew/bin/sc" };
   },
   removal_preview: () => [
-    { path: "/dev/klarwert.db", size: statSync(file).size, in_documents: false },
-    { path: "/dev/Klarwert", size: listBackups().reduce((sum, b) => sum + b.size, 0), in_documents: true },
+    { path: "/dev/thesarium.db", size: statSync(file).size, in_documents: false },
+    { path: "/dev/Thesarium", size: listBackups().reduce((sum, b) => sum + b.size, 0), in_documents: true },
   ],
-  remove_klarwert: () => {
+  remove_thesarium: () => {
     throw new Error("Im Browser gibt es kein Programm zum Entfernen.");
   },
-  show_klarwert_program: () => {
+  show_thesarium_program: () => {
     throw new Error("Im Browser gibt es kein Programm zum Entfernen.");
   },
 };
@@ -193,7 +193,7 @@ const commands = {
   ...protection,
   "plugin:sql|load": () => {
     openDatabase();
-    return "sqlite:klarwert.db";
+    return "sqlite:thesarium.db";
   },
   "plugin:sql|execute": execute,
   "plugin:sql|select": ({ query, values }) =>
@@ -259,7 +259,7 @@ function browserBridge(endpoint) {
       }
       const response = await fetch(endpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-Klarwert-Dev": "1" },
+        headers: { "Content-Type": "application/json", "X-Thesarium-Dev": "1" },
         body: JSON.stringify({ page, command, args: args instanceof Uint8Array ? {} : args }),
       });
       const { result, error } = await response.json();
@@ -269,9 +269,9 @@ function browserBridge(endpoint) {
   };
 }
 
-export function klarwertDevWeb() {
+export function thesariumDevWeb() {
   return {
-    name: "klarwert-dev-web",
+    name: "thesarium-dev-web",
     apply: "serve",
     transformIndexHtml: () => [
       { tag: "script", injectTo: "head-prepend", children: `(${browserBridge.toString()})(${JSON.stringify(ENDPOINT)});` },
@@ -279,7 +279,7 @@ export function klarwertDevWeb() {
     configureServer(server) {
       server.middlewares.use(ENDPOINT, (req, res) => {
         // Der eigene Header verhindert, dass fremde Webseiten im selben Browser mitreden.
-        if (req.method !== "POST" || req.headers["x-klarwert-dev"] !== "1") {
+        if (req.method !== "POST" || req.headers["x-thesarium-dev"] !== "1") {
           res.statusCode = 403;
           res.end();
           return;

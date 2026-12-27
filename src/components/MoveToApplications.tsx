@@ -6,7 +6,7 @@ import { errorText } from "@/lib/errors";
 import { showErrorToast } from "@/lib/errorToast";
 import { moveToApplications, mustMoveToApplications } from "@/lib/updater";
 
-/** Fragt auf dem Mac nach, wenn Klarwert direkt aus dem Installationsfenster gestartet wurde. */
+/** Fragt auf dem Mac nach, wenn Thesarium direkt aus dem Installationsfenster gestartet wurde. */
 export function MoveToApplications() {
   const { t } = useTranslation("app");
   const [open, setOpen] = useState(false);

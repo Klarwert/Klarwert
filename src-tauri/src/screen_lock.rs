@@ -1,4 +1,4 @@
-//! Meldet der Oberfläche, wenn das System den Bildschirm sperrt. Mit App-Passwort sperrt sie dann auch Klarwert.
+//! Meldet der Oberfläche, wenn das System den Bildschirm sperrt. Mit App-Passwort sperrt sie dann auch Thesarium.
 //!
 //! Das ist ein Zusatz zur Sperre nach einer Pause (`useAutoLock.ts`). Kommt vom System nichts, zum Beispiel auf einem
 //! schlanken Linux ohne Bildschirmschoner, greift weiterhin die Pause.
@@ -43,7 +43,7 @@ mod system {
         let observer = Observer::alloc().set_ivars(Callback(Box::new(locked)));
         // SAFETY: `init` von NSObject passt zu dieser Klasse.
         let observer: Retained<Observer> = unsafe { msg_send![super(observer), init] };
-        // Ohne „sofort“ hält macOS die Meldung zurück, bis Klarwert wieder im Vordergrund ist, also bis nach dem Entsperren.
+        // Ohne „sofort“ hält macOS die Meldung zurück, bis Thesarium wieder im Vordergrund ist, also bis nach dem Entsperren.
         // SAFETY: Die Methode gibt es oben mit passendem Argument.
         unsafe {
             NSDistributedNotificationCenter::defaultCenter().addObserver_selector_name_object_suspensionBehavior(
@@ -54,7 +54,7 @@ mod system {
                 NSNotificationSuspensionBehavior::DeliverImmediately,
             );
         }
-        // Gilt, solange Klarwert läuft.
+        // Gilt, solange Thesarium läuft.
         std::mem::forget(observer);
     }
 }
@@ -92,14 +92,14 @@ mod system {
     pub fn watch(locked: impl Fn() + Send + 'static) {
         thread::spawn(move || {
             LOCKED.with(|slot| drop(slot.set(Box::new(locked))));
-            let name: Vec<u16> = "KlarwertBildschirmsperre\0".encode_utf16().collect();
+            let name: Vec<u16> = "ThesariumBildschirmsperre\0".encode_utf16().collect();
             // SAFETY: `name` lebt, solange dieser Thread läuft, und `handle` hat die verlangte Form.
             unsafe {
                 let class = WNDCLASSW { lpfnWndProc: Some(handle), lpszClassName: name.as_ptr(), ..std::mem::zeroed() };
                 RegisterClassW(&class);
                 let window = CreateWindowExW(0, name.as_ptr(), null(), 0, 0, 0, 0, 0, HWND_MESSAGE, std::mem::zeroed(), std::mem::zeroed(), null());
                 if window.is_null() || WTSRegisterSessionNotification(window, NOTIFY_FOR_THIS_SESSION) == 0 {
-                    eprintln!("Klarwert erfährt nicht, wann der Bildschirm gesperrt wird");
+                    eprintln!("Thesarium erfährt nicht, wann der Bildschirm gesperrt wird");
                     return;
                 }
                 let mut message: MSG = std::mem::zeroed();
@@ -122,11 +122,11 @@ mod system {
     use zbus::MatchRule;
 
     pub fn watch(locked: impl Fn() + Send + 'static) {
-        // Reißt die Verbindung ab, fängt Klarwert neu an. Ein anderes Programm kann das mit einer einzigen Nachricht auslösen
+        // Reißt die Verbindung ab, fängt Thesarium neu an. Ein anderes Programm kann das mit einer einzigen Nachricht auslösen
         // (RUSTSEC-2026-0724). Ohne Sitzungsbus endet es.
         thread::spawn(move || loop {
             if let Err(e) = Connection::session().and_then(|connection| listen(&connection, &locked)) {
-                eprintln!("Klarwert erfährt nicht, wann der Bildschirm gesperrt wird: {e}");
+                eprintln!("Thesarium erfährt nicht, wann der Bildschirm gesperrt wird: {e}");
                 return;
             }
             thread::sleep(Duration::from_secs(2));

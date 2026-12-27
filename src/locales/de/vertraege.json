@@ -41,12 +41,12 @@
     "deleteConfirm": "Deine Buchungen bleiben erhalten, gehören dann aber zu keinem Vertrag mehr.",
     "deleted": "Vertrag gelöscht",
     "cancelBy": "Kündigen bis (freiwillig)",
-    "cancelByInfo": "Trag den letzten Tag ein, an dem du kündigen kannst. Klarwert erinnert dich ab 30 Tage vorher auf der Übersicht.",
+    "cancelByInfo": "Trag den letzten Tag ein, an dem du kündigen kannst. Thesarium erinnert dich ab 30 Tage vorher auf der Übersicht.",
     "cancelByRemove": "Entfernen",
     "deleteTitle": "„{{name}}“ löschen?",
     "usualAmount": "Üblicher Betrag ({{currency}})",
     "varies": "Betrag schwankt",
-    "variesInfo": "Wie bei Gehalt oder Strom: Klarwert erkennt die Zahlung am Absender, auch wenn sie mal höher oder niedriger ist. Im Vertrag steht der übliche Betrag der letzten Buchungen."
+    "variesInfo": "Wie bei Gehalt oder Strom: Thesarium erkennt die Zahlung am Absender, auch wenn sie mal höher oder niedriger ist. Im Vertrag steht der übliche Betrag der letzten Buchungen."
   },
   "fromTransactions": {
     "title": "Als Vertrag zusammenfassen",
@@ -55,8 +55,8 @@
     "categoryApplied": "Gilt für alle Buchungen dieses Vertrags.",
     "createBtn": "Vertrag anlegen",
     "createdSuccess": "Vertrag angelegt und Buchungen verknüpft",
-    "description_one": "Klarwert hat den Vertrag aus dieser Buchung ausgefüllt. Schau kurz, ob alles stimmt.",
-    "description_other": "Klarwert hat den Vertrag aus {{count}} Buchungen ausgefüllt. Schau kurz, ob alles stimmt.",
+    "description_one": "Thesarium hat den Vertrag aus dieser Buchung ausgefüllt. Schau kurz, ob alles stimmt.",
+    "description_other": "Thesarium hat den Vertrag aus {{count}} Buchungen ausgefüllt. Schau kurz, ob alles stimmt.",
     "others_one": "Eine weitere passende Buchung verknüpfen",
     "others_other": "{{count}} weitere passende Buchungen verknüpfen"
   },
@@ -84,7 +84,7 @@
   "usage_one": "Einmal, am {{date}}",
   "usage_other": "{{count}} Mal, zuletzt {{date}}",
   "empty": {
-    "expenses": "Noch keine laufenden Verträge. Klarwert erkennt sie von selbst, sobald sich gleiche Beträge regelmäßig wiederholen.",
+    "expenses": "Noch keine laufenden Verträge. Thesarium erkennt sie von selbst, sobald sich gleiche Beträge regelmäßig wiederholen.",
     "income": "Noch keine regelmäßigen Einnahmen wie Gehalt, Miete oder Kindergeld erkannt. Über „Vertrag anlegen“ übernimmst du eine aus deinen Buchungen.",
     "irregular": "Keine Zahlungen, die sich ohne festen Rhythmus wiederholen.",
     "archive": "Beendete Verträge landen hier."

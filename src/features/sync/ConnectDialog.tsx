@@ -31,7 +31,7 @@ export function ConnectDialog({ target, onClose }: { target: ConnectTarget; onCl
   const [direct, setDirect] = useState(target.provider === "fints");
   const provider = direct ? "fints" : target.provider;
 
-  // Scalable speichert bei Klarwert keinen Zugang, da gibt es nichts zusätzlich zu schützen.
+  // Scalable speichert bei Thesarium keinen Zugang, da gibt es nichts zusätzlich zu schützen.
   const advice = usePasswordAdvice(!renewing && provider !== "scalable");
 
   const title = provider === "scalable" ? "Scalable Capital" : provider === "comdirect" ? "comdirect" : (target.bankName ?? t("connect.otherBank"));

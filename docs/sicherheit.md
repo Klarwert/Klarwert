@@ -1,10 +1,10 @@
 # Sicherheit im Detail
 
-Für alle, die nachprüfen wollen, wie Klarwert Finanzdaten schützt. Die Kurzfassung steht in [SECURITY.md](../SECURITY.md),
+Für alle, die nachprüfen wollen, wie Thesarium Finanzdaten schützt. Die Kurzfassung steht in [SECURITY.md](../SECURITY.md),
 die Entscheidungen mit ihren verworfenen Wegen in [ADR-010](adr/010-konten-synchronisierung.md),
 [ADR-011](adr/011-verschluesselung.md) und [ADR-013](adr/013-updates-in-der-app.md).
 
-**Was es nicht gibt:** Niemand Unabhängiges hat Klarwert bisher geprüft, und es hat kein Sicherheitszertifikat. Der Quellcode
+**Was es nicht gibt:** Niemand Unabhängiges hat Thesarium bisher geprüft, und es hat kein Sicherheitszertifikat. Der Quellcode
 ist öffentlich, das ermöglicht Prüfungen, ersetzt sie aber nicht.
 
 ## Verschlüsselung
@@ -25,11 +25,11 @@ Journal und Write-Ahead-Log enthalten die Seiten verschlüsselt. Sicherungen ent
 lesbare Zwischendatei.
 
 **Neuer Schlüssel:** Ein neues App-Passwort verpackt dasselbe Geheimnis neu. Wer den Wiederherstellungscode kennt, kommt also auch nach
-einem Passwortwechsel an deine Daten. Dagegen hilft Einstellungen → Sicherheit → Wiederherstellungscode → „Erneuern“ (seit 0.2.4): Klarwert
+einem Passwortwechsel an deine Daten. Dagegen hilft Einstellungen → Sicherheit → Wiederherstellungscode → „Erneuern“ (seit 0.2.4): Thesarium
 erzeugt ein neues Geheimnis und verschlüsselt Datenbank, Zugangsdaten und alle erreichbaren Sicherungen damit neu. Das neue liegt
 zuerst bereit, lesbar nur mit dem alten. Fällt dabei der Strom aus, bringt der nächste Start den Wechsel zu Ende. Der alte Code
-öffnet danach nur noch Kopien, die Klarwert nicht erreicht hat: einen Stick, der gerade nicht steckte, ältere Fassungen in der Cloud
-oder in Time Machine. Wie viele eigene Sicherungen sich nicht umstellen ließen, sagt Klarwert.
+öffnet danach nur noch Kopien, die Thesarium nicht erreicht hat: einen Stick, der gerade nicht steckte, ältere Fassungen in der Cloud
+oder in Time Machine. Wie viele eigene Sicherungen sich nicht umstellen ließen, sagt Thesarium.
 
 ## Wo der Schlüssel liegt
 
@@ -38,24 +38,24 @@ oder in Time Machine. Wie viele eigene Sicherungen sich nicht umstellen ließen,
 | macOS | Schlüsselbund „Anmeldung“, angelegt über `/usr/bin/security` | Programme desselben Benutzers. Ohne Zertifikat von Apple geht es nicht enger, siehe ADR-011 |
 | Windows | Anmeldeinformationsverwaltung | Programme desselben Benutzers |
 | Linux | Secret Service (GNOME-Schlüsselbund, KWallet) | Programme desselben Benutzers, solange der Schlüsselbund offen ist |
-| Linux ohne Schlüsselbund | offen in `schutz.json`, Rechte `0600` | wer die Dateien dieses Benutzers lesen kann. Klarwert warnt sichtbar und empfiehlt ein App-Passwort |
+| Linux ohne Schlüsselbund | offen in `schutz.json`, Rechte `0600` | wer die Dateien dieses Benutzers lesen kann. Thesarium warnt sichtbar und empfiehlt ein App-Passwort |
 
 **Mit App-Passwort** liegt das Geheimnis nur noch damit verpackt in `schutz.json`, der Eintrag im Schlüsselbund verschwindet.
 
 - **Warum PBKDF2 und nicht Argon2id?** Die 600.000 Runden entsprechen der Empfehlung von OWASP für PBKDF2-HMAC-SHA256. Argon2id
   bremst Angriffe mit Grafikkarten besser, bräuchte aber eine weitere Bibliothek. Dasselbe Verfahren bringt die Webansicht für
   den Export schon mit. Ein langes Passwort hilft mehr als der Wechsel des Verfahrens.
-- **Warum keine Sperre nach Fehlversuchen?** Wer angreift, kopiert die Datei und probiert außerhalb von Klarwert. Eine Sperre in der
+- **Warum keine Sperre nach Fehlversuchen?** Wer angreift, kopiert die Datei und probiert außerhalb von Thesarium. Eine Sperre in der
   App hielte nur den Besitzer auf. Jeder Versuch kostet durch die Runden ohnehin spürbar Zeit.
 - **Wann wird gesperrt?** Bei jedem Start, nach einer Pause deiner Wahl, mit Cmd+L oder Strg+L und seit 0.2.4 zusammen mit dem Bildschirm.
-  Das meldet macOS und Windows zuverlässig. Unter Linux hängt es von der Oberfläche ab: Klarwert hört auf das übliche Signal
+  Das meldet macOS und Windows zuverlässig. Unter Linux hängt es von der Oberfläche ab: Thesarium hört auf das übliche Signal
   `ActiveChanged` von GNOME, KDE und anderen.
-- Vor der ersten Bank fragt Klarwert einmal, ob du ein App-Passwort festlegen willst.
-- Klarwert verlangt mindestens acht Zeichen und lehnt ab, was sofort zu erraten ist, etwa `Passwort1` oder `12345678`.
+- Vor der ersten Bank fragt Thesarium einmal, ob du ein App-Passwort festlegen willst.
+- Thesarium verlangt mindestens acht Zeichen und lehnt ab, was sofort zu erraten ist, etwa `Passwort1` oder `12345678`.
 
 ## Arbeitsspeicher
 
-Solange Klarwert offen ist, liegen Schlüssel und angezeigte Buchungen im Arbeitsspeicher. Anders geht es nicht.
+Solange Thesarium offen ist, liegen Schlüssel und angezeigte Buchungen im Arbeitsspeicher. Anders geht es nicht.
 
 - Beim Sperren schließt der native Teil die Datenbank, vergisst offene Anmeldungen bei Banken und überschreibt das Geheimnis. Die
   Oberfläche lädt neu und beginnt leer.
@@ -63,10 +63,10 @@ Solange Klarwert offen ist, liegen Schlüssel und angezeigte Buchungen im Arbeit
   Bibliotheken für die verschlüsselte Anfrage anlegen, erreicht er nicht.
 - Die Oberfläche läuft in einer Webansicht. Was dort stand, etwa die Eingabe der PIN, lässt sich nicht gezielt überschreiben.
   Es verschwindet, wenn das System den Speicher neu vergibt.
-- Unter macOS und Linux verbietet Klarwert Speicherabbilder nach einem Absturz (`RLIMIT_CORE`). Die kurzen Absturzberichte von macOS und
+- Unter macOS und Linux verbietet Thesarium Speicherabbilder nach einem Absturz (`RLIMIT_CORE`). Die kurzen Absturzberichte von macOS und
   Windows entstehen weiterhin.
-- Klarwert schreibt keine Protokolldatei. Den letzten Fehler einer Bankverbindung merkt es sich in der verschlüsselten Datenbank.
-- **Fehlermeldungen:** Aus der Fehlerantwort einer Bank übernimmt Klarwert nur Statuscode und Fehlerkennung, nie den Text. Er kann Name,
+- Thesarium schreibt keine Protokolldatei. Den letzten Fehler einer Bankverbindung merkt es sich in der verschlüsselten Datenbank.
+- **Fehlermeldungen:** Aus der Fehlerantwort einer Bank übernimmt Thesarium nur Statuscode und Fehlerkennung, nie den Text. Er kann Name,
   IBAN oder Kontonummer enthalten. „Fehler melden“ öffnet ein öffentliches Formular auf GitHub. Sieht der Text eines Absturzes nach
   Kontodaten aus, steht dort nur die Art des Fehlers. Abschicken musst du selbst.
 
@@ -75,11 +75,11 @@ Solange Klarwert offen ist, liegen Schlüssel und angezeigte Buchungen im Arbeit
 - Täglich und vor jedem Update, verschlüsselt wie die Datenbank, ohne Zugangsdaten zu Banken. Scheitert die Sicherung vor einem Update,
   läuft es trotzdem, denn oft ist es gerade die Hilfe. Baut die neue Version die Datenbank um, legt sie vorher noch eine an, und
   ohne die geht es nicht weiter.
-- **Jede neue Sicherung liest Klarwert danach vollständig** und prüft dabei die Prüfsumme jeder Seite und den Aufbau der Datenbank.
+- **Jede neue Sicherung liest Thesarium danach vollständig** und prüft dabei die Prüfsumme jeder Seite und den Aufbau der Datenbank.
   Das gilt auch für die zweite Kopie im eigenen Ordner.
-- Erst nach bestandener Prüfung räumt Klarwert ältere Sicherungen auf. Eine beschädigte Datenbank verdrängt also keine guten Kopien.
+- Erst nach bestandener Prüfung räumt Thesarium ältere Sicherungen auf. Eine beschädigte Datenbank verdrängt also keine guten Kopien.
 - Einstellungen → Sicherheit prüft die Datenbank und die neuesten Kopien bei jedem Öffnen der Seite noch einmal.
-- Vor dem Zurückholen legt Klarwert eine Sicherung des jetzigen Stands an.
+- Vor dem Zurückholen legt Thesarium eine Sicherung des jetzigen Stands an.
 - Liegt der eigene Ordner in einer Cloud, lädt sie die verschlüsselte Datei hoch. Der Anbieter sieht Größe und Zeitpunkt, nicht den
   Inhalt.
 
@@ -94,7 +94,7 @@ Alles ist ab Werk aus. Diese Liste ist vollständig, ein Test vergleicht sie mit
 | `query2.finance.yahoo.com` | Kurse, Dividenden, Splits, Branche | Kürzel oder ISIN des Wertpapiers, Zeitraum | Kurse |
 | `data.alpaca.markets` | Kurse, wenn du Alpaca wählst | Kürzel, dein Alpaca-Schlüssel | Kurse |
 | `api.openfigi.com` | Kürzel finden, die Yahoo nicht kennt | ISIN oder WKN | Kürzel |
-| `github.com` | neue Versionen von Klarwert | nichts über dich | Versionsnummer, Programm |
+| `github.com` | neue Versionen von Thesarium | nichts über dich | Versionsnummer, Programm |
 | `raw.githubusercontent.com` | Händlerliste und Bankformate | nichts über dich | Listen |
 
 Jeder dieser Dienste sieht außerdem deine IP-Adresse und den Zeitpunkt.
@@ -103,7 +103,7 @@ Jeder dieser Dienste sieht außerdem deine IP-Adresse und den Zeitpunkt.
   Überweisungen und Orders stehen nicht darin. Umleitungen folgt er nicht, Antworten über 20 MB verwirft er.
 - **Nur verschlüsselt:** `https` auf dem üblichen Port, Zertifikate prüft das System (`rustls` mit den Stammzertifikaten des Systems).
 - **Geprüfte Antworten:** Jede Antwort muss zum erwarteten Aufbau passen, sonst bricht der Abruf ab und nichts wird gespeichert.
-- **Im Browser öffnen** darf die Oberfläche seit 0.2.4 nur einzeln aufgeführte Seiten, etwa die von Klarwert auf GitHub. Bisher war jede
+- **Im Browser öffnen** darf die Oberfläche seit 0.2.4 nur einzeln aufgeführte Seiten, etwa die von Thesarium auf GitHub. Bisher war jede
   Adresse mit `https` erlaubt. Die Liste steht in `src-tauri/capabilities/default.json`.
 - **Händlerliste und Bankformate** haben keine eigene Unterschrift. Der Schlüssel dafür läge im selben Repository wie die Listen und hielte
   niemanden auf, der dort hineinkommt. Stattdessen sind sie nur Daten: Jede Zeile muss zum erwarteten Aufbau passen, nichts davon wird
@@ -112,38 +112,38 @@ Jeder dieser Dienste sieht außerdem deine IP-Adresse und den Zeitpunkt.
 
 ### Enable Banking
 
-Klarwert nutzt deinen eigenen Zugang bei Enable Banking. Den privaten Schlüssel dazu erzeugst du dort im Browser, er liegt
+Thesarium nutzt deinen eigenen Zugang bei Enable Banking. Den privaten Schlüssel dazu erzeugst du dort im Browser, er liegt
 verschlüsselt auf deinem Gerät. Jede Anfrage unterschreibt der native Teil mit einem Token, das 15 Minuten gilt. Enable Banking
 erlaubt bis zu 24 Stunden. Die Freigabe umfasst Kontostände und Buchungen und läuft nach der Frist der Bank ab, meist nach 180 Tagen.
 Seit 0.2.4 kannst du auch 30 oder 90 Tage wählen.
 
 **Anmeldung (seit 0.2.4):** Die Seite öffnet sich in deinem Browser. Dort siehst du die Adresse, und dein Passwortmanager füllt nur auf der
 echten Seite aus. Der native Teil öffnet dafür nur Adressen von `enablebanking.com`. Zurück kommt der Code über die letzte Adresse, die du
-in Klarwert einfügst. Er gilt einmal und nur zu dieser Anmeldung. Von selbst zurückspringen kann der Browser nicht: Dafür bräuchte es
-einen Server oder ein Zertifikat für dein eigenes Gerät. Das Fenster in Klarwert gibt es weiter, falls der Browser nicht klappt.
+in Thesarium einfügst. Er gilt einmal und nur zu dieser Anmeldung. Von selbst zurückspringen kann der Browser nicht: Dafür bräuchte es
+einen Server oder ein Zertifikat für dein eigenes Gerät. Das Fenster in Thesarium gibt es weiter, falls der Browser nicht klappt.
 
-**Schlüsseldatei:** Nach dem Einrichten liegt der Schlüssel noch lesbar im Ordner „Downloads“. Klarwert bietet an, ihn in den Papierkorb zu
+**Schlüsseldatei:** Nach dem Einrichten liegt der Schlüssel noch lesbar im Ordner „Downloads“. Thesarium bietet an, ihn in den Papierkorb zu
 legen. Der native Teil merkt sich dafür die Datei aus dem Dialog des Systems, eine andere kann die Oberfläche nicht nennen.
 
 „Trennen“ löscht die Sitzung bei Enable Banking, das die Freigabe bei der Bank beendet, sofern die Bank das unterstützt. Klappt das
-nicht, etwa ohne Internet, sagt Klarwert es. Dann gilt die Freigabe bis zum Enddatum, und du beendest sie auf
+nicht, etwa ohne Internet, sagt Thesarium es. Dann gilt die Freigabe bis zum Enddatum, und du beendest sie auf
 <https://enablebanking.com/data-sharing-consents/>.
 
 ### comdirect
 
-comdirect kennt keinen reinen Lesezugang. Dass Klarwert nichts überweisen oder handeln kann, stellt allein die Adressliste sicher. Der Test
+comdirect kennt keinen reinen Lesezugang. Dass Thesarium nichts überweisen oder handeln kann, stellt allein die Adressliste sicher. Der Test
 `verbietet_orders_und_ueberweisungen` prüft das. Gespeichert werden Zugangsnummer und API-Daten, verschlüsselt. PIN und TAN bleiben
-nur bis zum Ende der Anmeldung im Speicher. Nach jedem Abruf meldet Klarwert sich ab. Nach drei unbestätigten TANs fordert es keine
+nur bis zum Ende der Anmeldung im Speicher. Nach jedem Abruf meldet Thesarium sich ab. Nach drei unbestätigten TANs fordert es keine
 weitere an, damit comdirect den Zugang nicht sperrt.
 
 ### Scalable Capital
 
-Klarwert ruft das Programm `sc` von Scalable auf und kennt nur fünf Lesebefehle (`scalable.rs`). Die Oberfläche nennt nur den Namen des
+Thesarium ruft das Programm `sc` von Scalable auf und kennt nur fünf Lesebefehle (`scalable.rs`). Die Oberfläche nennt nur den Namen des
 Befehls. Freie Eingaben gibt es nicht, und eine Seitenmarke mit unerlaubten Zeichen lehnt der native Teil ab. Nach 60 Sekunden oder 20 MB
 Ausgabe bricht er ab. Zahlen und Texte in der Antwort werden geprüft wie bei jeder Bank.
 
-Klarwert sucht `sc` an den üblichen Orten und zeigt dir den Pfad. Aufgerufen wird das Programm erst, wenn du es einmal bestätigt hast. Taucht
-es später an einem anderen Ort auf, fragt Klarwert neu. Die Unterschrift des Programms prüft es nicht: Wer die Datei am selben Ort
+Thesarium sucht `sc` an den üblichen Orten und zeigt dir den Pfad. Aufgerufen wird das Programm erst, wenn du es einmal bestätigt hast. Taucht
+es später an einem anderen Ort auf, fragt Thesarium neu. Die Unterschrift des Programms prüft es nicht: Wer die Datei am selben Ort
 austauschen kann, hat bereits deine Rechte. Angemeldet ist `sc` selbst, mit allen Rechten, die du dort erteilst. Laut seinem
 Quelltext (Version 1.5.1) spricht es mit `de.scalable.capital` und `secure.scalable.capital` und fragt nach dem Anmelden bei
 `api.github.com` nach neuen Versionen.
@@ -155,8 +155,8 @@ Der direkte Weg zur Bank ist vorbereitet, aber abgeschaltet, siehe [ADR-012](adr
 ## Dateien von außen
 
 - **Import:** höchstens 20 MB, Excel-Dateien entpackt höchstens 150 MB und fünf Millionen Zellen. Makros, Formeln und Verknüpfungen führt
-  Klarwert nicht aus, es liest nur Werte. Alles landet über gebundene Parameter in der Datenbank und als Text in der Oberfläche.
-- **Importordner:** Von selbst liest Klarwert eine Datei nur ein, wenn sie die IBAN eines deiner Konten nennt oder Buchungen, die dort schon
+  Thesarium nicht aus, es liest nur Werte. Alles landet über gebundene Parameter in der Datenbank und als Text in der Oberfläche.
+- **Importordner:** Von selbst liest Thesarium eine Datei nur ein, wenn sie die IBAN eines deiner Konten nennt oder Buchungen, die dort schon
   stehen. Sonst fragt es nach. Gleiche Spalten genügen nicht: Im Ordner „Downloads“ kann auch liegen, was jemand anderes gemacht hat.
 - **Export als Tabelle:** Die Dateien sind lesbar, deshalb wählst du den Ordner selbst. Beginnt ein Text wie eine Formel, steht ein Hochkomma davor. Excel rechnet dann nicht damit.
 - **Sicherung aus einer Datei:** Nur bekannte Tabellen und Spalten, geprüfter Aufbau, keine Fassung aus einer neueren App.
@@ -181,11 +181,11 @@ Der direkte Weg zur Bank ist vorbereitet, aber abgeschaltet, siehe [ADR-012](adr
 | Befehle an `sc` untergeschoben | abgelehnt | `kennt_nur_lesebefehle`, `seitenmarken_koennen_keine_parameter_einschleusen` |
 | Endlose Antwort oder Ausgabe | Abbruch | `eine_endlose_ausgabe_fuellt_den_speicher_nicht` |
 | Zip-Bombe oder riesige Tabelle | abgelehnt | `workbookLimits.test.ts` |
-| Fremde Datei mit bekannten Spalten im Importordner | Klarwert fragt nach | `autoImport.integration.test.ts` |
+| Fremde Datei mit bekannten Spalten im Importordner | Thesarium fragt nach | `autoImport.integration.test.ts` |
 | Name oder IBAN in der Fehlerantwort einer Bank | steht weder in der Meldung noch im Bericht | `providers.test.ts`, `ErrorBoundary.test.tsx` |
 | Formeln in Buchungstexten | stehen im Export als Text | `backup.csv.test.ts` |
 | Befehle in Spaltennamen einer Sicherung | werden nicht ausgeführt | `backup.safety.test.ts` |
-| Bank nicht erreichbar beim Trennen | getrennt, Klarwert nennt die offene Freigabe | `security.integration.test.ts` |
+| Bank nicht erreichbar beim Trennen | getrennt, Thesarium nennt die offene Freigabe | `security.integration.test.ts` |
 | Gefälschtes oder älteres Update | nicht installiert | Unterschrift und Version prüft das Update-Modul von Tauri, `scripts/update-manifest.mjs` prüft jedes Release vor dem Veröffentlichen |
 | Übernommenes npm-Paket will ein Update unterschreiben | kommt nicht an den Schlüssel | `minisign.test.ts` prüft den Release-Ablauf |
 
@@ -195,7 +195,7 @@ Der direkte Weg zur Bank ist vorbereitet, aber abgeschaltet, siehe [ADR-012](adr
   und mit welchem Ablauf eine Datei entstanden ist:
 
   ```bash
-  gh attestation verify Klarwert_0.2.4_universal.dmg --repo Klarwert/Klarwert
+  gh attestation verify Thesarium_0.2.4_universal.dmg --repo Thesarium/Thesarium
   ```
 
 - **Der Schlüssel für Updates** ist vom Bauen getrennt. Der Job, in dem npm-Pakete laufen, darf nur lesen und kennt kein Geheimnis. Der Job zum
@@ -203,10 +203,10 @@ Der direkte Weg zur Bank ist vorbereitet, aber abgeschaltet, siehe [ADR-012](adr
   verändern, was gebaut wird. Aber nur für dieses eine Release, nicht für beliebige Updates.
 - **Erst prüfen, dann veröffentlichen:** Genau die unterschriebenen Dateien installiert und startet der Ablauf unter Windows und sechs
   Linux-Systemen. Öffentlich werden sie erst danach, alle in einem Schritt.
-- Bitgenau nachbauen lässt sich Klarwert nicht: Installationspakete enthalten Zeitstempel, und die Werkzeuge auf GitHub ändern sich.
+- Bitgenau nachbauen lässt sich Thesarium nicht: Installationspakete enthalten Zeitstempel, und die Werkzeuge auf GitHub ändern sich.
 - Jedem Release liegt eine Stückliste (`bom.json`) mit allen npm- und Rust-Paketen samt Lizenzen bei.
 - Jeder Push läuft durch `npm audit`, `npm run check-rust`, `npm run check-licenses`, CodeQL und die Tests auf allen drei Systemen.
-- Apple und Microsoft haben die Installationsdateien nicht beglaubigt. Das kostet Geld, Klarwert nimmt keins ein.
+- Apple und Microsoft haben die Installationsdateien nicht beglaubigt. Das kostet Geld, Thesarium nimmt keins ein.
 
 ## Löschen
 

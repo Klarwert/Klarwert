@@ -29,7 +29,7 @@ const SYNC: &str = "sync";
 /// Zugang zum Kursanbieter Alpaca
 const ALPACA: [&str; 2] = ["alpaca_api_key", "alpaca_api_secret"];
 /// Einträge im Schlüsselbund aus früheren Versionen
-const OLD_ENTRIES: [&str; 4] = [ALPACA[0], ALPACA[1], "sync-vault", "database-key"];
+pub(crate) const OLD_ENTRIES: [&str; 4] = [ALPACA[0], ALPACA[1], "sync-vault", "database-key"];
 
 type Entries = BTreeMap<String, String>;
 
@@ -269,7 +269,7 @@ pub fn set_fints_access(webview: &tauri::Webview, connection: String, access: Op
     })
 }
 
-/// Der Zugang zum Kursanbieter bleibt. Ist Klarwert gesperrt, geht nur alles zusammen.
+/// Der Zugang zum Kursanbieter bleibt. Ist Thesarium gesperrt, geht nur alles zusammen.
 #[tauri::command(async)]
 pub fn vault_delete(webview: tauri::Webview) -> Result<(), String> {
     auth::forget(None);

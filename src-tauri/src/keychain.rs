@@ -24,6 +24,15 @@ pub fn read(name: &str) -> Result<Option<String>, String> {
     system::read(service()?, name)
 }
 
+/// Aus dem Eintrag einer anderen Kennung, nur für den Umzug
+pub fn read_from(service: &str, name: &str) -> Result<Option<String>, String> {
+    system::read(service, name)
+}
+
+pub fn remove_from(service: &str, name: &str) -> Result<(), String> {
+    system::remove(service, name)
+}
+
 pub fn write(name: &str, value: &str) -> Result<(), String> {
     system::write(service()?, name, value)
 }
@@ -54,7 +63,7 @@ mod system {
     }
 
     pub fn is_missing() -> bool {
-        matches!(Entry::new("klarwert", "test"), Err(Error::NoDefaultStore))
+        matches!(Entry::new("thesarium", "test"), Err(Error::NoDefaultStore))
     }
 
     pub fn write(service: &str, name: &str, value: &str) -> Result<(), String> {
@@ -117,7 +126,7 @@ mod system {
             .stderr(Stdio::piped())
             .spawn()
             .map_err(|e| e.to_string())?;
-        let line = format!("add-generic-password -U -s {service} -a {name} -l Klarwert -w {value}\n");
+        let line = format!("add-generic-password -U -s {service} -a {name} -l Thesarium -w {value}\n");
         tool.stdin.take().ok_or("Der Schlüsselbund antwortet nicht")?.write_all(line.as_bytes()).map_err(|e| e.to_string())?;
         let output = tool.wait_with_output().map_err(|e| e.to_string())?;
         // Im Eingabemodus meldet das Werkzeug Fehler nur als Text.

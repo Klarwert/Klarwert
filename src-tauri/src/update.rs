@@ -1,4 +1,4 @@
-//! Klarwert aktualisieren und in den Ordner „Programme“ legen.
+//! Thesarium aktualisieren und in den Ordner „Programme“ legen.
 //!
 //! Installiert wird nur, was mit dem Schlüssel des Projekts unterschrieben ist. Der öffentliche Teil steht
 //! wie die Adresse in `tauri.conf.json`. Die Oberfläche kann beides nicht ändern, sie sagt nur „suchen“,
@@ -21,7 +21,7 @@ fn text(error: impl ToString) -> String {
     error.to_string()
 }
 
-/// Nummer der neuen Version. `None`: Klarwert ist aktuell.
+/// Nummer der neuen Version. `None`: Thesarium ist aktuell.
 #[tauri::command]
 pub async fn update_check(app: AppHandle, webview: tauri::Webview, found: State<'_, Found>) -> Result<Option<String>, String> {
     ensure_main_window(&webview)?;
@@ -29,7 +29,7 @@ pub async fn update_check(app: AppHandle, webview: tauri::Webview, found: State<
         .updater_builder()
         .configure_client(|client| client.connect_timeout(Duration::from_secs(15)).read_timeout(Duration::from_secs(60)))
         // Windows: Sonst verschwände das Fenster schon vor dem Start des Installationsprogramms. Blockiert das ein
-        // Virenscanner, liefe Klarwert unsichtbar weiter, und niemand sähe die Meldung.
+        // Virenscanner, liefe Thesarium unsichtbar weiter, und niemand sähe die Meldung.
         .on_before_exit(|| {})
         .build()
         .map_err(text)?;
@@ -44,7 +44,7 @@ pub async fn update_check(app: AppHandle, webview: tauri::Webview, found: State<
 pub async fn update_download(webview: tauri::Webview, found: State<'_, Found>, progress: Channel<u64>) -> Result<(), String> {
     ensure_main_window(&webview)?;
     if applications::must_move() {
-        return Err("Leg Klarwert zuerst in den Ordner „Programme“. Vom Installationsfenster aus kann es sich nicht aktualisieren.".to_string());
+        return Err("Leg Thesarium zuerst in den Ordner „Programme“. Vom Installationsfenster aus kann es sich nicht aktualisieren.".to_string());
     }
     let update = found.0.lock().map_err(text)?.as_ref().map(|(update, _)| update.clone());
     let update = update.ok_or("Bitte such zuerst nach einer neuen Version")?;
@@ -67,7 +67,7 @@ pub async fn update_download(webview: tauri::Webview, found: State<'_, Found>, p
     Ok(())
 }
 
-/// Ersetzt Klarwert durch die geladene Version und startet neu. Unter Windows erledigt beides das
+/// Ersetzt Thesarium durch die geladene Version und startet neu. Unter Windows erledigt beides das
 /// Installationsprogramm.
 #[tauri::command]
 pub async fn update_install(app: AppHandle, webview: tauri::Webview, found: State<'_, Found>) -> Result<(), String> {
@@ -85,14 +85,14 @@ pub async fn update_install(app: AppHandle, webview: tauri::Webview, found: Stat
     applications::restart(&app)
 }
 
-/// Läuft Klarwert noch vom Installationsfenster (macOS)?
+/// Läuft Thesarium noch vom Installationsfenster (macOS)?
 #[tauri::command]
 pub fn must_move_to_applications(webview: tauri::Webview) -> Result<bool, String> {
     ensure_main_window(&webview)?;
     Ok(applications::must_move())
 }
 
-/// Legt Klarwert in „Programme“, startet es von dort und wirft das Installationsfenster aus.
+/// Legt Thesarium in „Programme“, startet es von dort und wirft das Installationsfenster aus.
 #[tauri::command]
 pub async fn move_to_applications(app: AppHandle, webview: tauri::Webview) -> Result<(), String> {
     ensure_main_window(&webview)?;
@@ -103,9 +103,19 @@ pub async fn move_to_applications(app: AppHandle, webview: tauri::Webview) -> Re
     Ok(())
 }
 
+/// Gibt dem Programm nach dem Update seinen neuen Namen. `true`: Es startet gleich von dort neu.
+pub fn take_new_name() -> bool {
+    applications::take_new_name()
+}
+
 #[cfg(not(target_os = "macos"))]
 mod applications {
     use tauri::AppHandle;
+
+    /// Unter Windows und Linux übernimmt das die Installation.
+    pub fn take_new_name() -> bool {
+        false
+    }
 
     pub fn must_move() -> bool {
         false
@@ -133,6 +143,7 @@ mod applications {
     use tauri::AppHandle;
 
     use crate::removal::bundle_of;
+    use crate::umzug::OLD_BUNDLE;
 
     const FOLDER: &str = "/Applications";
 
@@ -172,15 +183,29 @@ mod applications {
         own_bundle().is_some_and(|bundle| read_only_source(&bundle).is_some())
     }
 
+    /// Ein Update ersetzt nur den Inhalt. Im Finder und im Dock hieße das Programm sonst weiter wie früher.
+    pub fn take_new_name() -> bool {
+        let Some((old, new)) = own_bundle().and_then(|bundle| renamed(&bundle).map(|new| (bundle, new))) else {
+            return false;
+        };
+        fs::rename(&old, &new).is_ok() && start_after_exit(&new, None).is_ok()
+    }
+
+    /// `None`: Es heißt schon richtig, oder unter dem neuen Namen liegt schon etwas.
+    pub(super) fn renamed(bundle: &Path) -> Option<PathBuf> {
+        let new = bundle.with_file_name("Thesarium.app");
+        (bundle.ends_with(OLD_BUNDLE) && fs::symlink_metadata(&new).is_err()).then_some(new)
+    }
+
     pub fn restart(app: &AppHandle) -> Result<(), String> {
-        start_after_exit(&own_bundle().ok_or("Klarwert findet sich selbst nicht")?, None)?;
+        start_after_exit(&own_bundle().ok_or("Thesarium findet sich selbst nicht")?, None)?;
         app.exit(0);
         Ok(())
     }
 
     pub fn move_there(app: &AppHandle) -> Result<(), String> {
-        let bundle = own_bundle().ok_or("Klarwert findet sich selbst nicht")?;
-        let source = read_only_source(&bundle).ok_or("Klarwert liegt schon an einem festen Ort")?;
+        let bundle = own_bundle().ok_or("Thesarium findet sich selbst nicht")?;
+        let source = read_only_source(&bundle).ok_or("Thesarium liegt schon an einem festen Ort")?;
         let target = Path::new(FOLDER).join(bundle.file_name().unwrap_or_default());
         // Ein altes Installationsfenster darf keine neuere Version ersetzen. Dieselbe schon: Wer sie von Hand kopiert
         // hat, müsste sie sonst noch einmal in macOS freigeben.
@@ -225,7 +250,7 @@ mod applications {
 
     fn start_after_exit(bundle: &Path, eject: Option<&Path>) -> Result<(), String> {
         Command::new("/bin/sh")
-            .args(["-c", START_AFTER_EXIT, "klarwert", &std::process::id().to_string()])
+            .args(["-c", START_AFTER_EXIT, "thesarium", &std::process::id().to_string()])
             .arg(bundle)
             .arg(eject.unwrap_or(Path::new("")))
             .stdin(Stdio::null())
@@ -242,7 +267,8 @@ mod tests {
     use std::fs;
     use std::path::Path;
 
-    use super::applications::{read_only_source, replace, volume_of};
+    use super::applications::{read_only_source, renamed, replace, volume_of};
+    use crate::umzug::OLD_BUNDLE;
     use crate::test_folder::TestFolder;
 
     #[test]
@@ -252,14 +278,25 @@ mod tests {
         // Die Systemprogramme liegen auf einem schreibgeschützten Teil der Platte.
         let system = Path::new("/System/Applications/Calculator.app");
         assert_eq!(read_only_source(system).as_deref(), Some(system));
-        assert_eq!(volume_of(Path::new("/Volumes/Klarwert 1/Klarwert.app")), Some(Path::new("/Volumes/Klarwert 1")));
-        assert_eq!(volume_of(Path::new("/Users/ich/Downloads/Klarwert.app")), None);
+        assert_eq!(volume_of(Path::new("/Volumes/Thesarium 1/Thesarium.app")), Some(Path::new("/Volumes/Thesarium 1")));
+        assert_eq!(volume_of(Path::new("/Users/ich/Downloads/Thesarium.app")), None);
+    }
+
+    #[test]
+    fn gibt_dem_programm_nur_einmal_seinen_neuen_namen() {
+        let folder = TestFolder::new();
+        let (old, new) = (folder.path().join(OLD_BUNDLE), folder.path().join("Thesarium.app"));
+        assert_eq!(renamed(&old), Some(new.clone()));
+        assert_eq!(renamed(&new), None);
+        assert_eq!(renamed(&folder.path().join(format!("Mein {OLD_BUNDLE}"))), None);
+        fs::create_dir(&new).unwrap();
+        assert_eq!(renamed(&old), None);
     }
 
     #[test]
     fn ersetzt_das_programm_und_laesst_nichts_liegen() {
         let folder = TestFolder::new();
-        let (source, target) = (folder.path().join("neu/Klarwert.app"), folder.path().join("Klarwert.app"));
+        let (source, target) = (folder.path().join("neu/Thesarium.app"), folder.path().join("Thesarium.app"));
         for (bundle, content) in [(&source, "neu"), (&target, "alt")] {
             fs::create_dir_all(bundle.join("Contents")).unwrap();
             fs::write(bundle.join("Contents/Info.plist"), content).unwrap();

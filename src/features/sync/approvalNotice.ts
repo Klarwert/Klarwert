@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import i18n from "@/i18n";
 import { ENABLE_BANKING_CONSENTS_URL } from "@/lib/sync/providers/enableBanking";
 
-/** Freigaben dieser Banken ließen sich nicht beenden. Der Hinweis bleibt stehen, denn von Klarwert aus geht es jetzt nicht mehr. */
+/** Freigaben dieser Banken ließen sich nicht beenden. Der Hinweis bleibt stehen, denn von Thesarium aus geht es jetzt nicht mehr. */
 export function showApprovalNotice(names: string[]): void {
   toast.warning(i18n.t("sync:approval.left", { names: names.join(", ") }), {
     id: "approval-left",

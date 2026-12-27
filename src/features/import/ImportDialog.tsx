@@ -23,7 +23,7 @@ import { useUiStore } from "@/stores/uiStore";
 import { useFileImport } from "./useFileImport";
 
 const HISTORY_LENGTH = 12;
-const WATCH_OPTIONS = ["off", "downloads", "klarwert"] as const;
+const WATCH_OPTIONS = ["off", "downloads", "own"] as const;
 
 /** Diese lassen sich mit wenigen Klicks verbinden. Alle anderen stehen in der Auswahl dahinter. */
 const QUICK_PROVIDERS = PROVIDERS.filter((p) => p.connect && p.popular);
@@ -113,7 +113,7 @@ export function ImportDialog() {
   );
 }
 
-/** Welchen Ordner Klarwert im Blick behält. */
+/** Welchen Ordner Thesarium im Blick behält. */
 export function WatchSetting() {
   const { t } = useTranslation("app");
   const { scanInBackground } = useFileImport();
@@ -121,7 +121,7 @@ export function WatchSetting() {
 
   async function choose(value: (typeof WATCH_OPTIONS)[number]) {
     try {
-      if (value === "klarwert") await ensureImportFolder();
+      if (value === "own") await ensureImportFolder();
       await setSetting("import_watch", value);
       await refetch();
       await scanInBackground();
@@ -143,7 +143,7 @@ export function WatchSetting() {
           options={WATCH_OPTIONS.map((value) => ({ value, label: t(`import.auto.folders.${value}`) }))}
           onChange={(value) => void choose(value)}
         />
-        {watch === "klarwert" && (
+        {watch === "own" && (
           <Button variant="ghost" size="sm" onClick={() => void ensureImportFolder().then(openPath).catch((e: unknown) => showErrorToast(e instanceof Error ? e : String(e)))}>
             <FolderOpen />
             {t("import.auto.openFolder")}

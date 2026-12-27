@@ -19,7 +19,7 @@ export interface TradeRepublicExport {
   cashTotalCents: number;
   firstDate: string | null;
   lastDate: string | null;
-  /** Vorgänge, die Klarwert nicht sicher zuordnen kann, mit Anzahl */
+  /** Vorgänge, die Thesarium nicht sicher zuordnen kann, mit Anzahl */
   unknown: { label: string; count: number }[];
 }
 

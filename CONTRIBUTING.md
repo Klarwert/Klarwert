@@ -1,13 +1,13 @@
-# Mitmachen bei Klarwert
+# Mitmachen bei Thesarium
 
 Schön, dass du helfen willst! Such dir aus, was zu dir passt.
 
 | Ich möchte … | So geht es | Dauer |
 |---|---|---|
-| einen **Fehler** melden | In der App: **Feedback** unten links, oder [im Browser](https://github.com/Klarwert/Klarwert/issues/new?template=bug_report.yml) | 2 Minuten |
-| eine **Idee** vorschlagen | In der App: **Feedback**, oder [im Browser](https://github.com/Klarwert/Klarwert/issues/new?template=feature_request.yml) | 2 Minuten |
-| **Händler** vorschlagen, die Klarwert nicht kennt | In der App: **Feedback → Händler**. Teilt nur Namen und Kategorie | 1 Minute |
-| eine neue **Bank** ergänzen | In der App: **Feedback → Bank**. Klarwert liest eine Datei von dir, teilt aber nur ihren Aufbau | 2 Minuten |
+| einen **Fehler** melden | In der App: **Feedback** unten links, oder [im Browser](https://github.com/Thesarium/Thesarium/issues/new?template=bug_report.yml) | 2 Minuten |
+| eine **Idee** vorschlagen | In der App: **Feedback**, oder [im Browser](https://github.com/Thesarium/Thesarium/issues/new?template=feature_request.yml) | 2 Minuten |
+| **Händler** vorschlagen, die Thesarium nicht kennt | In der App: **Feedback → Händler**. Teilt nur Namen und Kategorie | 1 Minute |
+| eine neue **Bank** ergänzen | In der App: **Feedback → Bank**. Thesarium liest eine Datei von dir, teilt aber nur ihren Aufbau | 2 Minuten |
 | eine **Import-Anleitung** verbessern | In der App in der Anleitung: **Stimmt etwas nicht?** Oder direkt in [guides.ts](src/lib/providers/guides.ts), ein Eintrag pro Anbieter | 3 Minuten |
 | am **Code** arbeiten | [Weiter unten](#code-beitragen) | |
 
@@ -26,18 +26,18 @@ Wie wir miteinander umgehen, steht in [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md). 
 Du brauchst nur [Node.js](https://nodejs.org) ab Version 24:
 
 ```bash
-git clone https://github.com/Klarwert/Klarwert.git
-cd Klarwert
+git clone https://github.com/Thesarium/Thesarium.git
+cd Thesarium
 npm install
 npm run dev:web
 ```
 
-Öffne <http://localhost:1420>. Klarwert läuft jetzt im Browser, mit einer eigenen Datenbank im Ordner `.dev`. Leg beim
+Öffne <http://localhost:1420>. Thesarium läuft jetzt im Browser, mit einer eigenen Datenbank im Ordner `.dev`. Leg beim
 Start Beispieldaten an, dann siehst du gleich alle Seiten. Zum Zurücksetzen löschst du den Ordner `.dev`.
 
 Nur für Änderungen am nativen Teil (`src-tauri`) oder den Schlüsselbund brauchst du zusätzlich
 [Rust](https://rustup.rs) und startest mit `npm run tauri dev`. Auch dieser Entwicklungsbau hat eigene Daten. Ein
-installiertes Klarwert bleibt unberührt.
+installiertes Thesarium bleibt unberührt.
 
 ### So kommt deine Änderung ins Projekt
 
@@ -47,7 +47,7 @@ installiertes Klarwert bleibt unberührt.
 4. Öffne einen Pull Request und beschreib in ein, zwei Sätzen, was sich ändert.
 
 Einen Einstieg bieten die Issues mit dem Label
-[`good first issue`](https://github.com/Klarwert/Klarwert/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
+[`good first issue`](https://github.com/Thesarium/Thesarium/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22).
 
 ### Was du wissen solltest
 

@@ -9,7 +9,7 @@ impl TestFolder {
     pub fn new() -> Self {
         static COUNT: AtomicU32 = AtomicU32::new(0);
         let number = COUNT.fetch_add(1, Ordering::Relaxed);
-        let path = std::env::temp_dir().join(format!("klarwert-test-{}-{number}", std::process::id()));
+        let path = std::env::temp_dir().join(format!("thesarium-test-{}-{number}", std::process::id()));
         std::fs::create_dir_all(&path).unwrap();
         Self(path)
     }

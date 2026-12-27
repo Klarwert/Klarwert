@@ -12,9 +12,10 @@ an die Datei kam (Cloud-Ordner, USB-Stick, verkaufter Rechner, anderes Programm)
 - **Datenbank und Sicherungen** sind mit SQLCipher verschlüsselt (AES-256, Prüfsumme je Seite).
 - **Das Geheimnis** sind 128 zufällige Bit, erzeugt beim ersten Start. Als Text ist es der
   **Wiederherstellungscode**: 28 Zeichen Crockford-Base32, davon zwei Prüfzeichen.
-- **Der Schlüssel** der Datenbank ist HKDF-SHA256 mit dem Salz `klarwert`, dem Geheimnis und dem Zweck
+- **Der Schlüssel** der Datenbank ist HKDF-SHA256 mit dem Salz `thesarium`, dem Geheimnis und dem Zweck
   `database` (32 Byte, an SQLCipher als Rohschlüssel übergeben). Wer Code und Datei hat, kommt also
-  auch ohne Klarwert an seine Daten.
+  auch ohne Thesarium an seine Daten. Sicherungen bis 0.2.4 entstanden mit einem anderen Salz (`src-tauri/src/umzug.rs`),
+  Thesarium öffnet sie weiter mit demselben Code.
 - **Wo das Geheimnis liegt**, entscheidet der Nutzer:
 
   | Fall | Ablage | Schützt vor |
@@ -27,21 +28,21 @@ an die Datei kam (Cloud-Ordner, USB-Stick, verkaufter Rechner, anderes Programm)
   ansehen will.
 - **Bestehende Daten** verschlüsselt der erste Start: erst eine verschlüsselte Kopie, dann prüfen, dann
   ersetzen. Ältere Sicherungen folgen erst, wenn der Nutzer seinen Code abgelegt hat.
-- **Der Code ist Pflicht zum Ablegen.** Bevor eigene Daten entstehen, zeigt Klarwert ihn einmal und fragt die letzten
+- **Der Code ist Pflicht zum Ablegen.** Bevor eigene Daten entstehen, zeigt Thesarium ihn einmal und fragt die letzten
   vier Zeichen ab. Holt jemand auf einem neuen Gerät eine Sicherung zurück, gilt der alte Code dort weiter.
 - **Der Code lässt sich erneuern** (seit 0.2.4). Ein neues Geheimnis ersetzt das alte in Datenbank, Zugangsdaten und Sicherungen. Es liegt
   dabei zuerst in `codewechsel.tresor`, verschlüsselt mit dem alten. Am üblichen Ort steht bis zum Schluss das alte. So findet jeder
   Start nach einem Abbruch den Weg weiter, egal wie weit der Wechsel war. `codewechsel.tresor` verschwindet erst, wenn alles
-  umgestellt ist oder die Datenbank nachweislich noch zum alten Geheimnis gehört. Bis dahin lehnt Klarwert einen zweiten Wechsel
+  umgestellt ist oder die Datenbank nachweislich noch zum alten Geheimnis gehört. Bis dahin lehnt Thesarium einen zweiten Wechsel
   und ein neues App-Passwort ab.
 - **Zugangsdaten zu Banken** liegen in `zugaenge.tresor`, verschlüsselt mit AES-256-GCM. Der Schlüssel ist aus demselben
-  Geheimnis abgeleitet, Zweck `vault`. In Sicherungen sind sie nicht. Lässt sich die Datei nicht lesen, benennt Klarwert sie um, bevor es
+  Geheimnis abgeleitet, Zweck `vault`. In Sicherungen sind sie nicht. Lässt sich die Datei nicht lesen, benennt Thesarium sie um, bevor es
   eine neue anlegt.
 - **Zugangsdaten sind Einbahnstraße** (seit 0.2.2): Die Oberfläche kann sie hinterlegen und löschen, aber nicht auslesen.
   Der native Teil (`auth.rs`) unterschreibt Anfragen an Enable Banking selbst, meldet sich bei comdirect an und behält auch
   die Zugangsmarke der Bank. Die Oberfläche nennt nur den Anbieter. Eigene Anmeldekopfzeilen nimmt `http.rs` nicht an.
 - **Rechner-Eingaben** liegen seit 0.2.2 in der Datenbank. Vorher standen sie offen im Speicher der Oberfläche.
-- **Unter macOS** legt Klarwert den Eintrag über Apples Programm `/usr/bin/security` an. Einträge, die eine App ohne
+- **Unter macOS** legt Thesarium den Eintrag über Apples Programm `/usr/bin/security` an. Einträge, die eine App ohne
   Zertifikat selbst anlegt, gehören genau diesem Build: Nach jedem Update fragte macOS sonst nach dem Mac-Passwort, und wer
   es nicht zuordnen konnte, kam nicht an seine Daten. Der Preis: Andere Programme desselben Benutzers können den Eintrag auf
   demselben Weg lesen. Wer das ausschließen will, legt ein App-Passwort fest. Mit einem Zertifikat von Apple entfällt der Umweg.
@@ -68,7 +69,7 @@ an die Datei kam (Cloud-Ordner, USB-Stick, verkaufter Rechner, anderes Programm)
 - Programme wie „DB Browser for SQLite“ öffnen die Datei nur noch in der Fassung mit SQLCipher und mit
   dem abgeleiteten Schlüssel. Für alle anderen gibt es den Export als CSV und JSON.
 - Einen Schlüssel „niemals auslesbar“ gibt es auf einem normalen Rechner nicht. Mit App-Passwort und gesperrter App kommt
-  niemand ohne das Passwort heran, auch kein anderes Programm. Klarwert empfiehlt es deshalb vor der ersten Bank und sperrt mit dem
+  niemand ohne das Passwort heran, auch kein anderes Programm. Thesarium empfiehlt es deshalb vor der ersten Bank und sperrt mit dem
   Bildschirm.
-- Schadsoftware, die mit den Rechten des angemeldeten Benutzers läuft, während Klarwert offen ist, hält
+- Schadsoftware, die mit den Rechten des angemeldeten Benutzers läuft, während Thesarium offen ist, hält
   auch eine verschlüsselte Datei nicht auf.
