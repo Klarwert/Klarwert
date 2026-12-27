@@ -12,16 +12,18 @@ import { LockScreen } from "@/features/schutz/LockScreen";
 import { RecoveryCodeScreen } from "@/features/schutz/RecoveryCodeScreen";
 import { useRecoveryCodeNoted } from "@/features/schutz/useRecoveryCode";
 import { WaitingScreen } from "@/features/schutz/WaitingScreen";
+import { showApprovalNotice } from "@/features/sync/approvalNotice";
 import { useApplyTheme } from "@/hooks/useTheme";
 import { createAutoBackup } from "@/lib/backups";
 import { detectContractsInAllAccounts } from "@/lib/contractDetection";
 import { errorText, NewerDatabaseError } from "@/lib/errors";
 import { ensureBuiltinBankProfiles } from "@/lib/import/bankProfiles";
+import { forgetCredentials } from "@/lib/sync/connect";
 import { deleteAllSecrets } from "@/lib/sync/vault";
 import { reevaluateAllRuleBasedTransactions, rescanTransfersAndSavings } from "@/lib/pipeline";
 import { encryptOldBackups } from "@/lib/protection";
 import { queryClient } from "@/lib/queryClient";
-import { findUpdate, installUpdate, offerUpdate } from "@/lib/updater";
+import { announceUpdate, findUpdate, installUpdate, offerUpdate } from "@/lib/updater";
 import { useProtectionStore } from "@/stores/protectionStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 
@@ -45,7 +47,7 @@ export function AppRoot() {
         await Promise.all([load(), ensureBuiltinBankProfiles()]);
         setError(null);
         setReady(true);
-        void announceUpdate();
+        void searchUpdate();
         void improveOlderTransactions();
       } catch (e) {
         setError(e);
@@ -111,11 +113,11 @@ async function improveOlderTransactions(): Promise<void> {
 }
 
 /** Nur wenn in den Einstellungen eingeschaltet. Ohne Internet passiert nichts. */
-async function announceUpdate(): Promise<void> {
+async function searchUpdate(): Promise<void> {
   try {
     if ((await getSetting("check_updates_on_startup")) !== "1") return;
     const version = await findUpdate();
-    if (version) offerUpdate(version);
+    if (version) await announceUpdate(version);
   } catch {
     // Die Prüfung ist ein Extra und darf den Start nie stören.
   }
@@ -157,6 +159,8 @@ function StartError({ error, onAction, onRetry }: StartErrorProps) {
   const reset = async () => {
     await createAutoBackup();
     await resetDatabase();
+    const stillGranted = await forgetCredentials();
+    if (stillGranted.length > 0) showApprovalNotice(stillGranted);
     await deleteAllSecrets();
   };
 

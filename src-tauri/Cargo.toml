@@ -1,6 +1,6 @@
 [package]
 name = "klarwert"
-version = "0.2.3"
+version = "0.2.4"
 description = "Lokale Finanz-App ohne Cloud"
 authors = ["Klarwert"]
 edition = "2021"
@@ -32,9 +32,9 @@ rustls = { version = "0.23", default-features = false, features = ["ring"] }
 # Schlüssel ableiten und verpacken. Schon über rustls dabei.
 ring = "0.17"
 base64 = "0.22"
-zeroize = "1"
+zeroize = { version = "1", features = ["serde"] }
 # Datenbank verschlüsseln, Sicherungen prüfen. Schon über tauri-plugin-sql dabei.
-sqlx = { version = "0.8", default-features = false, features = ["sqlite", "runtime-tokio"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["sqlite", "runtime-tokio"] }
 dirs = "6"
 # Zeitgrenze für die Anmeldung bei der Bank. Schon über tauri dabei.
 tokio = { version = "1", features = ["time"] }
@@ -42,13 +42,26 @@ tokio = { version = "1", features = ["time"] }
 # SQLCipher statt SQLite. macOS bringt die nötige Kryptografie mit, sonst kommt OpenSSL fest eingebaut
 # dazu, damit Klarwert unter Windows und Linux nichts voraussetzt.
 [target.'cfg(target_os = "macos")'.dependencies]
-libc = "0.2"
 semver = "1"
-libsqlite3-sys = { version = "0.30", features = ["bundled-sqlcipher"] }
+libsqlite3-sys = { version = "0.40", features = ["bundled-sqlcipher"] }
+# Papierkorb und Bildschirmsperre. Beides schon über tauri dabei.
+objc2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSDistributedNotificationCenter", "NSError", "NSFileManager", "NSNotification", "NSString", "NSURL"] }
 
 [target.'cfg(not(target_os = "macos"))'.dependencies]
 keyring = "4.2.0"
-libsqlite3-sys = { version = "0.30", features = ["bundled-sqlcipher-vendored-openssl"] }
+libsqlite3-sys = { version = "0.40", features = ["bundled-sqlcipher-vendored-openssl"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+# Bildschirmsperre. Schon über tauri-plugin-single-instance dabei, deshalb dieselbe Fassung.
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = "5"
+
+# Papierkorb und Bildschirmsperre. Schon über tauri dabei.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_RemoteDesktop", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-single-instance = "2"

@@ -2,8 +2,7 @@
 
 Klarwert verarbeitet echte, teils sensible Finanzdaten (Kontostände, Transaktionen, Verwendungszwecke). Sicherheitslücken bitte **nicht** als öffentliches GitHub Issue melden, sondern:
 
-- Über GitHubs privaten Meldeweg ("Report a vulnerability" im "Security"-Tab des Repos), falls aktiviert, oder
-- Per E-Mail an die im Repo hinterlegte Kontaktadresse (siehe Profil des Maintainers).
+- über GitHubs privaten Meldeweg: [Schwachstelle melden](https://github.com/Klarwert/Klarwert/security/advisories/new)
 
 Bitte gib nach Möglichkeit an: betroffene Version, Reproduktionsschritte, potenzielle Auswirkung (z. B. Datenverlust, Datenleck, Datenkorruption).
 
@@ -11,17 +10,17 @@ Bitte gib nach Möglichkeit an: betroffene Version, Reproduktionsschritte, poten
 
 | Was | Wie |
 |---|---|
-| Datenbank und automatische Sicherungen | verschlüsselt mit SQLCipher (AES-256) |
+| Datenbank und automatische Sicherungen | verschlüsselt mit SQLCipher (AES-256). Jede neue Sicherung liest Klarwert zur Prüfung noch einmal ganz |
 | Schlüssel dazu | Schlüsselbund des Systems. Mit App-Passwort stattdessen nur noch damit verpackt (AES-256-GCM, PBKDF2 mit 600.000 Runden) |
-| Zugangsdaten und Sitzungen der Banken | eigene verschlüsselte Datei (AES-256-GCM, Schlüssel aus demselben Geheimnis), nie in Datenbank, Sicherung, Export oder Protokoll. Die Oberfläche kann sie hinterlegen und löschen, aber nicht auslesen |
+| Zugangsdaten und Sitzungen der Banken | eigene verschlüsselte Datei (AES-256-GCM, Schlüssel aus demselben Geheimnis), nie in Datenbank, Sicherung, Export oder Protokoll. Die Oberfläche kann sie hinterlegen und löschen, aber nicht auslesen. Beim Löschen beendet Klarwert auch die Freigaben bei Enable Banking oder sagt, wenn das nicht ging |
 | Banking-PIN und TAN | werden nicht gespeichert |
 | Export als eine Datei | auf Wunsch mit eigenem Passwort (AES-256-GCM) |
 
-**Wogegen das hilft:** Kopierte, verlorene oder in einer Cloud gelandete Dateien sind ohne Schlüssel wertlos. Mit App-Passwort gilt das auch, wenn jemand an deinem angemeldeten Rechner sitzt.
+**Wogegen das hilft:** Kopierte, verlorene oder in einer Cloud gelandete Dateien sind ohne Schlüssel wertlos. Mit App-Passwort gilt das auch, wenn jemand an deinem angemeldeten Rechner sitzt. Kennt jemand deinen Wiederherstellungscode, erneuerst du ihn unter Einstellungen → Sicherheit.
 
-**Wogegen nicht:** Schadsoftware, die mit deinen Rechten läuft. Ohne App-Passwort kann sie sich den Schlüssel aus dem Schlüsselbund holen wie Klarwert selbst, mit App-Passwort nur, während Klarwert offen ist. Der Export als CSV ist lesbar, dafür ist er da. Auf Linux-Systemen ohne Schlüsselbund liegt der Schlüssel in einer Datei neben der Datenbank, die App weist darauf hin und empfiehlt ein App-Passwort.
+**Wogegen nicht:** Schadsoftware, die mit deinen Rechten läuft. Ohne App-Passwort kann sie sich den Schlüssel aus dem Schlüsselbund holen wie Klarwert selbst, mit App-Passwort nur, während Klarwert offen ist. Der Export als CSV ist lesbar, dafür ist er da. Den Ordner dafür wählst du selbst. Lesbar bleiben auch Dateien, die nicht von Klarwert stammen: Kontoauszüge und die `.pem`-Datei von Enable Banking im Ordner „Downloads“. Die `.pem`-Datei legt Klarwert nach dem Einrichten auf Wunsch in den Papierkorb, Kontoauszüge löschst du selbst. Auf Linux-Systemen ohne Schlüsselbund liegt der Schlüssel in einer Datei neben der Datenbank, die App weist darauf hin und empfiehlt ein App-Passwort.
 
-Details und verworfene Wege: [ADR-011](docs/adr/011-verschluesselung.md). Was beim Entfernen gelöscht wird, steht in der [Anleitung](ANLEITUNG.md#klarwert-wieder-entfernen).
+Alle Einzelheiten, eine Liste aller Verbindungen und die Tests zu jedem Angriff: [Sicherheit im Detail](docs/sicherheit.md). Verworfene Wege: [ADR-011](docs/adr/011-verschluesselung.md). Was beim Entfernen gelöscht wird, steht in der [Anleitung](ANLEITUNG.md#klarwert-wieder-entfernen).
 
 ## Umfang
 
@@ -31,8 +30,9 @@ Relevant sind insbesondere:
 - Import- oder Backup-Dateien, die mehr tun, als Daten zu liefern (Abstürze, veränderte fremde Daten, ausgeführter Code)
 - Schwachstellen, durch die beim Vorschlagen von Händlern mehr als Name, Schreibweisen und Kategorie nach außen gelangt
 - Wege, ohne Passwort, Schlüsselbund oder Wiederherstellungscode an Daten, Schlüssel oder Zugangsdaten zu kommen
-- Daten, die nach „Alles restlos löschen“ auf dem Gerät bleiben, oder Dateien, die dabei zu Unrecht verschwinden
+- Daten, die nach „Alles löschen“ auf dem Gerät bleiben, oder Dateien, die dabei zu Unrecht verschwinden
 - Wege, hinterlegte Schlüssel über die Oberfläche der App wieder auszulesen
+- Wege, mit einem erneuerten, also alten Wiederherstellungscode an den jetzigen Stand zu kommen
 - Wege, den nativen Netzwerkzugang zu anderen Adressen als denen in `src-tauri/src/http_rules.json` zu bewegen oder dem Programm von Scalable andere als die fünf Lesebefehle zu übergeben
 
 Bitte häng nie echte Schlüssel, Sitzungen oder Kontodaten an eine Meldung an.
@@ -47,7 +47,9 @@ Dies ist ein Open-Source-Projekt eines Einzelentwicklers, keine kommerzielle Gar
 
 Klarwert sucht nur auf Klick oder, wenn du es einschaltest, beim Start nach einer neuen Version. Installiert wird nie ohne deinen Klick.
 
-Jedes Paket ist mit dem Schlüssel des Projekts unterschrieben, samt Versionsnummer. Der öffentliche Teil steckt fest in der App. Passt die Unterschrift oder die Version nicht, installiert Klarwert nichts. Auch wer die Release-Seite oder die Verbindung kontrolliert, kann damit weder ein fremdes Programm noch eine ältere Version unterschieben. Wege daran vorbei bitte melden.
+Jedes Paket ist mit dem Schlüssel des Projekts unterschrieben, samt Versionsnummer. Der öffentliche Teil steckt fest in der App. Passt die Unterschrift oder die Version nicht, installiert Klarwert nichts. Wer nur die Release-Seite oder die Verbindung kontrolliert, kann damit weder ein fremdes Programm noch eine ältere Version unterschieben. Wege daran vorbei bitte melden.
+
+**Wogegen das nicht hilft:** Unterschrieben wird im Release-Ablauf auf GitHub. Wer diesen Ablauf ändern oder dort eigenen Code ausführen kann, könnte auch ein verändertes Paket unterschreiben.
 
 Legt Klarwert sich auf dem Mac selbst in „Programme“, entfernt es an dieser Kopie die Markierung „aus dem Internet geladen“. Das Original hast du da in macOS schon freigegeben, sonst liefe es nicht. Details: [ADR-013](docs/adr/013-updates-in-der-app.md).
 
@@ -57,4 +59,16 @@ Die Installationsdateien sind bisher **nicht** mit einem Zertifikat von Apple od
 
 ## Lieferkette
 
-GitHub Actions sind auf feste Commits gesetzt, npm- und Rust-Pakete über Lockfiles. Dependabot meldet neue Versionen, jeder Push prüft beide auf bekannte Schwachstellen (`npm audit` und `npm run check-rust`), und jedem Release liegt eine Stückliste (SBOM) bei.
+GitHub Actions sind auf feste Commits gesetzt, npm- und Rust-Pakete über Lockfiles. Dependabot meldet neue Versionen, jeder Push prüft beide auf bekannte Schwachstellen (`npm audit` und `npm run check-rust`) und unpassende Lizenzen (`npm run check-licenses`). CodeQL durchsucht den Quelltext nach typischen Lücken. Jedem Release liegt eine Stückliste aller Pakete (SBOM) bei, ab 0.2.4 auch ein Nachweis, dass GitHub die Dateien aus diesem Quelltext gebaut hat:
+
+```bash
+gh attestation verify DATEI --repo Klarwert/Klarwert
+```
+
+## Unabhängige Prüfung
+
+Bisher gibt es keine. Der Quellcode ist öffentlich einsehbar. Das ermöglicht unabhängige Prüfungen, ersetzt jedoch keine externe Sicherheitszertifizierung und keinen unabhängigen Sicherheitsaudit.
+
+## Behobene Lücken
+
+Bestätigte Schwachstellen stehen nach der Korrektur im [Changelog](CHANGELOG.md) und unter [Security Advisories](https://github.com/Klarwert/Klarwert/security/advisories). Bisher gibt es keine gemeldete.

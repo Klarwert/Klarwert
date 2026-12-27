@@ -11,7 +11,7 @@
 
 [package]
 edition = "2021"
-rust-version = "1.77.2"
+rust-version = "1.94"
 name = "tauri-plugin-sql"
 version = "2.4.0"
 authors = ["Tauri Programme within The Commons Conservancy"]
@@ -53,11 +53,13 @@ notes = ""
 [features]
 mysql = [
     "sqlx/mysql",
-    "sqlx/runtime-tokio-rustls",
+    "sqlx/runtime-tokio",
+    "sqlx/tls-rustls",
 ]
 postgres = [
     "sqlx/postgres",
-    "sqlx/runtime-tokio-rustls",
+    "sqlx/runtime-tokio",
+    "sqlx/tls-rustls",
 ]
 sqlite = [
     "sqlx/sqlite",
@@ -89,7 +91,7 @@ features = ["derive"]
 version = "1"
 
 [dependencies.sqlx]
-version = "0.8"
+version = "0.9.1"
 features = [
     "json",
     "time",

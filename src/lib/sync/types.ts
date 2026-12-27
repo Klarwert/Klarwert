@@ -1,4 +1,5 @@
 import { AppError } from "@/lib/errors";
+import { safeErrorText } from "@/lib/personalData";
 import type { AssetClass, DepotKind, DepotTransactionType, SyncProviderId } from "@/db/types";
 
 /** Einheitliche Form, in die jeder Anbieter seine Antworten übersetzt. */
@@ -106,6 +107,7 @@ export type SyncErrorCode =
   | "bank_unavailable"
   | "session_expired"
   | "missing_credentials"
+  | "vault_unreadable"
   | "invalid_credentials"
   | "invalid_key"
   | "app_inactive"
@@ -117,6 +119,7 @@ export type SyncErrorCode =
   | "tan_timeout"
   | "tan_locked"
   | "not_installed"
+  | "program_unconfirmed"
   | "not_registered"
   | "unexpected";
 
@@ -129,13 +132,13 @@ export class SyncError extends AppError {
     this.code = code;
   }
 
-  /** Hilft nur ein neues Anmelden? */
+  /** Geht es nur weiter, wenn der Nutzer die Verbindung selbst erneuert? */
   get needsReconnect(): boolean {
-    return this.code === "session_expired" || this.code === "missing_credentials";
+    return ["session_expired", "missing_credentials", "vault_unreadable", "program_unconfirmed"].includes(this.code);
   }
 }
 
 export function toSyncError(error: unknown): SyncError {
   if (error instanceof SyncError) return error;
-  return new SyncError("unexpected", error instanceof Error ? error.message : String(error));
+  return new SyncError("unexpected", safeErrorText(error));
 }

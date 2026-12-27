@@ -28,6 +28,8 @@ export interface VaultOverview {
   /** Enable Banking: Kennung der Freigabe je Verbindung, ohne den Schlüssel nutzlos */
   sessions: Record<string, string>;
   alpaca: boolean;
+  /** Die Datei ist da, lässt sich aber nicht lesen. Der native Teil hebt sie auf, bevor er eine neue anlegt. */
+  unreadable: boolean;
 }
 
 export const getVaultOverview = (): Promise<VaultOverview> => invoke<VaultOverview>("vault_overview");

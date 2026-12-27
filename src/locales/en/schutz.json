@@ -57,7 +57,11 @@
     "checkLabel": "Just to be sure: what are the last four characters?",
     "checkWrong": "That does not match. Take another look at the code you stored.",
     "fromFile": "Load from a saved file",
-    "notInFile": "There is no recovery code in this file."
+    "notInFile": "There is no recovery code in this file.",
+    "renewedTitle": "Keep your new code safe",
+    "renewedText": "The old code is no longer valid. Throw it away and keep this one.",
+    "renewedLeft_one": "One backup could not be converted. It only opens with the old code, so keep that one as well.",
+    "renewedLeft_other": "{{count}} backups could not be converted. They only open with the old code, so keep that one as well."
   },
   "backups": {
     "open": "Restore a backup",
@@ -95,7 +99,8 @@
       "set": "App password set",
       "change": "App password changed",
       "remove": "App password turned off"
-    }
+    },
+    "easy": "That is easy to guess. Several words in a row are better."
   },
   "settings": {
     "lockTitle": "App lock",
@@ -116,7 +121,6 @@
     "lockNow": "Lock now",
     "lockNowHint": "Also works with {{shortcut}}.",
     "keyTitle": "Encryption",
-    "encrypted": "Your data is encrypted",
     "place": {
       "keychain": "The key is stored in your system's keychain.",
       "password": "The key is protected by your app password.",
@@ -126,7 +130,11 @@
     "codeNoted": "Stored. You can look at it again at any time.",
     "codeOpen": "Not stored yet. Without it your data is lost if your computer breaks.",
     "showCode": "Show",
-    "lockAction": "Lock Klarwert"
+    "lockAction": "Lock Klarwert",
+    "key": "Key",
+    "lockWithScreen": "Lock with the screen",
+    "lockWithScreenHint": "When you lock your computer, Klarwert locks too.",
+    "renewCode": "Renew"
   },
   "news": {
     "code": "Store your recovery code"
@@ -146,7 +154,7 @@
     },
     "everything": {
       "title": "Delete everything",
-      "text": "Database, backups, exports, credentials, settings and caches. Nothing stays on this device.",
+      "text": "Database, backups, credentials, settings, caches and the key. Klarwert cannot reach copies in your cloud, in Time Machine or on USB sticks. They can only be read with your recovery code. Exports you saved elsewhere are yours to delete.",
       "button": "Delete everything and quit"
     },
     "program": {
@@ -156,6 +164,7 @@
     },
     "keepBackups": "Keep backups",
     "keepDocuments": "Keep backups and exports",
+    "approvalAgain": "To delete anyway, click the button once more.",
     "needsCode": "After that, the backups only open with your recovery code. Write it down first under Security.",
     "list_one": "One folder or file will be deleted",
     "list_other": "These {{count}} folders and files will be deleted",
@@ -167,5 +176,66 @@
     "title": "Klarwert is opening your data …",
     "mac": "Is your Mac asking for a password? Then your keychain is locked. It means the password you use to log in to your Mac. Klarwert itself does not have one.",
     "other": "Is your system asking about the keyring? Unlock it and allow Klarwert to access it. Klarwert only reads its own key there."
+  },
+  "status": {
+    "checking": "Klarwert is checking the database and backups …",
+    "failed": "The check did not work: {{error}}",
+    "checkedAt": "Checked at {{time}}",
+    "again": "Check again",
+    "encrypted": "Your database is encrypted.",
+    "notEncrypted": "Your database is not encrypted. Restart Klarwert and it will catch up.",
+    "damaged": "Parts of the database can no longer be read. Restore a backup under Data & app.",
+    "keyInFile": "The key sits next to it in the open because this system has no keychain. Set an app password.",
+    "backupGood": "The latest backup is fully readable.",
+    "backupBad": "The latest backup is damaged. Create a new one under Data & app.",
+    "backupUnknown": "The latest backup could not be checked just now.",
+    "backupMissing": "There is no backup yet.",
+    "copyBad": "The copy in your own folder is damaged.",
+    "copyUnknown": "The copy in your own folder could not be checked just now."
+  },
+  "connections": {
+    "title": "Outside connections",
+    "text": "This is what Klarwert is connected to. It has no server of its own.",
+    "none": "Right now Klarwert does not fetch anything from the internet on its own.",
+    "via": {
+      "enable_banking": "Via Enable Banking",
+      "comdirect": "Directly with comdirect",
+      "scalable": "Via Scalable's program",
+      "fints": "Directly with the bank"
+    },
+    "readOnly": "read only",
+    "lastSync": "last {{when}}",
+    "validUntil": "access until {{date}}",
+    "expired": "access expired",
+    "program": "Klarwert runs this program: {{path}}",
+    "info": {
+      "enable_banking": "Enable Banking fetches balances and transactions from the bank and passes them on to Klarwert. Disconnecting also ends the access. You can see and end it yourself at any time on the Enable Banking website.",
+      "comdirect": "Every sync needs your PIN and a TAN, and Klarwert stores neither. It signs out again afterwards. Disconnecting deletes the API credentials on this device. You turn off developer access at comdirect.",
+      "scalable": "Klarwert only knows five read commands. It is Scalable's program that is signed in, not Klarwert. Disconnecting leaves that sign-in in place. End it in the terminal with \"sc logout\".",
+      "fints": "Every sync needs your PIN, and Klarwert does not store it. Disconnecting deletes the access on this device."
+    },
+    "quotes": "Security prices",
+    "quotesHint": {
+      "off": "Off. You turn them on under Banks & prices.",
+      "yahoo": "Yahoo and the OpenFIGI directory learn which securities you hold, but no quantities or amounts.",
+      "alpaca": "Alpaca learns which securities you hold, but no quantities or amounts."
+    },
+    "updates": "Updates and merchant list",
+    "updatesHint": "Asks GitHub for new versions. Nothing about you is sent except your IP address.",
+    "all": "Turn everything off at once",
+    "allHint": "Accounts and transactions stay.",
+    "allButton": "Disconnect all",
+    "allTitle": "Disconnect everything?",
+    "allText": "Klarwert ends the access at your banks, deletes all stored credentials and turns off prices and the update check. Your accounts and transactions stay. To sync again, you set up the banks anew.",
+    "allDone": "All connections are disconnected"
+  },
+  "renew": {
+    "title": "New recovery code",
+    "text": "Useful if someone has seen the old code or you have lost it. Klarwert re-encrypts the database, credentials and backups. The old code no longer opens them after that.",
+    "copies": "Copies that Klarwert cannot reach keep the old code: a drive that is not plugged in, or older versions in your cloud.",
+    "confirm": "Renew code",
+    "busy": "Klarwert is re-encrypting …",
+    "failed": "That did not work. The old code still applies: {{error}}",
+    "reload": "Continue"
   }
 }

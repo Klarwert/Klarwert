@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { ChevronRight, Plus } from "lucide-react";
+import { Check, CheckCheck, ChevronRight, Plus } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CategoryIcon } from "@/components/CategoryIcon";
 import { InfoTooltip } from "@/components/InfoTooltip";
@@ -11,9 +11,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Segmented } from "@/components/ui/segmented";
 import { getDb } from "@/db/client";
-import type { ContractWithPayment } from "@/db/repositories/contracts";
+import { confirmContracts, undoConfirmContracts, type ContractWithPayment } from "@/db/repositories/contracts";
 import type { RecurringPaymentWithUsage } from "@/db/repositories/recurringPayments";
 import type { Contract, ContractInterval, ContractStatus } from "@/db/types";
+import { useRefreshNotifications } from "@/features/benachrichtigungen/useRefreshNotifications";
 import { ContractDrawer } from "@/features/vertraege/components/ContractDrawer";
 import { RecurringPaymentDrawer } from "@/features/vertraege/components/RecurringPaymentDrawer";
 import { useCategories } from "@/hooks/useCategories";
@@ -21,6 +22,7 @@ import { useContracts, useRecurringPayments } from "@/hooks/useContracts";
 import { listOwnMoneyPatterns } from "@/lib/contractDetection";
 import { isVarying } from "@/lib/contractPatterns";
 import { formatDate, todayIso } from "@/lib/dates";
+import { showErrorToast } from "@/lib/errorToast";
 import { formatEur, formatEurSigned } from "@/lib/money";
 import { nextDueDate } from "@/lib/monthOutlook";
 import { payeeName } from "@/lib/payeeName";
@@ -28,6 +30,7 @@ import { cn } from "@/lib/utils";
 import { useNavigationStore } from "@/stores/navigationStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useUiStore } from "@/stores/uiStore";
+import { toast } from "sonner";
 
 const VIEWS = ["expenses", "income", "irregular", "archive"] as const;
 type View = (typeof VIEWS)[number];
@@ -72,9 +75,29 @@ export function VertraegePage() {
   const openContract = drawer === "new" ? drawer : (requested ?? (drawer && contracts?.find((c) => c.id === drawer.id)) ?? drawer);
   const view = chosenView ?? (requested?.status === "ended" ? "archive" : requested && requested.current_amount_cents > 0 ? "income" : "expenses");
 
+  const refreshNotifications = useRefreshNotifications();
+
   function invalidate() {
     void queryClient.invalidateQueries({ queryKey: ["contracts"] });
     void queryClient.invalidateQueries({ queryKey: ["recurring-payments"] });
+    void queryClient.invalidateQueries({ queryKey: ["rules"] });
+    void refreshNotifications();
+  }
+
+  async function confirm(ids: number[], seen: "detected" | "price_changed") {
+    try {
+      const confirmed = await confirmContracts(ids, seen);
+      invalidate();
+      if (confirmed.length === 0) return;
+      toast.success(t("confirm.done", { count: confirmed.length }), {
+        action: {
+          label: t("confirm.undo"),
+          onClick: () => void undoConfirmContracts(confirmed, seen).then(invalidate).catch((e: unknown) => showErrorToast(e instanceof Error ? e : String(e))),
+        },
+      });
+    } catch (e) {
+      showErrorToast(e instanceof Error ? e : String(e));
+    }
   }
 
   const lists = useMemo(() => {
@@ -98,6 +121,9 @@ export function VertraegePage() {
     return [t(`interval.${c.interval}`), isVarying(c) && t("varies"), next].filter(Boolean).join(" · ");
   };
 
+  // „Neu erkannt“ steht einmal über der Liste, in der Zeile sagt es der Knopf.
+  const showsStatus = (c: ContractWithPayment) => c.status !== "confirmed" && c.status !== "ended" && c.status !== "detected";
+
   const contractRow = (c: ContractWithPayment) => (
     <Row
       key={c.id}
@@ -111,7 +137,15 @@ export function VertraegePage() {
             ? t("previousAmount", { amount: formatEur(Math.abs(c.previous_amount_cents)) })
             : null
       }
-      badge={c.status !== "confirmed" && c.status !== "ended" ? <Badge className={cn("shrink-0", STATUS_COLOR[c.status])}>{t(`status.${c.status}`)}</Badge> : null}
+      badge={showsStatus(c) ? <Badge className={cn("shrink-0", STATUS_COLOR[c.status])}>{t(`status.${c.status}`)}</Badge> : null}
+      action={
+        c.status === "detected" || c.status === "price_changed" ? (
+          <Button size="sm" variant="ghost" className="text-subtle hover:text-ink" title={t("confirm.one")} aria-label={t("confirm.label", { name: payeeName(c.name) })} onClick={() => void confirm([c.id], c.status === "detected" ? "detected" : "price_changed")}>
+            <Check aria-hidden="true" />
+            <span className="hidden md:inline">{t("confirm.one")}</span>
+          </Button>
+        ) : null
+      }
       cents={c.current_amount_cents}
       amountHint={c.status !== "ended" && MONTHS[c.interval] > 1 ? t("perMonth", { amount: formatEur(Math.abs(Math.round(perMonth(c)))) }) : null}
       muted={c.status === "ended" || c.status === "paused"}
@@ -119,6 +153,8 @@ export function VertraegePage() {
     />
   );
 
+  const shownContracts = view === "irregular" ? [] : lists[view].filter((c) => matches(c.name));
+  const detected = shownContracts.filter((c) => c.status === "detected");
   const rows: ReactNode[] =
     view === "irregular"
       ? (recurringPayments ?? [])
@@ -134,7 +170,7 @@ export function VertraegePage() {
               onClick={() => setPayment(r)}
             />
           ))
-      : lists[view].filter((c) => matches(c.name)).map(contractRow);
+      : shownContracts.map(contractRow);
 
   return (
     <div className="space-y-4">
@@ -161,6 +197,17 @@ export function VertraegePage() {
         <p className="card p-6 text-sm text-subtle">{search ? t("app:common.none") : t(`empty.${view}`)}</p>
       ) : (
         <div className="card divide-y divide-border/60 overflow-hidden">
+          {detected.length > 0 && (
+            <div className="flex min-h-[52px] flex-wrap items-center justify-between gap-x-4 gap-y-1 bg-fill/40 px-5 py-2 text-sm">
+              <span className="text-subtle">{t("confirm.found", { count: detected.length })}</span>
+              {detected.length > 1 && (
+                <Button size="sm" variant="ghost" className="-mr-3.5 text-brand" onClick={() => void confirm(detected.map((c) => c.id), "detected")}>
+                  <CheckCheck aria-hidden="true" />
+                  {t("confirm.all")}
+                </Button>
+              )}
+            </div>
+          )}
           {rows}
           {(view === "expenses" || view === "income") && !search && (
             <p className="flex items-baseline justify-between gap-4 bg-fill/40 px-5 py-3.5 text-sm">
@@ -226,31 +273,40 @@ interface RowProps {
   detail: string;
   warning?: string | null;
   badge?: ReactNode;
+  /** Knopf in der Zeile, der ohne Öffnen auskommt */
+  action?: ReactNode;
   cents: number;
   amountHint?: string | null;
   muted?: boolean;
   onClick: () => void;
 }
 
-function Row({ icon, name, detail, warning, badge, cents, amountHint, muted, onClick }: RowProps) {
+/** Die ganze Zeile öffnet den Eintrag: Die Fläche des Knopfs reicht über sie hinweg, nur `action` liegt darüber. */
+function Row({ icon, name, detail, warning, badge, action, cents, amountHint, muted, onClick }: RowProps) {
   return (
-    <button type="button" onClick={onClick} className="flex w-full items-center gap-3.5 px-5 py-3 text-left transition-colors hover:bg-fill/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50">
+    <div className="relative flex items-center gap-3.5 px-5 py-3 transition-colors hover:bg-fill/60">
       <span className={cn(muted && "opacity-50")}>{icon}</span>
-      <span className="min-w-0 flex-1">
+      <button
+        type="button"
+        onClick={onClick}
+        className="min-w-0 flex-1 text-left after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring/50"
+      >
         <span className="flex items-center gap-2">
           <span className={cn("truncate text-sm font-medium", muted ? "text-subtle" : "text-ink")}>{name}</span>
           {badge}
         </span>
         <span className="num mt-0.5 block truncate text-xs text-subtle">
+          {/* Vorn, damit es in schmalen Fenstern nicht abgeschnitten wird */}
+          {warning && <span className="text-warning">{warning} · </span>}
           {detail}
-          {warning && <span className="text-warning"> · {warning}</span>}
         </span>
-      </span>
-      <span className="num shrink-0 text-right">
+      </button>
+      {action && <span className="relative z-10 shrink-0">{action}</span>}
+      <span className={cn("num shrink-0 text-right", action && "sm:min-w-[104px]")}>
         <span className={cn("block text-sm font-medium", muted ? "text-subtle" : cents > 0 ? "text-positive" : "text-ink")}>{cents > 0 ? formatEurSigned(cents) : formatEur(-cents)}</span>
         {amountHint && <span className="block text-xs text-subtle">{amountHint}</span>}
       </span>
       <ChevronRight className="size-3.5 shrink-0 text-subtle" aria-hidden="true" />
-    </button>
+    </div>
   );
 }

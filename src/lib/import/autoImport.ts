@@ -15,7 +15,8 @@ import { isDepotFile } from "@/lib/import/depotCsv";
 import { amountsAreInverted, describeSource, readFormat, toRoleIndex, type FileFormat } from "@/lib/import/fileFormat";
 import { computeHeaderFingerprint } from "@/lib/import/fingerprint";
 import { normalizeHeader } from "@/lib/import/heuristics";
-import { detectHeaderRowIndex, MAX_IMPORT_FILE_BYTES, parseRawGrid } from "@/lib/import/parseFile";
+import { detectHeaderRowIndex, parseRawGrid } from "@/lib/import/parseFile";
+import { FileTooLargeError } from "@/lib/import/workbookLimits";
 import { isPaypalReport, readPaypalReport } from "@/lib/import/paypalReport";
 import { readBrokerFiles, type BrokerImport } from "@/lib/import/readBrokerFiles";
 import {
@@ -35,7 +36,8 @@ import { applyDepotSync } from "@/lib/sync/applyDepotSync";
 
 /**
  * Liest eine Datei ohne Rückfrage ein, wenn Aufbau und Konto eindeutig sind. Sonst wartet sie auf den
- * Nutzer: Lieber einmal nachfragen als Buchungen im falschen Konto.
+ * Nutzer: Lieber einmal nachfragen als Buchungen im falschen Konto. Gleiche Spalten allein genügen nicht.
+ * Im Importordner kann auch eine Datei liegen, die jemand anderes gemacht hat.
  */
 
 interface Account {
@@ -44,12 +46,17 @@ interface Account {
   iban: string | null;
 }
 
+/** `sure`: Die Datei nennt die IBAN des Kontos oder Buchungen, die dort schon stehen. Sonst ist es nur eine Vermutung. */
+interface Match<T> {
+  target: T;
+  sure: boolean;
+}
+
 const NOTHING: Omit<ImportFileResult, "status" | "reason"> = { kind: null, signature: null, assetId: null, cashAssetId: null, rowsNew: 0, rowsKnown: 0 };
 
 export async function importFile(file: File): Promise<ImportFileResult> {
   const failed = (reason: ImportFileReason): ImportFileResult => ({ ...NOTHING, status: "failed", reason });
   if (/\.pdf$/i.test(file.name)) return failed("pdf");
-  if (file.size > MAX_IMPORT_FILE_BYTES) return failed("size");
   if (file.size === 0) return failed("empty");
   const raw = await parseRawGrid(file);
   if ((raw.delimiter && raw.grid[0] && isTradeRepublicExport(raw.grid[0])) || isDepotFile(raw.grid)) return importDepotFile(file, raw.grid);
@@ -94,7 +101,6 @@ async function hasPaypalAccount(signature: string): Promise<boolean> {
 
 /** Wer unter „PayPal“ eine Datei wählt: Läden nachtragen. Sonst null, dann wird daraus ein eigenes Konto. */
 export async function importPaypalReport(file: File, key: ImportFileKey): Promise<ImportFileResult | null> {
-  if (file.size > MAX_IMPORT_FILE_BYTES) return null;
   const raw = await parseRawGrid(file);
   const headerRow = detectHeaderRowIndex(raw.grid);
   const format = headerRow === null ? null : await readFormat(raw, headerRow);
@@ -110,7 +116,7 @@ export async function importAndRecord(file: File, key: ImportFileKey): Promise<I
     result = await importFile(file);
   } catch (e) {
     console.warn("[Import] Datei nicht lesbar", e);
-    result = { ...NOTHING, status: "failed", reason: "error" };
+    result = { ...NOTHING, status: "failed", reason: e instanceof FileTooLargeError ? "size" : "error" };
   }
   // Von Hand gewählte Dateien klären sich sofort im Fenster, sie sollen nicht als offen stehen bleiben.
   if (key.folder !== "manual" || result.status !== "waiting") await saveImportFile(key, result);
@@ -139,8 +145,9 @@ async function importStatement(file: File, format: FileFormat, ibans: string[]):
     return { ...NOTHING, status: "imported", reason: null, kind: "account", signature, assetId: result.perAccount[0]?.assetId ?? null, rowsNew: sum((a) => a.rowsNew), rowsKnown: sum((a) => a.rowsSkipped + a.rowsUpdated) };
   }
 
-  const account = await findAccount(format, signature, ibans);
-  if (!account) return waiting("account");
+  const match = await findAccount(format, signature, ibans);
+  if (!match?.sure) return waiting("account");
+  const account = match.target;
   const input = { ...source(amountsAreInverted(format, account.account_type === "kreditkarte")), assetId: account.id };
   const { parsed } = parseRows({ ...input, currentBalanceInput: null });
   if ((await detectAmountChanges(account.id, parsed)).length > 0) return waiting("changed");
@@ -163,15 +170,20 @@ export function ownIbansOf(filename: string, grid: string[][], format: FileForma
   return ibansIn([filename, ...grid.slice(0, headerRow).flat(), ...(column === -1 ? [] : [format.file.rows[0]?.[column] ?? ""])]);
 }
 
+/** Das Konto, das bei einer Rückfrage schon ausgewählt ist. */
+export async function suggestAccount(filename: string, grid: string[][], format: FileFormat): Promise<number | null> {
+  return (await findAccount(format, computeHeaderFingerprint(format.file.headers), ownIbansOf(filename, grid, format)))?.target.id ?? null;
+}
+
 /** Sucht das Konto zur Datei: erst über die IBAN, dann über schon bekannte Buchungen, dann über frühere Dateien. */
-async function findAccount(format: FileFormat, signature: string, ibans: string[]): Promise<Account | null> {
+async function findAccount(format: FileFormat, signature: string, ibans: string[]): Promise<Match<Account> | null> {
   const db = await getDb();
   const rows = await db.select<(Account & { account_identifier: string | null })[]>(
     "select id, account_type, iban, account_identifier from assets where kind = 'account' and coalesce(account_type, '') != 'depot' and is_deleted = 0 and is_archived = 0",
   );
   const accounts = rows.map((a) => ({ id: a.id, account_type: a.account_type, iban: a.account_identifier || a.iban ? cleanIban(a.account_identifier ?? a.iban ?? "") : null }));
   const byIban = accounts.filter((a) => a.iban !== null && ibans.includes(a.iban));
-  if (byIban.length === 1) return byIban[0];
+  if (byIban.length === 1) return { target: byIban[0], sure: true };
   // Nennt die Datei eine fremde IBAN, scheiden Konten mit einer anderen aus.
   const possible = ibans.length > 0 ? accounts.filter((a) => a.iban === null) : accounts;
 
@@ -195,10 +207,11 @@ async function findAccount(format: FileFormat, signature: string, ibans: string[
   }
   overlaps.sort((a, b) => b.count - a.count);
   const [best, second] = overlaps;
-  if (best && best.count >= Math.min(3, rowCount) && best.count >= 2 * (second?.count ?? 0)) return best.account;
+  if (best && best.count >= Math.min(3, rowCount) && best.count >= 2 * (second?.count ?? 0)) return { target: best.account, sure: true };
 
   const earlier = await findTargetBySignature(signature);
-  return possible.find((a) => a.id === earlier?.assetId) ?? null;
+  const target = possible.find((a) => a.id === earlier?.assetId);
+  return target ? { target, sure: false } : null;
 }
 
 async function hasNewerBookings(assetId: number, date: string): Promise<boolean> {
@@ -219,8 +232,9 @@ async function importDepotFile(file: File, grid: string[][]): Promise<ImportFile
   const signature = depotSignature(grid);
   const data = await readBrokerFiles([file]);
   if (data.depot.length + data.cash.length === 0) return { ...NOTHING, status: "failed", reason: "empty", kind: "depot", signature };
-  const target = await findDepot(data, signature);
-  if (!target) return { ...NOTHING, status: "waiting", reason: "account", kind: "depot", signature };
+  const match = await findDepot(data, signature);
+  if (!match?.sure) return { ...NOTHING, status: "waiting", reason: "account", kind: "depot", signature };
+  const { target } = match;
   const { rowsNew, rowsKnown } = await applyBrokerImport(data, target, null);
   return { ...NOTHING, status: "imported", reason: null, kind: "depot", signature, assetId: target.depotId ?? target.cashId, cashAssetId: target.cashId, rowsNew, rowsKnown };
 }
@@ -249,8 +263,13 @@ export function applyBrokerImport(data: BrokerImport, target: DepotTarget, balan
   });
 }
 
+/** Depot und Verrechnungskonto, die bei einer Rückfrage schon ausgewählt sind. */
+export async function suggestDepot(data: BrokerImport, grid: string[][]): Promise<DepotTarget | null> {
+  return (await findDepot(data, depotSignature(grid)))?.target ?? null;
+}
+
 /** Das Depot, in dem Buchungen aus der Datei schon stehen, sonst das aus früheren Dateien dieser Art. */
-async function findDepot(data: BrokerImport, signature: string): Promise<DepotTarget | null> {
+async function findDepot(data: BrokerImport, signature: string): Promise<Match<DepotTarget> | null> {
   const db = await getDb();
   const best = async (sql: string, ids: string[]): Promise<number | null> => {
     const known = ids.slice(0, 500);
@@ -278,5 +297,9 @@ async function findDepot(data: BrokerImport, signature: string): Promise<DepotTa
   const target = { depotId: byDepotContent ?? earlier?.assetId ?? null, cashId: byCashContent ?? earlier?.cashAssetId ?? null };
   if (data.depot.length > 0 && target.depotId === null) return null;
   if (data.cash.length > 0 && target.cashId === null) return null;
-  return target;
+  // Kennt Klarwert nur eine Hälfte, gehört die andere sicher dazu, wenn beide schon einmal zusammen kamen.
+  const together = earlier !== null && target.depotId === earlier.assetId && target.cashId === earlier.cashAssetId;
+  const depotSure = data.depot.length === 0 || byDepotContent !== null || (byCashContent !== null && together);
+  const cashSure = data.cash.length === 0 || byCashContent !== null || (byDepotContent !== null && together);
+  return { target, sure: depotSure && cashSure };
 }

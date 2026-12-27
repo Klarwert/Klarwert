@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { CalendarIcon } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -24,6 +25,7 @@ interface DateInputProps {
  * Anzeigeformat. Diese Komponente formatiert selbst über `lib/dates.ts`.
  */
 export function DateInput({ value, onChange, max, min, id, className }: DateInputProps) {
+  const { t } = useTranslation("app");
   const [open, setOpen] = useState(false);
   const dateDisplayFormat = useSettingsStore((s) => s.dateDisplayFormat);
 
@@ -41,7 +43,7 @@ export function DateInput({ value, onChange, max, min, id, className }: DateInpu
           className={cn("w-full justify-start font-normal", className)}
         >
           <CalendarIcon className="size-4 text-subtle" />
-          {value ? formatDate(value, dateDisplayFormat) : "Datum wählen"}
+          {value ? formatDate(value, dateDisplayFormat) : t("common.pickDate")}
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">

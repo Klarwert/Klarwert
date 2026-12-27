@@ -2,7 +2,8 @@
   "title": "Transactions",
   "search": "Search…",
   "newTransaction": "New transaction",
-  "aufraeumen": "Categorize",
+  "cleanUp_one": "Categorize one transaction",
+  "cleanUp_other": "Categorize {{count}} transactions",
   "history": "History",
   "quickFilters": {
     "uncategorized": "Uncategorized",
@@ -16,10 +17,6 @@
   "filter": {
     "period": "Period",
     "title": "Filter",
-    "periodPage": "Same as page period",
-    "periodCustom": "Custom",
-    "from": "From",
-    "to": "To",
     "category": "Category",
     "allTags": "All tags",
     "savingsGoal": "Savings goal",
@@ -55,7 +52,9 @@
     "tags": "Tags",
     "merchant": "Merchant",
     "sparzweck": "Savings goal",
-    "contract": "Contract"
+    "contract": "Contract",
+    "outflow": "Money out",
+    "inflow": "Money in"
   },
   "status": {
     "transfer": "Transfer",

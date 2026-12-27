@@ -2,7 +2,8 @@
   "title": "Transaktionen",
   "search": "Suchen…",
   "newTransaction": "Neue Buchung",
-  "aufraeumen": "Aufräumen",
+  "cleanUp_one": "Eine unkategorisierte aufräumen",
+  "cleanUp_other": "{{count}} unkategorisierte aufräumen",
   "history": "Verlauf",
   "quickFilters": {
     "uncategorized": "Unkategorisiert",
@@ -16,10 +17,6 @@
   "filter": {
     "period": "Zeitraum",
     "title": "Filter",
-    "periodPage": "Wie Seiten-Zeitraum",
-    "periodCustom": "Benutzerdefiniert",
-    "from": "Von",
-    "to": "Bis",
     "category": "Kategorie",
     "allTags": "Alle Tags",
     "savingsGoal": "Sparzweck",
@@ -55,7 +52,9 @@
     "tags": "Tags",
     "merchant": "Händler",
     "sparzweck": "Sparzweck",
-    "contract": "Vertrag"
+    "contract": "Vertrag",
+    "outflow": "Ausgang",
+    "inflow": "Eingang"
   },
   "status": {
     "transfer": "Umbuchung",

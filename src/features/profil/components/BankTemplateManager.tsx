@@ -11,16 +11,8 @@ import { createImportProfile, listImportProfiles, deleteImportProfile, type Pars
 import { BankTemplateEditorModal } from "@/features/profil/components/BankTemplateEditorModal";
 import { toast } from "sonner";
 import { showErrorToast } from "@/lib/errorToast";
-import { computeHeaderFingerprint } from "@/lib/import/fingerprint";
+import { readBankTemplates } from "@/lib/import/bankTemplateFile";
 import { useTranslation } from "react-i18next";
-
-interface BankTemplateImportFile {
-  source_version?: string;
-  import_profiles?: Array<Partial<CreateImportProfileInput> & { name: string; column_map_json: string | Record<string, string> }>;
-  profiles?: Array<Partial<CreateImportProfileInput> & { name: string; column_map_json: string | Record<string, string> }>;
-}
-
-type BankTemplateImportProfile = NonNullable<BankTemplateImportFile["profiles"]>[number];
 
 export function BankTemplateManager() {
   const queryClient = useQueryClient();
@@ -33,7 +25,7 @@ export function BankTemplateManager() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingProfile, setEditingProfile] = useState<ParsedImportProfile | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ParsedImportProfile | null>(null);
-  const [importProfiles, setImportProfiles] = useState<BankTemplateImportProfile[] | null>(null);
+  const [importProfiles, setImportProfiles] = useState<CreateImportProfileInput[] | null>(null);
   const [importSelected, setImportSelected] = useState<Set<string>>(new Set());
 
   function invalidate() {
@@ -71,11 +63,8 @@ export function BankTemplateManager() {
         filters: [{ name: "JSON", extensions: ["json"] }],
       });
       if (!path || Array.isArray(path)) return;
-      const parsed = JSON.parse(await readTextFile(path)) as BankTemplateImportFile;
-      const incoming = parsed.import_profiles ?? parsed.profiles ?? [];
-      if (!Array.isArray(incoming) || incoming.length === 0) {
-        throw new Error(t("templates.noTemplatesFound"));
-      }
+      const incoming = readBankTemplates(await readTextFile(path));
+      if (incoming.length === 0) throw new Error(t("templates.noTemplatesFound"));
       setImportProfiles(incoming);
       setImportSelected(new Set(incoming.map((p) => p.name)));
     } catch (e) {
@@ -86,23 +75,7 @@ export function BankTemplateManager() {
   async function handleApplyImport() {
     if (!importProfiles) return;
     try {
-      const chosen = importProfiles.filter((p) => importSelected.has(p.name));
-      for (const p of chosen) {
-        const columnMap = typeof p.column_map_json === "string" ? p.column_map_json : JSON.stringify(p.column_map_json);
-        const parsedMap = typeof p.column_map_json === "string" ? JSON.parse(p.column_map_json) as Record<string, string> : p.column_map_json;
-        await createImportProfile({
-          name: p.name,
-          is_builtin: false,
-          header_fingerprint: p.header_fingerprint ?? computeHeaderFingerprint(Object.values(parsedMap)),
-          delimiter: p.delimiter ?? ";",
-          encoding: p.encoding ?? "utf-8",
-          date_format: p.date_format ?? "dd.MM.yyyy",
-          decimal_format: p.decimal_format ?? "de",
-          column_map_json: columnMap,
-          import_all_columns: p.import_all_columns ?? true,
-          locally_modified: true,
-        });
-      }
+      for (const template of importProfiles) if (importSelected.has(template.name)) await createImportProfile(template);
       setImportProfiles(null);
       setImportSelected(new Set());
       invalidate();
@@ -151,7 +124,7 @@ export function BankTemplateManager() {
       </div>
       <div className="flex gap-2">
         <Button variant="outline" size="sm" onClick={() => void handleImportFile()}>
-          <Upload /> {t("app:common.import")}
+          <Upload /> {t("templates.fromFile")}
         </Button>
         <Button size="sm" onClick={openNew}>
           <Plus /> {t("templates.new")}

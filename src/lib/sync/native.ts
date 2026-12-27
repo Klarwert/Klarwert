@@ -3,7 +3,7 @@ import { SyncError, type SyncErrorCode } from "./types";
 import type { ComdirectAccess, EnableBankingAccess } from "./vault";
 
 /**
- * Zugang zum nativen Teil (src-tauri/src/http.rs, scalable.rs, bank_login.rs).
+ * Zugang zum nativen Teil (src-tauri/src/http.rs, scalable.rs, bank_login.rs, key_file.rs).
  *
  * Bank-Schnittstellen erlauben keine Aufrufe aus einer Webseite (kein CORS). Der native Teil ruft
  * sie auf und lässt dabei nur die Adressen aus src-tauri/src/http_rules.json zu.
@@ -32,6 +32,8 @@ export interface HttpRequest {
 const NATIVE_CODES: SyncErrorCode[] = [
   "invalid_key",
   "missing_credentials",
+  "vault_unreadable",
+  "program_unconfirmed",
   "invalid_credentials",
   "session_expired",
   "login_failed",
@@ -43,9 +45,17 @@ const NATIVE_CODES: SyncErrorCode[] = [
   "unexpected",
 ];
 
-export function nativeError(e: unknown): SyncError {
+export function nativeError(e: unknown, otherwise: SyncErrorCode = "network"): SyncError {
   const message = e instanceof Error ? e.message : String(e);
-  return new SyncError(NATIVE_CODES.find((code) => message.startsWith(code)) ?? "network", message);
+  return new SyncError(NATIVE_CODES.find((code) => message.startsWith(code)) ?? otherwise, message);
+}
+
+async function call<T>(command: string, args: Record<string, unknown> = {}): Promise<T> {
+  try {
+    return await invoke<T>(command, args);
+  } catch (e) {
+    throw nativeError(e, "unexpected");
+  }
 }
 
 export interface HttpResponse {
@@ -82,7 +92,7 @@ export async function scalableCli(
   command: ScalableCommand,
   cursors: { cursor?: string | null; cryptoCursor?: string | null } = {},
 ): Promise<CliOutput> {
-  const output = await invoke<CliOutput | null>("scalable_cli", {
+  const output = await call<CliOutput | null>("scalable_cli", {
     command,
     cursor: cursors.cursor ?? null,
     cryptoCursor: cursors.cryptoCursor ?? null,
@@ -91,7 +101,21 @@ export async function scalableCli(
   return output;
 }
 
-/** Öffnet die Anmeldeseite der Bank und liefert die Rücksprungadresse, null bei Abbruch. */
+/** Das gefundene Programm. Aufgerufen wird es erst, wenn der Nutzer genau diesen Pfad bestätigt hat. */
+export const scalableProgram = () => call<{ path: string; approved: boolean } | null>("scalable_program");
+
+export const approveScalableProgram = (path: string) => call<void>("scalable_approve", { path });
+
+/** Dateidialog für den Schlüssel von Enable Banking, `null` bei Abbruch */
+export const pickKeyFile = () => call<{ name: string; pem: string } | null>("pick_key_file");
+
+/** Legt die zuletzt gewählte Schlüsseldatei in den Papierkorb. Eine andere Datei erreicht dieser Aufruf nicht. */
+export const trashKeyFile = () => call<void>("trash_key_file");
+
+/** Öffnet die Anmeldung im Browser des Nutzers. Der native Teil lässt nur Adressen von Enable Banking zu. */
+export const openBankPage = (url: string) => call<void>("open_bank_page", { url });
+
+/** Ersatzweg: öffnet die Anmeldeseite in einem eigenen Fenster und liefert die Rücksprungadresse, null bei Abbruch. */
 export async function openBankLogin(url: string, redirectUrl: string, title: string): Promise<string | null> {
   try {
     return await invoke<string | null>("open_bank_login", { url, redirectUrl, title });

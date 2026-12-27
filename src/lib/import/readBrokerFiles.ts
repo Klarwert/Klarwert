@@ -1,7 +1,8 @@
 import { parseDepotCsv, type DepotCsvResult } from "@/lib/import/depotCsv";
 import { isAccountHeader } from "@/lib/import/heuristics";
-import { MAX_IMPORT_FILE_BYTES, parseRawGrid } from "@/lib/import/parseFile";
+import { parseRawGrid } from "@/lib/import/parseFile";
 import { isTradeRepublicExport, parseTradeRepublicCsv } from "@/lib/import/tradeRepublicCsv";
+import { FileTooLargeError } from "@/lib/import/workbookLimits";
 import type { SyncCashTransaction, SyncDepotTransaction } from "@/lib/sync/types";
 
 export interface BrokerImport {
@@ -51,8 +52,9 @@ export async function readBrokerFiles(files: File[]): Promise<BrokerImport> {
 
   for (const file of files) {
     if (/\.pdf$/i.test(file.name)) throw new BrokerFileError(file.name, "pdf");
-    if (file.size > MAX_IMPORT_FILE_BYTES) throw new BrokerFileError(file.name, "size");
-    const { grid, delimiter } = await parseRawGrid(file);
+    const { grid, delimiter } = await parseRawGrid(file).catch((e: unknown) => {
+      throw e instanceof FileTooLargeError ? new BrokerFileError(file.name, "size") : e;
+    });
     if (delimiter && grid[0] && isTradeRepublicExport(grid[0])) {
       const data = parseTradeRepublicCsv(await file.text());
       depots.push(data.depot);

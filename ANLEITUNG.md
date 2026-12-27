@@ -22,9 +22,9 @@ nötig:
 ### Neue Versionen
 
 Unter Einstellungen → **Daten & App** → Updates sucht Klarwert nach einer neuen Version. **Jetzt aktualisieren** lädt sie,
-prüft sie und startet Klarwert neu. Deine Daten bleiben, und die Freigabe von oben brauchst du dafür nicht noch einmal.
+prüft sie, legt eine Sicherung an und startet Klarwert neu. Deine Daten bleiben, und die Freigabe von oben brauchst du dafür nicht noch einmal.
 Klarwert fragt dich einmal, ob es beim Start selbst danach suchen soll. Ändern kannst du das dort jederzeit unter
-„Updates von selbst suchen“.
+„Updates von selbst suchen“. Mit **Überspringen** meldet sich Klarwert erst bei der nächsten Version wieder.
 
 ## Erste Schritte
 
@@ -38,30 +38,32 @@ Klarwert fragt dich einmal, ob es beim Start selbst danach suchen soll. Ändern 
 
 ### Damit du danach nichts mehr tun musst
 
-- **Bank verbinden:** Klick oben rechts auf den Pfeil (**Neue Daten holen**) und wähl deine Bank. Neue Buchungen kommen
-  dann von selbst.
+- **Bank verbinden:** Klick oben rechts auf den Pfeil (**Neue Daten holen**), dann auf **Bank verbinden oder Datei
+  einlesen**, und wähl deine Bank. Neue Buchungen kommen dann von selbst.
 - **Zeitplan:** Direkt darunter stellst du ein, wann: mehrmals am Tag, täglich, wöchentlich oder nur auf Knopfdruck. War
   Klarwert zu der Zeit geschlossen oder offline, holt es das beim nächsten Öffnen nach.
-- **Sofort aktualisieren:** Die beiden runden Pfeile oben rechts holen Buchungen, Kurse und neue Dateien auf einmal.
+- **Sofort aktualisieren:** Derselbe Pfeil → **Buchungen und Kurse holen** holt alles auf einmal, auch neue Dateien.
 - **Dateien von selbst einlesen:** Wähl im selben Fenster bei „Neue Dateien von selbst einlesen“ den Ordner „Downloads“.
-  Ab dann genügt es, den Kontoauszug bei der Bank herunterzuladen.
+  Ab dann genügt es, den Kontoauszug bei der Bank herunterzuladen. Kann Klarwert nicht sicher sagen, zu welchem Konto er
+  gehört, fragt es einmal nach.
 - **Kurse:** Schalte sie auf der Seite **Depot** ein, dann bleiben sie nach demselben Zeitplan aktuell.
 - **Umbuchungen:** Trag unter Einstellungen → Haushalt ein, wie dein Name auf Kontoauszügen steht, und die IBANs deiner
   Konten. Dann zählt Geld zwischen deinen eigenen Konten nicht als Ausgabe.
-- **Einmal korrigieren genügt:** Passt eine Kategorie nicht, ändere sie in der Buchung und wähl „Immer“.
+- **Einmal korrigieren genügt:** Passt eine Kategorie nicht, ändere sie in der Buchung und wähl „Immer“. Empfänger, die öfter
+  vorkommen und noch keine haben, stehen unter **Kategorien → Händler**. Dort genügt eine Wahl je Zeile.
 - **Vertrag fehlt?** Öffne eine Buchung davon und wähl **Als Vertrag anlegen**. Klarwert füllt alles aus und verknüpft die
   übrigen Buchungen desselben Absenders. Für Gehalt und andere wechselnde Beträge gibt es den Schalter **Betrag schwankt**.
 
 - **PayPal:** Steht auf deinem Kontoauszug nur „PayPal“, lade bei PayPal den Aktivitätsbericht als CSV herunter und zieh ihn in
   Klarwert. Bei den Buchungen deiner Bank steht dann der Laden, und Klarwert ordnet sie ein. Die Schritte findest du unter
-  **Neue Daten holen → So kommst du an die Datei deiner Bank → PayPal**.
+  **Neue Daten holen → Bank verbinden oder Datei einlesen → So kommst du an die Datei deiner Bank → PayPal**.
 - **Doppelte Händler:** Hast du einen Händler angelegt, den Klarwert schon kennt, führst du beide unter
   **Kategorien → Händler** mit einem Klick zusammen.
 
 ### Schneller ans Ziel
 
 - **⌘K** (Mac) oder **Strg+K** öffnet die Suche: Seiten, Konten, Kategorien, Händler, Beträge.
-- Welche Spalten die Transaktionen zeigen, wählst du dort über **Spalten**, zum Beispiel Konto, Händler oder Vertrag.
+- Welche Spalten die Transaktionen zeigen, wählst du dort über **Spalten**, zum Beispiel Konto, Händler oder Vertrag. **Ausgang** und **Eingang** zeigen die Beträge getrennt wie auf dem Kontoauszug.
 - Klick in ein Diagramm, um die Buchungen dahinter zu sehen. „Zurück“ bringt dich an dieselbe Stelle.
 - Klick auf einen Tag in der Vermögens- oder Depotkurve, oder zieh über einen Zeitraum: Klarwert erklärt, was sich geändert hat.
 - **Aufteilung nach Region, Land und Branche:** Auf der Depot-Seite schaltest du die Karte „Aufteilung“ um. Klick auf ein Land
@@ -73,7 +75,7 @@ Klarwert fragt dich einmal, ob es beim Start selbst danach suchen soll. Ändern 
 - Auf der Übersicht ordnest du die Karten über **Anpassen** so an, wie du willst.
 - Das kleine **i** neben einem Begriff erklärt ihn.
 - **⌘B** oder **Strg+B** klappt die Seitenleiste auf die Symbole ein.
-- Die **Farbwelt** und die Akzentfarbe wählst du unter Einstellungen → Allgemein.
+- Farbwelt und Akzentfarbe wählst du unter Einstellungen → Allgemein → **Farben**.
 
 ### Welcher Weg passt zu meiner Bank?
 
@@ -92,22 +94,33 @@ In einer verschlüsselten Datei auf deinem Rechner. Den Schlüssel verwahrt der 
 nichts. Kopiert jemand die Datei, kann er sie nicht lesen.
 
 Klarwert legt jeden Tag eine Sicherung in `Dokumente/Klarwert/Backups` an, ebenfalls verschlüsselt. Es behält die zehn
-neuesten und aus jedem der letzten zwölf Monate eine. Unter Einstellungen → **Daten & App** kannst du:
+neuesten und aus jedem der letzten zwölf Monate eine. Jede neue Sicherung liest es zur Prüfung noch einmal ganz. Ist die
+Datenbank beschädigt, sagt Klarwert Bescheid und löscht keine älteren Sicherungen. Unter Einstellungen → **Daten & App** kannst du:
 
 - eine **zweite Kopie** in einen eigenen Ordner legen lassen, zum Beispiel in deine Cloud oder auf einen USB-Stick,
 - eine **Sicherung zurückholen**,
-- alles in **eine Datei** speichern (auf Wunsch mit Passwort) oder als Tabellen für Excel.
+- alles in **eine Datei** speichern (auf Wunsch mit Passwort) oder als Tabellen für Excel. Die Tabellen sind lesbar. Wähl
+  dafür einen Ordner, der sich nicht mit einer Cloud abgleicht.
 
 Zugangsdaten für Bankverbindungen lassen sich nach dem Eintragen nicht mehr anzeigen und sind in keiner Sicherung enthalten. Auf einem neuen Rechner verbindest du deine Banken
-deshalb neu.
+deshalb neu. Trennst du eine Bank oder entfernst alle Zugangsdaten, beendet Klarwert auch die Freigabe bei Enable Banking.
+Deine Freigaben siehst und beendest du dort jederzeit selbst: <https://enablebanking.com/data-sharing-consents>
 
 ### Klarwert mit einem Passwort sperren
 
 Unter Einstellungen → **Sicherheit** kannst du ein App-Passwort festlegen. Dann kommt auch an deinem angemeldeten Rechner
-niemand an deine Daten. Klarwert sperrt sich nach einer Pause von selbst, sofort geht es mit **⌘L** oder **Strg+L**.
+niemand an deine Daten. Klarwert sperrt sich nach einer Pause und zusammen mit deinem Bildschirm, sofort geht es mit **⌘L**
+oder **Strg+L**.
+
+Auf derselben Seite steht oben, ob Datenbank und letzte Sicherung in Ordnung sind. Unten siehst du **alle Verbindungen nach
+außen**: welche Bank über wen abgefragt wird, bis wann die Freigabe gilt, und ob Kurse und Updates eingeschaltet sind. Du
+trennst sie einzeln oder mit **Alle trennen** auf einmal, deine Buchungen bleiben.
 
 Passwort vergessen? Dann hilft der Wiederherstellungscode. **Ohne Passwort und ohne Code kommt niemand mehr an die Daten,
 auch wir nicht.**
+
+Hat jemand deinen Code gesehen? Wähl unter Einstellungen → Sicherheit → Wiederherstellungscode **Erneuern** und leg den neuen
+ab. Der alte öffnet danach nur noch Kopien, die Klarwert nicht erreicht, etwa auf einem USB-Stick, der gerade nicht steckt.
 
 ### Auf einen neuen Rechner umziehen
 
@@ -121,8 +134,10 @@ Einstellungen → Daten & App → **Klarwert zurücksetzen oder entfernen**. Du 
 
 - **Von vorn anfangen:** löscht deine Daten, die App bleibt.
 - **App entfernen, Daten behalten:** Installierst du Klarwert später wieder, ist alles da.
-- **Alles restlos löschen:** Datenbank, Sicherungen, Zugangsdaten, Einstellungen und Zwischenspeicher. Vorher zeigt Klarwert
-  jeden Ordner, der gelöscht wird.
+- **Alles löschen:** Datenbank, Sicherungen, Zugangsdaten, Einstellungen, Zwischenspeicher und der Schlüssel. Vorher zeigt
+  Klarwert jeden Ordner, der gelöscht wird. Kopien, die deine Cloud, Time Machine oder andere Programme angelegt haben,
+  erreicht es nicht. Lesbar sind sie nur noch mit deinem Wiederherstellungscode. Exporte, die du woanders abgelegt hast,
+  löschst du selbst.
 
 Unter Windows fragt auch die Deinstallation danach. Zieh die App unter macOS nicht einfach in den Papierkorb, wenn deine
 Daten mit weg sollen: Das System löscht dann nur das Programm.
@@ -152,7 +167,9 @@ Meldung.** Mit `--keep-documents` bleiben Sicherungen und Exporte erhalten.
 - **Die Anmeldung hängt bei „Warten auf Abschluss der Authentifizierung“:** Dann ist deine Bestätigung nicht bei der Bank
   angekommen. Öffne die Banking-App selbst, nicht jede Anfrage kommt als Mitteilung. Liegen dort mehrere, lehne die alten ab
   und bestätige nur die neueste. Findest du keine, klick in Klarwert auf „Abbrechen“ und melde dich neu an. Hilft das nicht,
-  geht es auch im Browser oder mit einer Datei.
+  geht es auch im Klarwert-Fenster oder mit einer Datei.
+- **Wo finde ich die Adresse nach der Anmeldung?** Oben im Browser, in der Zeile, in der sonst die Internetadresse steht. Klick
+  hinein, kopier alles und füg es in Klarwert ein. Dass die Seite selbst leer ist oder eine Fehlermeldung zeigt, ist normal.
 - **Nach der Anmeldung kommt kein Konto an:** Dann ist die Bank bei Enable Banking noch nicht freigeschaltet. Klarwert führt
   dich zurück zu diesem Schritt.
 - **Umbuchungen zählen als Ausgabe:** Einstellungen → Haushalt, Namen und IBANs prüfen, dann **Jetzt prüfen**.

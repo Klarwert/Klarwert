@@ -45,7 +45,11 @@
     "current": "Current period",
     "prev": "Previous period",
     "next": "Next period",
-    "today": "Today"
+    "today": "Today",
+    "chooseRange": "Choose your own period",
+    "clearRange": "Remove your own period",
+    "from": "From",
+    "to": "To"
   },
   "freshness": {
     "dataUntil": "Data current up to {{date}}",
@@ -100,8 +104,8 @@
     "uncategorized_other": "{{count}} transactions without a category",
     "suggested": "Possible transfers",
     "allDone": "All done. Nothing needs your attention.",
-    "more_one": "One more note behind the bell above",
-    "more_other": "{{count}} more notes behind the bell above",
+    "more": "Show {{count}} more",
+    "less": "Show less",
     "files_one": "One file needs an account",
     "files_other": "{{count}} files need an account",
     "cancelContract": "Cancel {{name}} by {{date}}?",

@@ -1,10 +1,8 @@
 #!/usr/bin/env node
 /**
  * Schreibt `latest.json`. Darin sieht jedes Klarwert nach, ob es eine neue Version gibt, wo sie liegt und welche
- * Unterschrift sie haben muss. Läuft im Release-Ablauf, wenn alle Pakete hochgeladen sind.
- *
- * tauri-action kann das auch, trägt aber Adressen ein, die beim Zusammenlegen doppelter Entwürfe ungültig werden,
- * und merkt nicht, wenn ein System fehlt oder der Schlüssel nicht zu dem in der App passt.
+ * Unterschrift sie haben muss. Läuft im Release-Ablauf nach dem Unterschreiben und bricht ab, wenn ein System fehlt
+ * oder der Schlüssel nicht zu dem in der App passt.
  *
  * Nutzung: node scripts/update-manifest.mjs <Version> <Ordner mit den .sig-Dateien>
  */
@@ -23,12 +21,21 @@ const PACKAGES = [
   [".rpm", ["linux-x86_64-rpm"]],
 ];
 
+export const SIGNED_ENDINGS = PACKAGES.map(([ending]) => ending);
+
+/**
+ * Der öffentliche Schlüssel, dem installierte Versionen vertrauen: der aus der App. Nur beim Wechsel auf einen neuen
+ * Schlüssel nennt `UPDATE_PUBLIC_KEY` für ein Release noch den alten, siehe docs/release.md.
+ */
+export const updatePublicKey = () =>
+  process.env.UPDATE_PUBLIC_KEY || JSON.parse(readFileSync(new URL("../src-tauri/tauri.conf.json", import.meta.url), "utf8")).plugins.updater.pubkey;
+
 /** Schlüssel und Unterschriften nennen in der zweiten Zeile, zu welchem Paar sie gehören: acht Zeichen nach der Art. */
 const keyId = (encoded) => Buffer.from(Buffer.from(encoded, "base64").toString("utf8").split("\n")[1] ?? "", "base64").toString("hex", 2, 10);
 
 /**
  * @param {{ name: string, signature: string }[]} signatures
- * @param {string} publicKey Der öffentliche Schlüssel aus `tauri.conf.json`
+ * @param {string} publicKey Der öffentliche Schlüssel, dem installierte Versionen vertrauen
  */
 export function manifest(version, signatures, publicKey, date = new Date()) {
   const platforms = {};
@@ -50,7 +57,6 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const [version, folder] = process.argv.slice(2);
   const names = readdirSync(folder).filter((name) => name.endsWith(".sig"));
   const signatures = names.map((name) => ({ name, signature: readFileSync(path.join(folder, name), "utf8") }));
-  const { pubkey } = JSON.parse(readFileSync(new URL("../src-tauri/tauri.conf.json", import.meta.url), "utf8")).plugins.updater;
-  writeFileSync(path.join(folder, "latest.json"), JSON.stringify(manifest(version, signatures, pubkey), null, 2) + "\n");
+  writeFileSync(path.join(folder, "latest.json"), JSON.stringify(manifest(version, signatures, updatePublicKey()), null, 2) + "\n");
   console.log(`latest.json für ${version} geschrieben`);
 }

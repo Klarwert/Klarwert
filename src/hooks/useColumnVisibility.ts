@@ -10,6 +10,8 @@ export interface OptionalColumn {
 /** Immer verfügbare Spalten, unabhängig vom Bankprofil (keine extra_fields_json-Werte). */
 export const CORE_OPTIONAL_COLUMNS: OptionalColumn[] = [
   { key: "asset_name", label: "Konto" },
+  { key: "outflow", label: "Ausgang" },
+  { key: "inflow", label: "Eingang" },
   { key: "purpose", label: "Verwendungszweck" },
   { key: "merchant", label: "Händler" },
   { key: "contract", label: "Vertrag" },
@@ -42,8 +44,16 @@ export function buildDynamicOptionalColumns(
     .map((key) => ({ key, label: COLUMN_ROLE_LABELS[key as ColumnRole] ?? key }));
 }
 
+/** Getrennte Beträge wie auf dem Kontoauszug, beide ohne Vorzeichen */
+export const AMOUNT_COLUMNS: readonly string[] = ["outflow", "inflow"];
+
+/** Betrag für eine dieser Spalten, `null` bleibt leer. */
+export const splitAmount = (cents: number, key: string): number | null => ((key === "outflow" ? cents < 0 : cents > 0) ? Math.abs(cents) : null);
+
 const CORE_LABELS = {
   asset_name: "transaktionen:columns.account",
+  outflow: "transaktionen:columns.outflow",
+  inflow: "transaktionen:columns.inflow",
   purpose: "transaktionen:columns.purpose",
   merchant: "transaktionen:columns.merchant",
   contract: "transaktionen:columns.contract",

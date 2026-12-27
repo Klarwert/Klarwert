@@ -92,25 +92,36 @@ function TopicBlock({
           </span>
           <span className={cn("num shrink-0 text-sm", transactions.length > 0 ? "font-medium text-ink" : "text-subtle/60")}>{transactions.length > 0 ? formatEur(sum) : "–"}</span>
         </button>
-        <div className="flex gap-1">
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t("export", { name: themaName })}
-            onClick={() => exportTransactions(`steuer-${themaName.toLowerCase().replace(/\s+/g, "-")}`, transactions, [t("headers.date"), t("headers.account"), t("headers.counterparty"), t("headers.purpose"), t("headers.amount"), t("headers.category"), t("headers.contract"), t("headers.contractYearSum")], t)}
-          >
-            <Download className="size-4" />
-          </Button>
-          <Button variant="ghost" size="icon" aria-label={t("edit", { name: themaName })} onClick={onEdit}>
-            <Pencil className="size-4" />
-          </Button>
+        {/* Leere Themen bleiben ruhig. Der Platz bleibt frei, damit die Beträge untereinander stehen. */}
+        <div className="flex w-[76px] shrink-0 gap-1">
+          {transactions.length > 0 && (
+            <>
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={t("export", { name: themaName })}
+                onClick={() => exportTransactions(`steuer-${themaName.toLowerCase().replace(/\s+/g, "-")}`, transactions, [t("headers.date"), t("headers.account"), t("headers.counterparty"), t("headers.purpose"), t("headers.amount"), t("headers.category"), t("headers.contract"), t("headers.contractYearSum")], t)}
+              >
+                <Download className="size-4" />
+              </Button>
+              <Button variant="ghost" size="icon" aria-label={t("edit", { name: themaName })} onClick={onEdit}>
+                <Pencil className="size-4" />
+              </Button>
+            </>
+          )}
         </div>
       </div>
 
       {expanded && (
         <div className="px-5 pb-4">
           {transactions.length === 0 ? (
-            <p className="pl-7 text-sm text-subtle">{t("noTransactions")}</p>
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 pl-7">
+              <p className="text-sm text-subtle">{t("noTransactions")}</p>
+              <Button variant="ghost" size="sm" aria-label={t("edit", { name: themaName })} onClick={onEdit}>
+                <Pencil className="size-4" />
+                {t("app:common.edit")}
+              </Button>
+            </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[760px] text-sm">

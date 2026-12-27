@@ -2,9 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { __setTestDatabase, getDb } from "@/db/client";
 import { resetDatabase } from "@/db/migrate";
 import { createAsset } from "@/db/repositories/assets";
-import { listImportFiles } from "@/db/repositories/importFiles";
+import { listImportFiles, saveImportFile } from "@/db/repositories/importFiles";
 import { setSetting } from "@/db/repositories/settings";
-import { importAndRecord } from "@/lib/import/autoImport";
+import { applyBrokerImport, depotSignature, importAndRecord, suggestAccount, suggestDepot } from "@/lib/import/autoImport";
+import { readFormat } from "@/lib/import/fileFormat";
+import { detectHeaderRowIndex, parseRawGrid } from "@/lib/import/parseFile";
+import { readBrokerFiles } from "@/lib/import/readBrokerFiles";
 import { isValidIban } from "@/lib/ownIban";
 import { scanImportFolder } from "@/lib/import/importFolder";
 import { createSqliteTestDatabase } from "@/test/sqliteTestDb";
@@ -60,12 +63,28 @@ describe("Datei ohne Rückfrage einlesen", () => {
     expect(await count(id)).toBe(4);
   });
 
-  it("findet es ohne IBAN über bekannte Buchungen, sonst über frühere Dateien gleicher Bauart", async () => {
+  it("findet es ohne IBAN über bekannte Buchungen", async () => {
     const [first, second] = [await giro("Eins"), await giro("Zwei", IBAN)];
     await run(statement(MARCH, [`Konto;${IBAN}`]));
     expect(await run(statement([...MARCH, "01.04.2026;ALDI;Einkauf;-9,99"]))).toMatchObject({ assetId: second, rowsNew: 1, rowsKnown: 3 });
-    expect(await run(statement(["01.06.2026;Kino;Karten;-24,00"]))).toMatchObject({ assetId: second, rowsNew: 1 });
     expect(await count(first)).toBe(0);
+  });
+
+  it("liest eine fremde Datei mit bekannten Spalten nicht still ein, schlägt das Konto aber vor", async () => {
+    await giro("Eins");
+    const usual = await giro("Zwei", IBAN);
+    await run(statement(MARCH, [`Konto;${IBAN}`]));
+    const foreign = statement(["01.06.2026;Unbekannt GmbH;Rechnung 4711;-2.400,00", "02.06.2026;Kino;Karten;-24,00"]);
+    expect(await run(foreign)).toMatchObject({ status: "waiting", reason: "account", rowsNew: 0 });
+    expect(await count(usual)).toBe(3);
+
+    const suggest = async (text: string) => {
+      const raw = await parseRawGrid(new File([text], "umsaetze.csv"));
+      return suggestAccount("umsaetze.csv", raw.grid, await readFormat(raw, detectHeaderRowIndex(raw.grid)!));
+    };
+    expect(await suggest(foreign)).toBe(usual);
+    // Steht eine andere IBAN darin, gehört sie sicher nicht dorthin.
+    expect(await suggest(statement(["01.06.2026;Kino;Karten;-24,00"], ["Konto;DE02120300000000202051"]))).not.toBe(usual);
   });
 
   it("fragt nach, statt zu raten", async () => {
@@ -86,6 +105,30 @@ describe("Datei ohne Rückfrage einlesen", () => {
   it("prüft die Prüfziffer einer IBAN", () => {
     expect(isValidIban(IBAN)).toBe(true);
     expect(isValidIban("DE89370400440532013001")).toBe(false);
+  });
+});
+
+describe("Depotdatei ohne Rückfrage einlesen", () => {
+  const FIELDS = ["datetime", "date", "account_type", "category", "type", "asset_class", "name", "symbol", "shares", "price", "amount", "fee", "tax", "currency", "original_amount", "original_currency", "fx_rate", "description", "transaction_id", "counterparty_name", "counterparty_iban", "payment_reference", "mcc_code"];
+  const line = (fields: Record<string, string>) => FIELDS.map((f) => `"${{ currency: "EUR", account_type: "DEFAULT", ...fields }[f] ?? ""}"`).join(",");
+  const buy = (transaction_id: string, date: string) =>
+    line({ transaction_id, date, category: "TRADING", type: "BUY", asset_class: "STOCK", name: "Apple", symbol: "US0378331005", shares: "2", price: "25.5", amount: "-51.00" });
+  const file = (...rows: string[]) => [FIELDS.map((f) => `"${f}"`).join(","), ...rows].join("\n");
+
+  it("nur mit bekannten Buchungen, sonst fragt Klarwert und schlägt das bisherige Depot vor", async () => {
+    const depotId = await createAsset({ name: "Depot", kind: "account", account_type: "depot", owner_ids: [] });
+    const cashId = await giro("Verrechnung");
+    const text = file(buy("t1", "2026-03-06"));
+    // Die erste Datei ordnet der Nutzer im Fenster zu.
+    expect(await run(text, "tr.csv")).toMatchObject({ status: "waiting", reason: "account" });
+    const raw = await parseRawGrid(new File([text], "tr.csv"));
+    await applyBrokerImport(await readBrokerFiles([new File([text], "tr.csv")]), { depotId, cashId }, null);
+    await saveImportFile({ folder: "manual", name: "tr.csv", size: 1, modifiedMs: 1 }, { status: "imported", reason: null, kind: "depot", signature: depotSignature(raw.grid), assetId: depotId, cashAssetId: cashId, rowsNew: 1, rowsKnown: 0 });
+
+    expect(await run(file(buy("t1", "2026-03-06"), buy("t2", "2026-04-07")), "tr.csv")).toMatchObject({ status: "imported", assetId: depotId, cashAssetId: cashId, rowsNew: 2 });
+    const foreign = file(buy("x9", "2026-05-08"));
+    expect(await run(foreign, "tr.csv")).toMatchObject({ status: "waiting", reason: "account", rowsNew: 0 });
+    expect(await suggestDepot(await readBrokerFiles([new File([foreign], "tr.csv")]), raw.grid)).toEqual({ depotId, cashId });
   });
 });
 

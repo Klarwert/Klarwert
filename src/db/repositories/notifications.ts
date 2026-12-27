@@ -61,12 +61,31 @@ async function isDismissed(type: NotificationType, refTable: string | null, refI
   return rows.some((r) => (type === "import_reminder" ? r.days < 30 : r.same_month === 1));
 }
 
+/** Die Anzahl in einer Meldung wie „6 mögliche Umbuchungen“. „Eine mögliche Umbuchung“ kommt ohne Ziffer aus. */
+function countIn(message: string): number {
+  return Number(/\d+/.exec(message)?.[0] ?? 1);
+}
+
+/** Weggeklickt bleibt weggeklickt, solange nichts dazukommt. Die gemerkte Zahl sinkt mit, damit der nächste Fund wieder auffällt. */
+async function isDismissedCount(type: NotificationType, count: number, message: string): Promise<boolean> {
+  const db = await getDb();
+  const [last] = await db.select<{ id: number; message: string }[]>(
+    "select id, message from notifications where type = $1 and ref_table = 'summary' and is_archived = $2 order by id desc limit 1",
+    [type, DISMISSED],
+  );
+  if (!last || count > countIn(last.message)) return false;
+  await db.execute("update notifications set message = $1 where id = $2", [message, last.id]);
+  return true;
+}
+
 export async function createOrUpdateNotification(input: {
   type: NotificationType;
   ref_table?: string | null;
   ref_id?: number | null;
   message: string;
   priority?: NotificationPriority;
+  /** Wie viele Funde die Meldung zusammenfasst. Weniger als zuvor heißt: Jemand hat etwas erledigt, das ist nichts Neues. */
+  count?: number;
 }): Promise<void> {
   const db = await getDb();
   const priority = input.priority ?? "info";
@@ -86,12 +105,16 @@ export async function createOrUpdateNotification(input: {
   if (existing.length > 0) {
     // Nur eine echte Änderung macht die Meldung wieder neu, nicht jede Prüfung.
     if (existing[0].message === input.message) return;
+    if (input.count !== undefined && input.count < countIn(existing[0].message)) {
+      await db.execute("update notifications set message = $1 where id = $2", [input.message, existing[0].id]);
+      return;
+    }
     await db.execute(
       "update notifications set message = $1, priority = $2, created_at = datetime('now'), is_read = 0 where id = $3",
       [input.message, priority, existing[0].id],
     );
   } else {
-    if (await isDismissed(input.type, refTable, refId, input.message)) return;
+    if (input.count !== undefined ? await isDismissedCount(input.type, input.count, input.message) : await isDismissed(input.type, refTable, refId, input.message)) return;
     const inserted = await db.execute(
       `insert into notifications (type, ref_table, ref_id, message, priority) 
        values ($1, $2, $3, $4, $5) on conflict do nothing`,
@@ -330,9 +353,13 @@ export async function checkSystemNotifications(): Promise<void> {
     ["contract_detected", "contractsDetected", newContracts],
     ["transfer_detected", "transfersDetected", suggested[0]?.count ?? 0],
   ] as const) {
-    if (count === 0) continue;
+    if (count === 0) {
+      // Alles erledigt: Was danach gefunden wird, ist wieder neu.
+      await db.execute("update notifications set is_archived = 1 where type = $1 and ref_table = 'summary' and is_archived = $2", [type, DISMISSED]);
+      continue;
+    }
     // Der feste Bezug verhindert Doppelte, wenn zwei Prüfungen gleichzeitig laufen: null wäre für den Index nie gleich.
-    await createOrUpdateNotification({ type, ref_table: "summary", ref_id: 0, message: t(key, { count }), priority: "info" });
+    await createOrUpdateNotification({ type, ref_table: "summary", ref_id: 0, message: t(key, { count }), priority: "info", count });
     markValid(type, "summary", 0);
   }
 

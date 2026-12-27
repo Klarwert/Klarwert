@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { __setTestDatabase, getDb, runInTransaction } from "@/db/client";
+import { __setTestDatabase, getDb, runInTransaction, withoutWrites } from "@/db/client";
 import { createSqliteTestDatabase } from "@/test/sqliteTestDb";
 
 const pause = () => new Promise((resolve) => setTimeout(resolve, 2));
@@ -41,5 +41,24 @@ describe("runInTransaction", () => {
       }, db).catch(() => undefined);
     });
     expect(await values()).toEqual(["außen"]);
+  });
+
+  it("schreibt nichts, solange eine Sicherung läuft, und danach weiter", async () => {
+    const seen: string[][] = [];
+    const before = runInTransaction(async (db) => {
+      await pause();
+      await db.execute("insert into t (v) values ('vorher')");
+    });
+    const backup = withoutWrites(async () => {
+      seen.push(await values());
+      await pause();
+      seen.push(await values());
+      throw new Error("Platte voll");
+    });
+    const after = runInTransaction((db) => db.execute("insert into t (v) values ('nachher')"));
+    const results = await Promise.allSettled([before, backup, after]);
+    expect(results.map((r) => r.status)).toEqual(["fulfilled", "rejected", "fulfilled"]);
+    expect(seen).toEqual([["vorher"], ["vorher"]]);
+    expect(await values()).toEqual(["vorher", "nachher"]);
   });
 });

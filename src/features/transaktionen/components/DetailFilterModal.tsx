@@ -8,8 +8,8 @@ import {
 } from "@/components/ui/dialog";
 import { useTranslation } from 'react-i18next';
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { DateInput } from "@/components/DateInput";
+import { AmountInput } from "@/components/AmountInput";
+import { useAccountAndPerson } from "@/components/FilterMenu";
 import { Label } from "@/components/ui/label";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
@@ -23,8 +23,9 @@ import { CategorySelect } from "@/components/CategorySelect";
 import { ChevronDown } from "lucide-react";
 import { useTags } from "@/hooks/useTags";
 import { useSparzwecke } from "@/hooks/useSparzwecke";
-import { todayIso } from "@/lib/dates";
 import type { Tristate } from "@/db/repositories/transactions";
+import { formatAmountInputOnBlur, parseAmountOrNaN } from "@/lib/money";
+import { useGlobalFilterStore } from "@/stores/globalFilterStore";
 
 export interface DetailFilterState {
   categoryId: number | null;
@@ -38,10 +39,10 @@ export interface DetailFilterState {
   reviewed: Tristate;
   excludedFromStats: Tristate;
   uncategorized: Tristate;
-  /** Wenn gesetzt, überschreiben diese den seitenweiten Zeitraum-Zustand (nur für diese Filterung). */
-  customDateFrom: string;
-  customDateTo: string;
 }
+
+/** Im Fenster stehen auch Konto und Person. Sie gelten auf allen Seiten und liegen deshalb im gemeinsamen Speicher. */
+type FormState = DetailFilterState & Record<"account" | "person", number | null>;
 
 export const EMPTY_DETAIL_FILTER: DetailFilterState = {
   categoryId: null,
@@ -55,9 +56,13 @@ export const EMPTY_DETAIL_FILTER: DetailFilterState = {
   reviewed: "all",
   excludedFromStats: "all",
   uncategorized: "all",
-  customDateFrom: "",
-  customDateTo: "",
 };
+
+/** Grenze in Cent. Ohne lesbaren Betrag gilt keine, statt dass die Liste leer bleibt. */
+export function amountLimit(text: string): number | undefined {
+  const cents = parseAmountOrNaN(text);
+  return Number.isNaN(cents) ? undefined : cents;
+}
 
 interface DetailFilterModalProps {
   open: boolean;
@@ -70,27 +75,26 @@ export const TRISTATE_KEYS = ["contract", "transfer", "saving", "reviewed", "exc
 
 export function DetailFilterModal({ open, initial, onOpenChange, onApply }: DetailFilterModalProps) {
   const { t } = useTranslation(['transaktionen', 'app', 'uebersicht']);
-  const [state, setState] = useState<DetailFilterState>(initial);
+  const accountAndPerson = useAccountAndPerson();
+  const { selectedAccountId, selectedPersonId } = useGlobalFilterStore();
+  const [state, setState] = useState<FormState>({ ...initial, account: selectedAccountId, person: selectedPersonId });
   const { data: tags } = useTags();
   const { data: sparzwecke } = useSparzwecke();
 
   useEffect(() => {
-    if (open) setState(initial);
-  }, [open, initial]);
+    if (open) setState({ ...initial, account: selectedAccountId, person: selectedPersonId });
+  }, [open, initial, selectedAccountId, selectedPersonId]);
 
   function setTristate(key: keyof DetailFilterState, value: Tristate) {
     setState((prev) => ({ ...prev, [key]: value }));
   }
 
   function handleApply() {
-    let { amountMin, amountMax, customDateFrom, customDateTo } = state;
-    if (amountMin && amountMax && Number(amountMin) > Number(amountMax)) {
-      [amountMin, amountMax] = [amountMax, amountMin];
-    }
-    if (customDateFrom && customDateTo && customDateFrom > customDateTo) {
-      [customDateFrom, customDateTo] = [customDateTo, customDateFrom];
-    }
-    onApply({ ...state, amountMin, amountMax, customDateFrom, customDateTo });
+    const { account, person, ...detail } = state;
+    let [amountMin, amountMax] = [detail.amountMin, detail.amountMax].map((text) => (amountLimit(text) === undefined ? "" : formatAmountInputOnBlur(text)));
+    if ((amountLimit(amountMin) ?? -Infinity) > (amountLimit(amountMax) ?? Infinity)) [amountMin, amountMax] = [amountMax, amountMin];
+    for (const filter of accountAndPerson) filter.select(filter.key === "account" ? account : person);
+    onApply({ ...detail, amountMin, amountMax });
     onOpenChange(false);
   }
 
@@ -101,44 +105,31 @@ export function DetailFilterModal({ open, initial, onOpenChange, onApply }: Deta
           <DialogTitle>{t('filter.title')}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="filter-period-mode">{t('filter.period')}</Label>
-            <Select
-              value={state.customDateFrom || state.customDateTo ? "custom" : "page"}
-              onValueChange={(v) => {
-                if (v === "page") setState((p) => ({ ...p, customDateFrom: "", customDateTo: "" }));
-                else setState((p) => ({ ...p, customDateFrom: p.customDateFrom || todayIso(), customDateTo: p.customDateTo || todayIso() }));
-              }}
-            >
-              <SelectTrigger id="filter-period-mode">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="page">{t('filter.periodPage')}</SelectItem>
-                <SelectItem value="custom">{t('filter.periodCustom')}</SelectItem>
-              </SelectContent>
-            </Select>
-            {(state.customDateFrom || state.customDateTo) && (
-              <div className="grid grid-cols-2 gap-3 pt-1">
-                <div className="space-y-1.5">
-                  <Label htmlFor="filter-date-from">{t('filter.from')}</Label>
-                  <DateInput
-                    id="filter-date-from"
-                    value={state.customDateFrom}
-                    onChange={(v) => setState((p) => ({ ...p, customDateFrom: v }))}
-                  />
+          {accountAndPerson.length > 0 && (
+            <div className="grid grid-cols-2 gap-3">
+              {accountAndPerson.map((filter) => (
+                <div key={filter.key} className="min-w-0 space-y-1.5">
+                  <Label htmlFor={`filter-${filter.key}`}>{filter.title}</Label>
+                  <Select
+                    value={String(state[filter.key] ?? "all")}
+                    onValueChange={(v) => setState((p) => ({ ...p, [filter.key]: v === "all" ? null : Number(v) }))}
+                  >
+                    <SelectTrigger id={`filter-${filter.key}`}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">{filter.all}</SelectItem>
+                      {filter.items.map((item) => (
+                        <SelectItem key={item.id} value={String(item.id)}>
+                          {item.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="filter-date-to">{t('filter.to')}</Label>
-                  <DateInput
-                    id="filter-date-to"
-                    value={state.customDateTo}
-                    onChange={(v) => setState((p) => ({ ...p, customDateTo: v }))}
-                  />
-                </div>
-              </div>
-            )}
-          </div>
+              ))}
+            </div>
+          )}
 
           <div className="space-y-1.5">
             <Label>{t('filter.category')}</Label>
@@ -195,21 +186,11 @@ export function DetailFilterModal({ open, initial, onOpenChange, onApply }: Deta
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label htmlFor="filter-amount-min">{t('filter.amountMin')}</Label>
-              <Input
-                id="filter-amount-min"
-                inputMode="decimal"
-                value={state.amountMin}
-                onChange={(e) => setState((p) => ({ ...p, amountMin: e.target.value }))}
-              />
+              <AmountInput id="filter-amount-min" value={state.amountMin} onChange={(amountMin) => setState((p) => ({ ...p, amountMin }))} />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="filter-max">{t('filter.amountMax')}</Label>
-              <Input
-                id="filter-max"
-                inputMode="decimal"
-                value={state.amountMax}
-                onChange={(e) => setState((p) => ({ ...p, amountMax: e.target.value }))}
-              />
+              <AmountInput id="filter-max" value={state.amountMax} onChange={(amountMax) => setState((p) => ({ ...p, amountMax }))} />
             </div>
           </div>
 
@@ -242,7 +223,7 @@ export function DetailFilterModal({ open, initial, onOpenChange, onApply }: Deta
           </Collapsible>
         </div>
         <DialogFooter className="sm:justify-between">
-          <Button variant="ghost" onClick={() => setState(EMPTY_DETAIL_FILTER)}>{t('app:common.reset')}</Button>
+          <Button variant="ghost" onClick={() => setState({ ...EMPTY_DETAIL_FILTER, account: null, person: null })}>{t('app:common.reset')}</Button>
           <Button onClick={handleApply}>{t('app:common.apply')}</Button>
         </DialogFooter>
       </DialogContent>

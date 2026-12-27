@@ -1,8 +1,10 @@
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import { useFileImport } from "@/features/import/useFileImport";
 import { createBackupIfDue } from "@/lib/backups";
 import { updateCommunityDataIfDue } from "@/lib/communityRules";
+import { showErrorToast } from "@/lib/errorToast";
 import { useSyncActions } from "./useSync";
 
 /** So genau trifft Klarwert die geplante Uhrzeit. Die Prüfung kostet nur ein paar Abfragen. */
@@ -11,6 +13,7 @@ const SLOW_INTERVAL_MS = 30 * 60_000;
 
 /** Hält Konten, Kurse, Importordner und Sicherungen aktuell, solange die App offen ist. Ob ein Abruf fällig ist, entscheidet die Logik. */
 export function BackgroundSync() {
+  const { t } = useTranslation("profil");
   const queryClient = useQueryClient();
   const { syncInBackground } = useSyncActions();
   const { scanInBackground } = useFileImport();
@@ -20,7 +23,11 @@ export function BackgroundSync() {
     const slow = () => {
       scan();
       void createBackupIfDue()
-        .then((created) => (created ? queryClient.invalidateQueries({ queryKey: ["auto-backups"] }) : undefined))
+        .then(async (created) => {
+          if (!created) return;
+          if (!created.verified) showErrorToast(t("backup.damaged"));
+          await queryClient.invalidateQueries({ queryKey: ["auto-backups"] });
+        })
         .catch((e) => console.warn("[Sicherung] Automatische Sicherung fehlgeschlagen", e));
     };
     sync();
@@ -42,6 +49,6 @@ export function BackgroundSync() {
       window.removeEventListener("focus", back);
       window.removeEventListener("online", sync);
     };
-  }, [syncInBackground, scanInBackground, queryClient]);
+  }, [syncInBackground, scanInBackground, queryClient, t]);
   return null;
 }

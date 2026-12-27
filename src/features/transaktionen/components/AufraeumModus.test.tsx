@@ -6,6 +6,7 @@ import { createRule } from "@/db/repositories/rules";
 import { updateTransaction, type TransactionWithTags } from "@/db/repositories/transactions";
 import type { Category } from "@/db/types";
 import { learnCategory } from "@/lib/learnCategory";
+import { reevaluateAllRuleBasedTransactions } from "@/lib/pipeline";
 import { AufraeumModus } from "./AufraeumModus";
 
 const booking = (id: number, counterparty: string, purpose: string | null = null) => ({ id, asset_id: 1, booking_date: "2026-12-01", amount_cents: -2_000 - id, counterparty, purpose, real_payee: null }) as TransactionWithTags;
@@ -17,6 +18,7 @@ vi.mock("@/db/repositories/transactions", () => ({
 }));
 vi.mock("@/db/repositories/rules", () => ({ createRule: vi.fn(() => Promise.resolve(1)) }));
 vi.mock("@/lib/learnCategory", () => ({ canLearnFrom: () => true, learnCategory: vi.fn(() => Promise.resolve("Zalando SE")) }));
+vi.mock("@/lib/pipeline", () => ({ reevaluateAllRuleBasedTransactions: vi.fn(() => Promise.resolve()) }));
 vi.mock("@/lib/pipeline/suggest-category", () => ({ suggestCategory: () => Promise.resolve(null) }));
 vi.mock("@/hooks/useCategories", async (original) => ({ ...(await original<typeof import("@/hooks/useCategories")>()), useCategories: () => ({ data: [household] }) }));
 
@@ -37,4 +39,9 @@ it("hält nur für eine Regel fest, was sie auch trifft: Der Kauf über PayPal z
   ]);
   expect(vi.mocked(createRule).mock.calls[0][0]).toEqual([{ field: "counterparty", operator: "contains", value: "Zalando SE" }]);
   expect(vi.mocked(learnCategory).mock.calls).toEqual([[expect.objectContaining({ id: 2 }), 5]]);
+
+  // Die neue Regel gilt danach auch für Buchungen außerhalb des gewählten Zeitraums.
+  expect(reevaluateAllRuleBasedTransactions).not.toHaveBeenCalled();
+  fireEvent.click(await screen.findByRole("button", { name: "Fertig" }));
+  expect(reevaluateAllRuleBasedTransactions).toHaveBeenCalledOnce();
 });

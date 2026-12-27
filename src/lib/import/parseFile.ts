@@ -10,6 +10,7 @@ import {
 import { isAccountHeader } from "@/lib/import/heuristics";
 import { parseAmountWithFormat } from "@/lib/money";
 import { parseGermanDateToIso } from "@/lib/dates";
+import { assertReasonableWorkbook, FileTooLargeError } from "@/lib/import/workbookLimits";
 
 export interface ParsedFile {
   headers: string[];
@@ -22,7 +23,7 @@ export interface ParsedFile {
   };
 }
 
-export const MAX_IMPORT_FILE_BYTES = 20 * 1024 * 1024;
+const MAX_IMPORT_FILE_BYTES = 20 * 1024 * 1024;
 
 /** CSV-/Excel-Zellwert (PapaParse: `unknown`, read-excel-file: auch `Date`) in getrimmten String wandeln. */
 function cellToString(value: unknown): string {
@@ -49,9 +50,14 @@ export interface RawGridResult {
  */
 const XLSX_RE = /\.xlsx$/i;
 
-/** Roh-Raster ohne Annahme, welche Zeile die Kopfzeile ist (für Schritt 1.5). */
+/**
+ * Roh-Raster ohne Annahme, welche Zeile die Kopfzeile ist (für Schritt 1.5). Alle Importe laufen hier durch,
+ * deshalb gelten die Grenzen auch hier. Wirft `FileTooLargeError`.
+ */
 export async function parseRawGrid(file: File): Promise<RawGridResult> {
+  if (file.size > MAX_IMPORT_FILE_BYTES) throw new FileTooLargeError();
   if (XLSX_RE.test(file.name)) {
+    assertReasonableWorkbook(new Uint8Array(await file.arrayBuffer()));
     // v9-API: der Default-Export liefert alle Sheets zurück, `readSheet` gezielt nur das erste
     // (siehe Migrationshinweise 6.x -> 9.x im README von read-excel-file).
     const { readSheet } = await import("read-excel-file/browser");
@@ -91,17 +97,11 @@ function looksLikeHeaderRow(row: string[]): boolean {
 export function detectHeaderRowIndex(grid: string[][]): number | null {
   const named = grid.slice(0, 40).findIndex(isAccountHeader);
   if (named !== -1) return named;
+  // Breiteste Zeile ab hier, von unten gezählt. Jede Zeile einzeln zu vergleichen dauert bei großen Dateien ewig.
+  const widest = new Array<number>(grid.length);
+  for (let r = grid.length - 1; r >= 0; r -= 1) widest[r] = Math.max(grid[r].length, widest[r + 1] ?? 0);
   for (let r = 0; r < grid.length; r += 1) {
-    const len = grid[r].length;
-    if (len <= 1 || !looksLikeHeaderRow(grid[r])) continue;
-    let consistent = true;
-    for (let i = r; i < grid.length; i += 1) {
-      if (grid[i].length > len) {
-        consistent = false;
-        break;
-      }
-    }
-    if (consistent) return r;
+    if (grid[r].length > 1 && widest[r] === grid[r].length && looksLikeHeaderRow(grid[r])) return r;
   }
   return null;
 }

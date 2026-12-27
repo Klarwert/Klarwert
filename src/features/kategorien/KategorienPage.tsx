@@ -160,7 +160,7 @@ export function KategorienPage() {
             />
           </div>
           {groups.length > 0 ? (
-            <CategoryCards categories={categories} groups={groups} sums={sums} openCount={openCount} onSelect={setSelected} />
+            <CategoryCards categories={categories} groups={groups} sums={sums} openCount={openCount} collapseUnused={scope === "all" && !search.trim()} onSelect={setSelected} />
           ) : (
             <p className="card p-5 text-sm text-subtle">{t(scope === "own" && !search ? "categories.noOwn" : "categories.noResults")}</p>
           )}

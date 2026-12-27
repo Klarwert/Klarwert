@@ -19,7 +19,7 @@ pub fn decode(bytes: &[u8]) -> String {
 }
 
 pub fn to_latin1(text: &str) -> Result<Vec<u8>, String> {
-    text.chars().map(|c| u8::try_from(u32::from(c)).map_err(|_| format!("invalid_credentials: Das Zeichen „{c}“ kennt FinTS nicht"))).collect()
+    text.chars().map(|c| u8::try_from(u32::from(c)).map_err(|_| "invalid_credentials: Ein Zeichen kennt FinTS nicht".to_string())).collect()
 }
 
 pub fn escape(text: &str) -> String {

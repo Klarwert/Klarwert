@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { writesDone } from "@/db/client";
+import { withoutWrites, writesDone } from "@/db/client";
 
 /** Verschlüsselung, Sperre und Entfernen. Die Arbeit macht der native Teil (`src-tauri/src/protection.rs`). */
 
@@ -30,6 +30,28 @@ export const setAppPassword = (current: string | null, next: string | null) =>
 
 /** `null` bei falschem Passwort */
 export const getRecoveryCode = (password: string | null) => invoke<string | null>("protection_code", { password: password && normalized(password) });
+
+const RENEWED = "klarwert.codeRenewed";
+
+/**
+ * Verschlüsselt alles mit einem neuen Schlüssel und lädt neu, danach zeigt Klarwert den neuen Code. `false`: Das Passwort
+ * stimmt nicht. Nach einem Fehler ist die Datenbank geschlossen, dann hilft nur neu laden.
+ */
+export async function renewRecoveryCode(password: string | null): Promise<boolean> {
+  const left = await withoutWrites(() => invoke<number | null>("protection_renew_code", { password: password && normalized(password) }));
+  if (left === null) return false;
+  sessionStorage.setItem(RENEWED, String(left));
+  window.location.reload();
+  return true;
+}
+
+/** Wurde der Code gerade erneuert? Dann die Zahl der Sicherungen, die weiter nur mit dem alten aufgehen, sonst `null`. */
+export function renewedCode(): number | null {
+  const left = sessionStorage.getItem(RENEWED);
+  return left === null ? null : Number(left);
+}
+
+export const forgetRenewedCode = () => sessionStorage.removeItem(RENEWED);
 
 /** Sicherungen aus der Zeit vor 0.2 verschlüsseln. Erst wenn der Code sicher abgelegt ist, bis dahin sind sie der Rückweg. */
 export const encryptOldBackups = () => invoke("protection_encrypt_old_backups");

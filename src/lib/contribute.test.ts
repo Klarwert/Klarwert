@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { bankProfileFileUrl, bankProfileIssueUrl, buildBankProfile, looksPersonal, MAX_URL_LENGTH, reportUrl, systemName } from "./contribute";
+import { bankProfileFileUrl, bankProfileIssueUrl, buildBankProfile, MAX_URL_LENGTH, reportUrl, systemName } from "./contribute";
+import { looksPersonal } from "./personalData";
 import type { FileFormat } from "./import/fileFormat";
 
 const format = (headers: string[]): FileFormat => ({

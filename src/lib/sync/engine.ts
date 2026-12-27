@@ -65,6 +65,7 @@ async function fetchData(
   login: InteractiveLogin | null,
 ): Promise<SyncAccountData[]> {
   const vault = await getVaultOverview();
+  if (vault.unreadable && connection.provider !== "scalable") throw new SyncError("vault_unreadable");
   switch (connection.provider) {
     case "enable_banking": {
       const session = vault.sessions[String(connection.id)];

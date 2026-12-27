@@ -1,6 +1,9 @@
 {
   "copy": "Copy",
   "copied": "Copied",
+  "approval": {
+    "left": "The approval for {{names}} could not be ended. Klarwert no longer fetches anything, but the approval stays active at Enable Banking until its end date. You can end it on their website."
+  },
   "add": {
     "title": "Add an account or portfolio",
     "description": "Where is it held? You will then see how it works, step by step.",
@@ -107,7 +110,7 @@
       "open": "Open Enable Banking",
       "chooseFile": "Choose file",
       "appId": "Application ID (shown with the application)",
-      "storage": "The key is stored encrypted on this device. After that nobody can read it back, not even you. It is not part of backups.",
+      "storage": "Klarwert stores the key encrypted on this device and does not show it again. It is not part of backups.",
       "check": "Check access",
       "signIn": "Sign in to Enable Banking",
       "signInText": "Enter your email address. You will receive a link, there is no password. After that the “API applications” page with the form opens.",
@@ -119,14 +122,13 @@
       "search": "Search for a bank",
       "noMatch": "No bank found.",
       "notFound": "“{{bank}}” is not in the list. Choose your bank:",
-      "description": "Next, the sign-in page of {{bank}} opens. You enter your credentials only there, Klarwert never sees them.",
+      "description": "Next, the sign-in page of {{bank}} opens in your browser. You enter your credentials only there, Klarwert never sees them.",
       "start": "Sign in to {{bank}}",
       "waiting": "Waiting for sign-in…",
       "windowTitle": "Sign in to {{bank}}",
-      "useBrowser": "Not working? Sign in with your browser",
       "otherBank": "Choose another bank",
-      "pasteLabel": "Address of the last page",
-      "pasteHint": "After signing in, the browser shows an error page. That is expected: copy its full address from the address bar and paste it here.",
+      "pasteLabel": "Last step: address of the final page",
+      "pasteHint": "At the end, the browser shows an error page. That is expected: copy its full address from the address bar and paste it here. Klarwert then continues by itself.",
       "finish": "Continue",
       "redoSetup": "Set up access again",
       "hint": {
@@ -134,13 +136,21 @@
       },
       "renewText": "Banks require a new sign-in every few months. Your accounts, transactions and categories stay as they are.",
       "why": "With this sign-in you allow Klarwert to fetch your accounts. It usually lasts for several months.",
-      "descriptionInApp": "Next, the Enable Banking page opens. You enter your {{bank}} credentials there, and Enable Banking passes them on to the bank. Klarwert never sees them.",
+      "descriptionInApp": "Next, the Enable Banking page opens in your browser. You enter your {{bank}} credentials there, and Enable Banking passes them on to the bank. Klarwert never sees them.",
       "confirm": "Entered your credentials? Then open your banking app and confirm the request. If there are several, decline the older ones.",
       "slow": "Taking longer? Cancel and sign in again.",
-      "slowInApp": "Does the window still say “Waiting for completion of authentication”? Then your confirmation did not arrive, and the page keeps waiting forever. Look in the banking app itself, not every request shows up as a notification. If there is none, cancel and sign in again.",
+      "slowInApp": "Does the page still say “Waiting for completion of authentication”? Then your confirmation did not arrive, and the page keeps waiting forever. Look in the banking app itself, not every request shows up as a notification. If there is none, sign in again.",
       "cancel": "Cancel",
       "reference": "Enable Banking reference: {{id}}",
-      "useWindow": "Sign in with the Klarwert window instead"
+      "useWindow": "Not working? Sign in with the Klarwert window",
+      "address": "Check the address bar before you type: up to the first slash, the address ends in enablebanking.com or the address of your bank.",
+      "reopen": "Open the page again",
+      "validity": {
+        "label": "Access lasts for",
+        "days": "{{count}} days",
+        "max": "{{count}} days (maximum)",
+        "hint": "After that you sign in again. You can end it at any time before."
+      }
     },
     "form": {
       "environment": "Click “Production”. “Sandbox” is preselected, which does not give access to real accounts.",
@@ -159,6 +169,14 @@
       "every": "You need to do this once per bank. Enable Banking only returns accounts that are linked here.",
       "twice": "{{bank}} asks for two sign-ins during setup: with the first you show Enable Banking that the accounts are yours. With the second you allow Klarwert to fetch them. After that, one every few months is enough.",
       "done": "{{bank}} is unlocked, continue"
+    },
+    "keyFile": {
+      "title": "Key saved",
+      "text": "You no longer need the file {{name}}. Do not leave it there, because any program can read it.",
+      "trash": "Move to trash",
+      "keep": "Keep",
+      "done": "The file is in the trash. Empty it to remove the file for good.",
+      "failed": "That did not work. Please delete the file {{name}} yourself."
     }
   },
   "comdirect": {
@@ -219,6 +237,11 @@
       "windows": "Open “Terminal” from the start menu, paste this command and press Enter:",
       "linux": "Open a terminal, paste this command and press Enter:",
       "after": "Your browser then opens. Sign in to Scalable there and confirm on your phone. Back in Klarwert, click “Check connection”."
+    },
+    "program": {
+      "found": "Klarwert found this program:",
+      "question": "Did you install it from Scalable? Klarwert only runs what you have confirmed once.",
+      "approve": "Yes, use this program"
     }
   },
   "list": {
@@ -235,19 +258,24 @@
     "expires_one": "Your bank's approval expires in one day.",
     "expires_other": "Your bank's approval expires in {{count}} days.",
     "disconnectTitle": "Disconnect {{name}}?",
-    "disconnectDescription": "Klarwert stops updating this account and deletes the stored credentials. Your accounts and transactions stay.",
+    "disconnectDescription": "Klarwert stops updating this account and deletes the stored credentials. It also ends an approval at Enable Banking. Your accounts and transactions stay.",
     "disconnectConfirm": "Disconnect"
   },
-  "button": {
-    "attention": "Update, one bank needs you to sign in",
-    "update": "Update now"
+  "menu": {
+    "update": "Get transactions and prices",
+    "updating": "Getting them…",
+    "updateHint": "Banks, prices and new files",
+    "last": "Last updated: {{when}}",
+    "attention": "One bank needs you to sign in",
+    "add": "Connect a bank or read a file",
+    "addHint": "Also schedule and recent files"
   },
   "settings": {
     "title": "Connected banks and portfolios",
     "add": "Connect account",
     "forget": "Remove credentials",
     "forgetTitle": "Remove all credentials?",
-    "forgetText": "Klarwert deletes all stored bank credentials. Accounts and transactions stay. To fetch new data you sign in again.",
+    "forgetText": "Klarwert ends the approvals at Enable Banking and deletes all stored bank credentials. Accounts and transactions stay. To fetch new data you sign in again.",
     "forgetConfirm": "Remove",
     "forgetDone": "Credentials removed",
     "cancel": "Cancel",
@@ -285,7 +313,9 @@
     "unexpected": "The provider gave an unexpected answer. Try again. If it keeps happening, the message below helps when reporting it to Klarwert.",
     "accounts_not_linked": "Signing in worked, but Enable Banking does not release the accounts yet. Unlock the bank there first, as described below.",
     "not_registered": "The bank does not accept Klarwert on this route yet.",
-    "login_timeout": "No confirmation from your bank arrived within ten minutes. Open your banking app, decline old requests and sign in again. If it still does not work, use the browser or import your transactions from a file for now."
+    "login_timeout": "No confirmation arrived from your bank within ten minutes. Open your banking app, decline old requests and sign in again. If it still does not work, import your transactions as a file for now.",
+    "vault_unreadable": "The stored credentials can no longer be read, for example after moving to another computer. Set up the bank again. Klarwert keeps the old file and does not overwrite it.",
+    "program_unconfirmed": "Confirm once which program Klarwert may run for Scalable."
   },
   "guide": {
     "introAuto": "Klarwert fetches new transactions by itself.",
@@ -330,7 +360,7 @@
     "balanceHint": "Prefilled with the sum of all transactions. If the app shows a different balance, enter that one.",
     "problem": {
       "pdf": "“{{file}}” is a PDF, which Klarwert cannot read. It needs the CSV export.",
-      "size": "“{{file}}” is larger than 20 MB.",
+      "size": "“{{file}}” is too large.",
       "account": "“{{file}}” is a bank statement. Import it on the “Net Worth” page using “Import file”.",
       "unknown": "“{{file}}” has no columns for date, ISIN and shares, so Klarwert cannot make sense of it.",
       "empty": "The file contains no purchases, sales or dividends."
@@ -348,7 +378,7 @@
     "time": "Time",
     "next": "Next time: {{at}}.",
     "catchUp": "If Klarwert was closed or offline, it catches up the next time you open it.",
-    "offHint": "Click the arrows at the top right whenever you want new transactions and prices."
+    "offHint": "Choose “Get transactions and prices” at the top right whenever you want new data."
   },
   "banner": {
     "expired": "The consent for {{name}} has expired. After signing in again, Klarwert catches up on everything.",
@@ -372,5 +402,12 @@
     "pin": "PIN or password",
     "pinHint": "Klarwert does not store the PIN and asks for it on every update.",
     "connect": "Sign in"
+  },
+  "passwordAdvice": {
+    "title": "Set an app password first?",
+    "text": "You are about to add access to your bank. Klarwert encrypts it, and the key is kept in your system’s keychain. Other programs you run on this computer can read it there. With an app password they no longer can.",
+    "set": "Set app password",
+    "later": "Later",
+    "where": "You can also do this at any time under Settings → Security."
   }
 }

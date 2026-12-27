@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { AccentPicker } from "./AccentPicker";
-import { PalettePicker } from "./PalettePicker";
+import { ColorPicker } from "./ColorPicker";
 import { SettingsGroup, SettingsRow } from "@/components/SettingsList";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -15,7 +14,7 @@ import { useSettingsStore } from "@/stores/settingsStore";
  * Stelle ein eigenes Bedienelement.
  */
 const GROUPS = {
-  look: ["language", "theme", "palette", "accent_color", "privacy_mode", "currency", "date_display_format"],
+  look: ["language", "theme", "palette", "privacy_mode", "currency", "date_display_format"],
   notifications: ["notification_level", "import_reminder_days", "notify_transfer_detected", "notify_contract_detected"],
   tax: ["kirchensteuer_aktiv", "kirchensteuer_satz"],
 } as const satisfies Record<string, SettingsKeys[]>;
@@ -78,8 +77,17 @@ export function DynamicSettings() {
         return (
           <SettingsGroup key={group} title={t(`settingsCategories.${group}`)}>
             {keys.map((key) => {
+              // Farbwelt und Akzentfarbe teilen sich eine Zeile.
               if (key === "palette")
-                return <PalettePicker key={key} value={settings.palette ?? "amethyst"} onChange={(palette) => void updateSetting("palette", palette)} />;
+                return (
+                  <ColorPicker
+                    key={key}
+                    palette={settings.palette ?? "amethyst"}
+                    accent={settings.accent_color ?? "match"}
+                    onPalette={(palette) => void updateSetting("palette", palette)}
+                    onAccent={(accent) => void updateSetting("accent_color", accent)}
+                  />
+                );
               const def = SETTINGS_REGISTRY[key] as unknown as SettingDefinition<any>;
               const value = settings[key] ?? def.default;
               const options = key in SELECT_OPTIONS ? SELECT_OPTIONS[key as keyof typeof SELECT_OPTIONS] : null;
@@ -87,9 +95,7 @@ export function DynamicSettings() {
               const hint = hintKey(key);
               return (
                 <SettingsRow key={key} htmlFor={id} label={(t as any)(`settingsKeys.${key}`) as string} hint={hint && t(`settingsHints.${hint}`)}>
-                  {key === "accent_color" ? (
-                    <AccentPicker value={settings.accent_color ?? "match"} palette={settings.palette ?? "amethyst"} onChange={(accent) => void updateSetting("accent_color", accent)} />
-                  ) : options ? (
+                  {options ? (
                     <Select value={String(value)} onValueChange={(v) => void updateSetting(key, v)}>
                       <SelectTrigger id={id} className="w-[230px]">
                         <SelectValue />

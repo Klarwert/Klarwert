@@ -1,10 +1,9 @@
-import { ArrowDownToLine, Eye, EyeOff, Lock, Search } from "lucide-react";
+import { Eye, EyeOff, Lock, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ActiveFilters, FilterMenu } from "@/components/FilterMenu";
 import { NotificationBellPopover } from "@/features/benachrichtigungen/NotificationBellPopover";
-import { UpdateButton } from "@/features/sync/UpdateButton";
+import { DataMenu } from "@/features/sync/DataMenu";
 import { useNavigationStore, type PageKey } from "@/stores/navigationStore";
-import { useImportStore } from "@/stores/importStore";
 import { useSearchStore } from "@/stores/searchStore";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useProtectionStore } from "@/stores/protectionStore";
@@ -12,8 +11,8 @@ import { lockNow } from "@/features/schutz/useAutoLock";
 import { shortcut } from "@/lib/utils";
 import { useTranslation } from "react-i18next";
 
-/** Nur hier wirken Konto und Person. Anderswo stünden die Filter nutzlos da. */
-const FILTERED_PAGES: PageKey[] = ["uebersicht", "vermoegen", "depot", "transaktionen", "budgets", "kategorien"];
+/** Nur hier wirken Konto und Person. Bei den Transaktionen stehen beide im Filterfenster der Seite. */
+const FILTERED_PAGES: PageKey[] = ["uebersicht", "vermoegen", "depot", "budgets", "kategorien"];
 
 export function Globalbar() {
   const { t } = useTranslation(["app", "schutz"]);
@@ -22,7 +21,6 @@ export function Globalbar() {
   const hasFilters = useNavigationStore((s) => FILTERED_PAGES.includes(s.currentPage));
 
   const openSearch = useSearchStore((s) => s.setOpen);
-  const openImport = useImportStore((s) => s.setDialogOpen);
   const privacyMode = useSettingsStore((s) => s.privacyMode);
   const setPrivacyMode = useSettingsStore((s) => s.setPrivacyMode);
   const privacyLabel = privacyMode ? t("globalbar.showAmounts") : t("globalbar.hideAmounts");
@@ -41,7 +39,6 @@ export function Globalbar() {
           <span className="sr-only xl:not-sr-only">{t("quickSearch.title")}</span>
           <kbd className="hidden font-sans text-xs xl:inline">{shortcut("K")}</kbd>
         </button>
-        <UpdateButton />
         <Button variant="ghost" size="icon" aria-pressed={privacyMode} aria-label={privacyLabel} title={privacyLabel} onClick={() => void setPrivacyMode(!privacyMode)}>
           {privacyMode ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
         </Button>
@@ -51,9 +48,7 @@ export function Globalbar() {
           </Button>
         )}
         <NotificationBellPopover />
-        <Button size="icon" className="ml-1.5" aria-label={t("common.import")} title={t("common.import")} onClick={() => openImport(true)}>
-          <ArrowDownToLine />
-        </Button>
+        <DataMenu />
       </div>
     </div>
   );

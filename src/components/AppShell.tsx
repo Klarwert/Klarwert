@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState, type ComponentType, type LazyExoticComponent } from "react";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Globalbar } from "@/components/Globalbar";
+import { PageHiddenContext } from "@/components/pageHidden";
 import { Sidebar } from "@/components/Sidebar";
 import { UpdateQuestion } from "@/components/UpdateQuestion";
 import { ImportHost } from "@/features/import/ImportHost";
@@ -43,7 +44,9 @@ function PageView({ page, hidden = false }: { page: PageKey; hidden?: boolean })
       <div className="mx-auto h-full max-w-[1240px]">
         <ErrorBoundary>
           <Suspense fallback={null}>
-            <Page />
+            <PageHiddenContext.Provider value={hidden}>
+              <Page />
+            </PageHiddenContext.Provider>
           </Suspense>
         </ErrorBoundary>
       </div>

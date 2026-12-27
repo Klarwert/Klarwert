@@ -3,6 +3,67 @@
 Alle relevanten Änderungen an Klarwert werden in dieser Datei dokumentiert.
 Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionsschema nach [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.4] – 2026-12-27
+
+### Hinzugefügt
+- **Verträge mit einem Klick bestätigen:** Neu erkannte Verträge bestätigst du direkt in der Zeile oder alle zusammen mit „Alle bestätigen“. Vertan? „Rückgängig“ nimmt es zurück. Verträge mit geändertem Preis bestätigst du weiter einzeln, der alte Preis steht jetzt vorn in der Zeile.
+- **Sicherheit auf einen Blick:** Einstellungen → Sicherheit prüft bei jedem Öffnen, ob die Datenbank verschlüsselt und unbeschädigt ist und ob sich die letzte Sicherung lesen lässt. Das Ergebnis steht dort in ganzen Sätzen.
+- **Alle Verbindungen nach außen an einer Stelle:** Du siehst, welche Bank über wen abgefragt wird, dass Klarwert nur liest, wann zuletzt und bis wann die Freigabe gilt. Dazu Kurse und Updates. Jede Verbindung lässt sich einzeln abschalten oder mit „Alle trennen“ alle auf einmal, deine Buchungen bleiben.
+- **Jede Sicherung wird geprüft:** Klarwert liest jede neue Sicherung und die zweite Kopie im eigenen Ordner noch einmal ganz. Stimmt etwas nicht, sagt es Bescheid und löscht keine älteren Sicherungen.
+- **Wiederherstellungscode erneuern:** Hat jemand deinen Code gesehen, bekommst du unter Einstellungen → Sicherheit einen neuen. Klarwert verschlüsselt Datenbank, Zugangsdaten und Sicherungen damit neu, der alte öffnet sie nicht mehr.
+- **Sperren mit dem Bildschirm:** Mit App-Passwort sperrt sich Klarwert, sobald du deinen Bildschirm sperrst. Unter Linux hängt es von der Oberfläche ab. Abschalten lässt es sich unter Einstellungen → Sicherheit.
+- **Dauer der Freigabe wählen:** Beim Verbinden einer Bank gibst du den Zugriff für 30 Tage, 90 Tage oder so lange, wie die Bank erlaubt.
+- **Häufige Empfänger in einem Schritt einordnen:** Unter „Kategorien → Händler“ wählst du die Kategorie direkt in der Zeile. Klarwert ordnet alle Buchungen des Empfängers ein, auch die kommenden.
+- **Spalten „Ausgang“ und „Eingang“:** Bei den Transaktionen lassen sich die Beträge getrennt zeigen, wie auf dem Kontoauszug. Du schaltest sie über „Spalten“ ein, auch der Export enthält sie dann.
+- **Updates überspringen und nachlesen:** Der Hinweis auf eine neue Version führt zu „Was ist neu?“. Mit „Überspringen“ meldet sich Klarwert erst bei der nächsten wieder.
+- **Herkunftsnachweis für jedes Release:** Damit lässt sich prüfen, dass eine Datei auf GitHub aus dem öffentlichen Quelltext gebaut wurde. Die Stückliste nennt jetzt auch alle Rust-Pakete.
+
+### Geändert
+- **Neue Fassung der Datenbank:** SQLCipher 4.20.0 mit SQLite 3.54.1. Vorhandene Daten und Sicherungen öffnet Klarwert wie bisher.
+- **Tabellen für Excel:** Den Ordner wählst du jetzt selbst. Bisher landeten die lesbaren Dateien in „Dokumente“, und den gleichen viele mit einer Cloud ab.
+- **Neue Dateien im Importordner:** Klarwert fragt nach, wenn eine Datei weder die IBAN deines Kontos noch Buchungen nennt, die es schon kennt. Das Konto ist dabei schon ausgewählt. Bisher genügten gleiche Spalten, auch bei einer fremden Datei.
+- Leicht zu erratende Passwörter wie „Passwort1“ oder „12345678“ nimmt Klarwert nicht mehr an, weder für die App noch für den Export. Vorhandene gelten weiter.
+- Beim Löschen steht jetzt dabei, welche Kopien Klarwert nicht erreicht: die deiner Cloud, von Time Machine und von anderen Programmen.
+- **Transaktionen, ein Filter statt zwei:** Konto, Person und alles andere stehen in einem Fenster. Was gerade gilt, steht als Feld über der Liste und lässt sich dort wieder ausschalten. Den Zeitraum wählst du nur noch oben auf der Seite, für einen eigenen klickst du auf den Monat.
+- Unkategorisierte Buchungen zählt nur noch der Knopf zum Aufräumen. Vorher stand die Zahl auch in der Zeile unter der Überschrift.
+- **Anmeldung bei der Bank im eigenen Browser:** Dort siehst du die Adresse, und dein Passwortmanager hilft beim Ausfüllen. Danach fügst du die letzte Adresse in Klarwert ein, weiter geht es von selbst. Das Fenster in Klarwert gibt es noch, falls das nicht klappt.
+- **Sicherung vor jedem Update:** Bisher legte Klarwert sie nur an, wenn die neue Version die Datenbank umbaut.
+- **Ein Knopf für neue Daten:** Der Pfeil oben rechts öffnet eine Auswahl: Buchungen und Kurse holen, oder eine Bank verbinden und eine Datei einlesen. Der zweite Knopf daneben entfällt. Braucht eine Bank deine Anmeldung, siehst du dort einen roten Punkt.
+- **Kategorien sind übersichtlicher:** Mitgelieferte Unterkategorien ohne Buchungen in diesem Jahr sind eingeklappt. Deine eigenen bleiben immer sichtbar, und die Suche findet weiterhin alle.
+- Farbwelt und Akzentfarbe stehen in den Einstellungen zusammen unter „Farben“.
+- Leere Themen auf der Steuerseite zeigen keine Knöpfe mehr. Zum Bearbeiten klappst du das Thema auf.
+- „Neu und zu erledigen“ auf der Übersicht zeigt auf Klick alle Aufgaben. Was du dort öffnest, gilt auch in der Glocke als gelesen.
+
+### Behoben
+- Bankformate aus dem Community-Repo ließen sich nicht aus einer Datei einlesen, obwohl der Knopf dafür da war.
+- Beim Aufräumen fehlten Buchungen, sobald mehr als 500 keine Kategorie hatten. Neue Regeln galten danach nur im gewählten Zeitraum, jetzt für alle Buchungen.
+- Die Glocke blieb offen, wenn ein Hinweis zu einer anderen Seite führte.
+- War die Händlerliste schon aktuell, blieb das Fenster zum Nachsehen leer.
+- Die Übersicht verwies auf weitere Hinweise „in der Glocke oben“, die dort gar nicht standen.
+- Nach dem Bestätigen von Verträgen zählte die Glocke sie bis zum nächsten Start weiter mit. Dasselbe galt für bestätigte Umbuchungen.
+- Gelesene und weggeklickte Hinweise auf neue Verträge und Umbuchungen kamen als neu zurück, sobald ein Teil davon erledigt war.
+- Der Betragsfilter der Transaktionen verstand weder Komma noch Tausenderpunkt: „12,50“ fand nichts, „1.000“ wurde zu 1 €.
+- Der Kalender zeigt Monate und Wochentage in der Sprache der App.
+- Ein geöffnetes Fenster am Rand, etwa ein Vertrag, blieb über der nächsten Seite stehen. Jetzt verschwindet es und ist wieder da, wenn du zurückkommst.
+- Der Knopf, der Bankformate aus einer Datei holt, heißt jetzt „Aus Datei einlesen“ statt „Importieren“.
+- Eine Sicherung konnte mit dem Speichern neuer Buchungen zusammentreffen. In seltenen Fällen hätte das die Datenbank beschädigen können. Die Sicherung wartet jetzt, bis alles gespeichert ist.
+- Der Hinweis zum Nachschlagen von Kurssymbolen nannte nur die ISIN. Bei Wertpapieren ohne ISIN geht die WKN an OpenFIGI.
+
+### Sicherheit
+- **Export als Tabelle:** „Alles als CSV“ schrieb Buchungstexte ungefiltert. Ein Verwendungszweck, der wie eine Formel beginnt, wäre in Excel ausgeführt worden. Jetzt steht er dort als Text.
+- **Import:** Präparierte Excel-Dateien, die sich beim Entpacken auf viele Gigabyte aufblähen, lehnt Klarwert ab, statt hängen zu bleiben.
+- „Zugangsdaten entfernen“ beendet jetzt auch die Freigaben bei deinen Banken. Vorher galten sie bis zum Enddatum weiter. Klappt das beim Trennen nicht, etwa ohne Internet, nennt Klarwert die Bank.
+- **Fehlermeldungen ohne Kontodaten:** Klarwert zeigt und speichert von der Fehlerantwort einer Bank nur noch Statuscode und Fehlerkennung. Vorher konnten Name oder IBAN darin stehen. Auch „Fehler melden“ nach einem Absturz lässt den Text weg, wenn er nach Kontodaten aussieht.
+- **Schlüsseldatei aufräumen:** Nach dem Einrichten liegt der Schlüssel von Enable Banking noch lesbar in „Downloads“. Klarwert legt ihn auf Wunsch in den Papierkorb.
+- **App-Passwort vor der ersten Bank:** Klarwert fragt einmal, ob du eins festlegen willst. Bisher stand der Rat nur in den Einstellungen.
+- **Scalable:** Klarwert zeigt, welches Programm es gefunden hat, und startet es erst nach deiner Bestätigung. Liegt es später woanders, fragt es neu.
+- Lässt sich die Datei mit den Zugangsdaten nicht lesen, hebt Klarwert sie auf, statt sie zu überschreiben, und sagt es dir.
+- Im Browser öffnet Klarwert nur noch einzeln freigegebene Seiten. Vorher war jede verschlüsselte Adresse möglich.
+- **Neue Versionen erscheinen erst nach der Prüfung:** Die fertigen Dateien werden unter Windows und Linux installiert und gestartet, bevor sie jemand laden kann.
+- **Updates sind besser geschützt:** Den Schlüssel, mit dem Updates unterschrieben werden, bekommt nur noch ein eigener Schritt nach einer Freigabe von Hand. Fremde Pakete laufen dort nicht.
+- Anfragen an Enable Banking gelten nur noch 15 Minuten statt einer Stunde. Vom Programm von Scalable nimmt Klarwert höchstens 20 MB an.
+- Stürzt Klarwert ab, legen macOS und Linux kein Abbild des Arbeitsspeichers mehr auf die Platte.
+
 ## [0.2.3] – 2026-12-27
 
 ### Hinzugefügt

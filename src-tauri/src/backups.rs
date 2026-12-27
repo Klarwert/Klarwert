@@ -8,7 +8,7 @@ use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
@@ -34,7 +34,7 @@ pub fn own_folder(config: &Path) -> Option<PathBuf> {
 
 /// Der erste Ordner, in den sich schreiben lässt, bekommt neue Sicherungen. macOS kann den Zugriff
 /// auf „Dokumente“ verweigern, dann liegen sie neben der Datenbank.
-fn standard_folders(app: &AppHandle) -> Vec<PathBuf> {
+pub fn standard_folders(app: &AppHandle) -> Vec<PathBuf> {
     let documents = removal::documents_path().map(|d| d.join("Backups"));
     let own = app.path().app_config_dir().ok().map(|d| d.join("Backups"));
     [documents, own].into_iter().flatten().collect()
@@ -117,10 +117,23 @@ async fn write_backup(database: &Path, secret: &Secret, folder: &Path, name: &st
     Ok(target)
 }
 
+/// Kopiert eine fertige Sicherung in den Ordner nach Wahl. Bricht das ab, bleibt dort keine halbe Datei liegen.
+fn write_copy(backup: &Path, folder: &Path) -> std::io::Result<PathBuf> {
+    let target = folder.join(name_of(backup));
+    let temporary = folder.join(format!("{}.neu", name_of(backup)));
+    let written = fs::copy(backup, &temporary).and_then(|_| database_file::flush(&temporary)).and_then(|()| fs::rename(&temporary, &target));
+    if written.is_err() {
+        let _ = fs::remove_file(&temporary);
+    }
+    written.map(|()| target)
+}
+
 #[derive(Debug, PartialEq, Serialize)]
 pub struct Created {
     path: PathBuf,
-    /// Ob die zweite Kopie im Ordner nach Wahl angekommen ist. Fehlt ohne einen solchen Ordner.
+    /// Ob sich die Sicherung danach vollständig lesen ließ. Wenn nicht, ist die Datenbank selbst beschädigt.
+    verified: bool,
+    /// Ob die zweite Kopie im Ordner nach Wahl angekommen und lesbar ist. Fehlt ohne einen solchen Ordner.
     copied: Option<bool>,
 }
 
@@ -130,20 +143,33 @@ async fn create(database: &Path, secret: &Secret, standard: &[PathBuf], chosen: 
     for folder in standard {
         result = write_backup(database, secret, folder, &name).await;
         if result.is_ok() {
-            tidy(folder);
             break;
         }
     }
     let path = result?;
-    let copied = chosen.map(|folder| {
+    // Nur eine geprüfte Sicherung darf ältere verdrängen. Sonst blieben von einer beschädigten Datenbank nach
+    // zehn Tagen nur noch beschädigte Kopien übrig.
+    let verified = database_file::is_readable(&path, secret).await;
+    if let (true, Some(folder)) = (verified, path.parent()) {
+        tidy(folder);
+    }
+    let copied = match chosen {
+        None => None,
         // Ist der Stick nicht eingesteckt, soll an seiner Stelle kein leerer Ordner entstehen.
-        let done = folder.is_dir() && kind(&path) == Ok(Kind::Encrypted) && fs::copy(&path, folder.join(&name)).is_ok();
-        if done {
-            tidy(folder);
+        Some(folder) if folder.is_dir() && kind(&path) == Ok(Kind::Encrypted) => {
+            let done = match write_copy(&path, folder) {
+                Ok(copy) => database_file::is_readable(&copy, secret).await,
+                Err(_) => false,
+            };
+            if done {
+                tidy(folder);
+            }
+            // Ist schon das Original beschädigt, liegt es nicht am Ordner.
+            Some(done || !verified)
         }
-        done
-    });
-    Ok(Created { path, copied })
+        Some(_) => Some(false),
+    };
+    Ok(Created { path, verified, copied })
 }
 
 async fn create_for(app: &AppHandle, secret: &Secret) -> Result<Created, String> {
@@ -200,6 +226,24 @@ pub fn pick_backup(app: AppHandle, webview: tauri::Webview) -> Result<Option<Bac
     let path = file.into_path().map_err(|e| e.to_string())?;
     *app.state::<Picked>().0.lock().map_err(|e| e.to_string())? = Some(path.clone());
     Ok(Some(Backup::from(path)))
+}
+
+/// Ergebnis einer Prüfung, die gerade eben stattgefunden hat
+#[derive(Debug, PartialEq, Serialize)]
+pub struct Checked {
+    name: String,
+    /// Fehlt, wenn die Datei nicht rechtzeitig zu lesen war, zum Beispiel weil die Cloud sie erst holen muss.
+    readable: Option<bool>,
+}
+
+/// So lange darf das Lesen einer Sicherung dauern.
+const CHECK_TIMEOUT: Duration = Duration::from_secs(20);
+
+/// Prüft die neueste Sicherung in einem dieser Ordner. `None`: Dort liegt keine.
+pub async fn check_newest(folders: &[PathBuf], secret: &Secret) -> Option<Checked> {
+    let newest = list(folders).into_iter().next()?;
+    let readable = tokio::time::timeout(CHECK_TIMEOUT, database_file::is_readable(&newest, secret)).await.ok();
+    Some(Checked { name: name_of(&newest).to_string(), readable })
 }
 
 /// Lässt sich eine der Sicherungen mit diesem Schlüssel öffnen?
@@ -322,7 +366,6 @@ mod tests {
     use super::*;
     use crate::database_file::tests::{encrypted_database, value_of};
     use crate::test_folder::TestFolder;
-    use std::time::Duration;
 
     #[test]
     fn erkennt_nur_eigene_sicherungen() {
@@ -384,10 +427,41 @@ mod tests {
         fs::create_dir(&chosen).unwrap();
         let created = create(&database, &secret, &standard, Some(&chosen)).await.unwrap();
         assert_eq!(created.copied, Some(true));
+        assert!(created.verified);
         assert!(created.path.starts_with(&standard[0]));
         for path in [&created.path, &chosen.join(name_of(&created.path))] {
             assert_eq!(kind(path), Ok(Kind::Encrypted));
             assert_eq!(value_of(path, &secret).await, "stand");
         }
+        assert_eq!(fs::read_dir(&chosen).unwrap().count(), 1);
+    }
+
+    #[tokio::test]
+    async fn eine_beschaedigte_sicherung_verdraengt_keine_gute() {
+        let folder = TestFolder::new();
+        let (database, standard) = (folder.path().join(DATABASE), [folder.path().join("Backups")]);
+        let secret = Secret::random().unwrap();
+        encrypted_database(&database, &secret, "stand").await;
+        fs::create_dir(&standard[0]).unwrap();
+        let old = |day: usize| standard[0].join(format!("klarwert-2026-01-{day:02}T08-00-00-000Z.db"));
+        for day in 1..=KEEP_NEWEST + 5 {
+            fs::copy(&database, old(day)).unwrap();
+        }
+
+        let mut bytes = fs::read(&database).unwrap();
+        let middle = bytes.len() / 2;
+        bytes[middle] ^= 1;
+        fs::write(&database, bytes).unwrap();
+        let created = create(&database, &secret, &standard, None).await.unwrap();
+        assert!(!created.verified);
+        assert_eq!(list(&standard).len(), KEEP_NEWEST + 6);
+        assert_eq!(check_newest(&standard, &secret).await.unwrap().readable, Some(false));
+
+        fs::copy(old(1), &database).unwrap();
+        assert!(create(&database, &secret, &standard, None).await.unwrap().verified);
+        // Die neueste aus dem Januar ist schon unter den letzten zehn.
+        assert_eq!(list(&standard).len(), KEEP_NEWEST);
+        assert_eq!(check_newest(&standard, &secret).await.unwrap().readable, Some(true));
+        assert_eq!(check_newest(&[folder.path().join("leer")], &secret).await, None);
     }
 }

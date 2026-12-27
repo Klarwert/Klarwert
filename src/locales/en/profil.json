@@ -61,7 +61,8 @@
     "theme": "Light or dark",
     "privacy_mode": "Hide amounts",
     "accent_color": "Accent colour",
-    "palette": "Colour world"
+    "palette": "Colour world",
+    "colors": "Colours"
   },
   "settingsValues": {
     "notificationLevel": {
@@ -134,8 +135,6 @@
     "passwordRepeat": "Repeat password",
     "passwordNew": "With a password nobody else can read the file. Without one it is readable by anyone.",
     "passwordOpen": "This file is protected. Enter the password you chose when saving it.",
-    "passwordShort": "At least {{count}} characters",
-    "passwordDiffers": "The two passwords still differ.",
     "passwordWarning": "Remember it well. Without the password the file can never be opened again.",
     "passwordUnlock": "Open",
     "saveEncrypted": "Save protected",
@@ -183,6 +182,7 @@
     "copyAndEdit": "Customise",
     "noneFound": "No bank formats yet.",
     "new": "New format",
+    "fromFile": "Read from file",
     "importFromTitle": "Bank templates from file",
     "deleteTitle": "Delete template?",
     "deleteDesc": "\"{{name}}\" will no longer be used for automatic recognition during import.",
@@ -299,10 +299,10 @@
     "last": "Last on {{date}} at {{time}}",
     "never": "No backup yet",
     "now": "Back up now",
-    "done": "Backed up",
+    "done": "Backed up and checked",
     "keepInfo": "Klarwert keeps the last ten backups plus one from each month for a year. It adds one before every update and every restore.",
     "folder": "Second copy in a folder of your choice",
-    "folderHint": "Protects you if your computer breaks. For example in your cloud or on a USB stick. Nobody can read it there.",
+    "folderHint": "Protects you if your computer breaks. Klarwert encrypts the copy on this device. If the folder is in your cloud, your cloud service then uploads it.",
     "folderChoose": "Choose folder",
     "folderChange": "Change",
     "folderForget": "Stop using",
@@ -315,7 +315,8 @@
     "saveFile": "Save",
     "openFile": "Open file",
     "openHint": "You see what is in the file before it replaces anything.",
-    "csvHint": "Each table as its own file, readable in Excel and Numbers. The files are not encrypted."
+    "csvHint": "Each table as its own file, readable in Excel and Numbers. The files are not encrypted: anyone who can open them sees all transactions. Best choose a folder that does not sync with a cloud.",
+    "damaged": "The backup cannot be read completely. The database is probably damaged. It is best to restore an older backup, all of them are kept."
   },
   "transfers": {
     "title": "Recognise transfers",

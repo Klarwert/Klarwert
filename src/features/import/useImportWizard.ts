@@ -21,7 +21,7 @@ import type { ColumnRole } from "@/lib/import/bankProfiles";
 import { isDepotFile } from "@/lib/import/depotCsv";
 import { computeHeaderFingerprint } from "@/lib/import/fingerprint";
 import { amountsAreInverted, describeSource, isUsable, readFormat, toRoleIndex, type FileFormat, type FileRole } from "@/lib/import/fileFormat";
-import { detectHeaderRowIndex, MAX_IMPORT_FILE_BYTES, parseRawGrid, type RawGridResult } from "@/lib/import/parseFile";
+import { detectHeaderRowIndex, parseRawGrid, type RawGridResult } from "@/lib/import/parseFile";
 import {
   detectAmountChanges,
   detectAmountChangesMultiAccount,
@@ -33,8 +33,9 @@ import {
   type MultiAccountImportResult,
   type RunImportResult,
 } from "@/lib/import/runImport";
+import { FileTooLargeError } from "@/lib/import/workbookLimits";
 import { suggestAccountName } from "@/lib/accountNames";
-import { ownIbansOf } from "@/lib/import/autoImport";
+import { ownIbansOf, suggestAccount } from "@/lib/import/autoImport";
 import { formatAmountInputOnBlur, parseAmountToCents } from "@/lib/money";
 import { ibansIn, saveOwnIban } from "@/lib/ownIban";
 
@@ -116,13 +117,14 @@ export function useImportWizard({ assetId, newAccount, provider, onCompleted, on
     [format, invertAmounts, step],
   );
 
-  async function applyHeaderRow(raw: RawGridResult, headerRow: number) {
+  async function applyHeaderRow(raw: RawGridResult, headerRow: number, name = filename) {
     const next = await readFormat(raw, headerRow);
     if (next.file.rows.length === 0) {
       setStep("file");
       setFileError(t("import.file.errorEmpty"));
       return;
     }
+    if (assetId === null && !newAccount) setTargetId((await suggestAccount(name, raw.grid, next)) ?? "new");
     setFormat(next);
     setInvertChoice(null);
     if (next.balanceHint) setBalance(formatAmountInputOnBlur(String(next.balanceHint.cents / 100).replace(".", ",")));
@@ -137,10 +139,6 @@ export function useImportWizard({ assetId, newAccount, provider, onCompleted, on
       setFileError(t(/\.pdf$/i.test(file.name) ? "import.file.errorPdf" : "import.file.errorFormat"));
       return;
     }
-    if (file.size > MAX_IMPORT_FILE_BYTES) {
-      setFileError(t("import.file.errorSize"));
-      return;
-    }
     setFilename(file.name);
     setChosenKey(fileKey?.name === file.name ? fileKey : { folder: "manual", name: file.name, size: file.size, modifiedMs: file.lastModified });
     try {
@@ -152,9 +150,9 @@ export function useImportWizard({ assetId, newAccount, provider, onCompleted, on
       setGrid(raw);
       const headerRow = detectHeaderRowIndex(raw.grid);
       if (headerRow === null) setStep("header");
-      else await applyHeaderRow(raw, headerRow);
+      else await applyHeaderRow(raw, headerRow, file.name);
     } catch (e) {
-      setFileError(t("import.file.errorRead", { error: e instanceof Error ? e.message : String(e) }));
+      setFileError(e instanceof FileTooLargeError ? t("import.file.errorSize") : t("import.file.errorRead", { error: e instanceof Error ? e.message : String(e) }));
     }
   }
 

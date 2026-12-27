@@ -40,8 +40,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { PeriodSwitcher } from "@/components/PeriodSwitcher";
-import { CORE_OPTIONAL_COLUMNS, buildDynamicOptionalColumns, columnLabel, useColumnVisibility } from "@/hooks/useColumnVisibility";
-import { getPeriodRange } from "@/lib/periods";
+import { AMOUNT_COLUMNS, CORE_OPTIONAL_COLUMNS, buildDynamicOptionalColumns, columnLabel, splitAmount, useColumnVisibility } from "@/hooks/useColumnVisibility";
+import { useAccountAndPerson } from "@/components/FilterMenu";
+import { getPeriodRange, type DateRange } from "@/lib/periods";
 import { useNavigationStore } from "@/stores/navigationStore";
 import { usePeriodStore } from "@/stores/periodStore";
 import { useGlobalFilterStore } from "@/stores/globalFilterStore";
@@ -66,6 +67,7 @@ import {
 } from "@/db/repositories/transactions";
 import { getCurrentBalances } from "@/db/repositories/networth";
 import { listHistory, undoSoftDelete } from "@/db/repositories/historyLog";
+import { useRefreshNotifications } from "@/features/benachrichtigungen/useRefreshNotifications";
 import { TransferSuggestionPopover } from "@/features/transaktionen/components/TransferSuggestionPopover";
 import { applyBulkFieldUpdate, undoBulkFieldUpdate, undoBulkJoinAdd } from "@/lib/transactionBulkActions";
 import { kindOf, setTransactionKind, type TransactionKind } from "@/lib/transactionKind";
@@ -81,6 +83,7 @@ import { useTranslation } from "react-i18next";
 import { TransactionDrawer } from "@/features/transaktionen/components/TransactionDrawer";
 import { CreateTransactionModal } from "@/features/transaktionen/components/CreateTransactionModal";
 import {
+  amountLimit,
   DetailFilterModal,
   EMPTY_DETAIL_FILTER,
   TRISTATE_KEYS,
@@ -91,6 +94,14 @@ import { AufraeumModus } from "@/features/transaktionen/components/AufraeumModus
 import { toast } from "sonner";
 
 type SortBy = "booking_date" | "counterparty" | "category_id" | "amount_cents";
+
+/** Häufige Filter zum Antippen. Sie stellen dasselbe ein wie die Schalter im Filterfenster. */
+const QUICK_FILTERS = [
+  { key: "uncategorized", value: "only", label: "uncategorized" },
+  { key: "reviewed", value: "without", label: "unreviewed" },
+  { key: "transfer", value: "only", label: "transfers" },
+  { key: "saving", value: "only", label: "savings" },
+] as const;
 
 const SHOW_DEPOT_KEY = "klarwert.transactions.showDepot";
 
@@ -146,6 +157,7 @@ function SortHeader({ column, label, sortBy, sortDir, onSort, alignRight }: Sort
 export function TransaktionenPage() {
   const { t } = useTranslation(["transaktionen", "app", "kategorien"]);
   const queryClient = useQueryClient();
+  const refreshNotifications = useRefreshNotifications();
   const selectedAccountId = useGlobalFilterStore((s) => s.selectedAccountId);
   const selectedPersonId = useGlobalFilterStore((s) => s.selectedPersonId);
   const dateDisplayFormat = useSettingsStore((s) => s.dateDisplayFormat);
@@ -173,12 +185,10 @@ export function TransaktionenPage() {
   const allTime = target !== null && !target.period;
 
   const [search, setSearch] = useState("");
-  const [quickUnkategorisiert, setQuickUnkategorisiert] = useState(false);
-  const [quickUngeprueft, setQuickUngeprueft] = useState(false);
-  const [quickTransfers, setQuickTransfers] = useState(false);
-  const [quickSparen, setQuickSparen] = useState(false);
   const [showDepot, setShowDepot] = useState(() => localStorage.getItem(SHOW_DEPOT_KEY) === "1");
   const [detailFilter, setDetailFilter] = useState<DetailFilterState>(EMPTY_DETAIL_FILTER);
+  const [ownRange, setOwnRange] = useState<DateRange | null>(null);
+  const accountAndPerson = useAccountAndPerson();
   const [filterModalOpen, setFilterModalOpen] = useState(false);
 
   const [sortBy, setSortBy] = useState<SortBy>("booking_date");
@@ -191,9 +201,9 @@ export function TransaktionenPage() {
   const [aufraeumOpen, setAufraeumOpen] = useState(false);
 
   const period = getPeriodRange(periodType, new Date(`${periodAnchorIso}T00:00:00`));
-  const usingCustomRange = !!(detailFilter.customDateFrom && detailFilter.customDateTo);
-  const dateFrom = usingCustomRange ? detailFilter.customDateFrom : allTime ? undefined : period.from;
-  const dateTo = usingCustomRange ? detailFilter.customDateTo : allTime ? undefined : period.to;
+  const shownRange = ownRange ?? (allTime ? null : period);
+  const dateFrom = shownRange?.from;
+  const dateTo = shownRange?.to;
 
   // Wer gezielt hierher springt oder das Verrechnungskonto öffnet, will auch die Depotbuchungen sehen.
   const depotOptional = target === null && assets?.find((a) => a.id === selectedAccountId)?.is_settlement !== 1;
@@ -211,18 +221,14 @@ export function TransaktionenPage() {
       categoryId: detailFilter.categoryId,
       tagId: detailFilter.tagId,
       sparzweckId: detailFilter.sparzweckId,
-      amountMin: detailFilter.amountMin ? Number(detailFilter.amountMin) * 100 : undefined,
-      amountMax: detailFilter.amountMax ? Number(detailFilter.amountMax) * 100 : undefined,
+      amountMin: amountLimit(detailFilter.amountMin),
+      amountMax: amountLimit(detailFilter.amountMax),
       contract: detailFilter.contract,
       transfer: detailFilter.transfer,
       saving: detailFilter.saving,
       reviewed: detailFilter.reviewed,
       excludedFromStats: detailFilter.excludedFromStats,
       uncategorized: detailFilter.uncategorized,
-      quickUnkategorisiert,
-      quickUngeprueft,
-      quickTransfers,
-      quickSparen,
       sortBy,
       sortDir,
       limit,
@@ -236,10 +242,6 @@ export function TransaktionenPage() {
       dateTo,
       search,
       detailFilter,
-      quickUnkategorisiert,
-      quickUngeprueft,
-      quickTransfers,
-      quickSparen,
       sortBy,
       sortDir,
       limit,
@@ -272,7 +274,7 @@ export function TransaktionenPage() {
         personId: selectedPersonId,
         dateFrom,
         dateTo,
-        quickUnkategorisiert: true,
+        uncategorized: "only",
       }),
   });
   const { data: filteredBalance } = useQuery({
@@ -299,6 +301,12 @@ export function TransaktionenPage() {
     void queryClient.invalidateQueries({ queryKey: ["transactions-count"] });
     void queryClient.invalidateQueries({ queryKey: ["uncategorized-count"] });
     void queryClient.invalidateQueries({ queryKey: ["filtered-balance"] });
+  }
+
+  /** Vorschläge zählt auch die Glocke. */
+  function suggestionsChanged() {
+    invalidate();
+    void refreshNotifications();
   }
 
   function toggleSort(column: SortBy) {
@@ -331,8 +339,14 @@ export function TransaktionenPage() {
 
   const isUncategorized = (tx: TransactionWithTags) => tx.category_id === null || categories?.find((c) => c.id === tx.category_id)?.is_system === 1;
 
-  function columnValue(tx: TransactionWithTags, key: string): string {
+  /** `money` schreibt die Beträge der Spalten „Ausgang“ und „Eingang“: auf dem Bildschirm verdeckbar, in der Datei als Zahl. */
+  function columnValue(tx: TransactionWithTags, key: string, money: (cents: number) => string = formatEur): string {
     switch (key) {
+      case "outflow":
+      case "inflow": {
+        const cents = splitAmount(tx.amount_cents, key);
+        return cents === null ? "" : money(cents);
+      }
       case "asset_name":
         return assets?.find((a) => a.id === tx.asset_id)?.name ?? "";
       case "purpose":
@@ -362,7 +376,7 @@ export function TransaktionenPage() {
   async function confirmAllSuggestions() {
     const all = await listTransactions({ ...filter, limit: undefined });
     await applyBulkFieldUpdate(all.map((tx) => tx.id), { transfer_status: "confirmed" }, t("transaktionen:transferSuggestion.confirm"));
-    invalidate();
+    suggestionsChanged();
     toast.success(t("transaktionen:transferSuggestion.confirmedAll", { count: all.length }));
     if (origin) back();
   }
@@ -371,6 +385,7 @@ export function TransaktionenPage() {
     // Alle Treffer, nicht nur die gerade geladenen Zeilen.
     const all = await listTransactions({ ...filter, limit: undefined });
     // Diese Spalten stehen immer in der Datei.
+    const plain = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
     const optionalCols = optionalColumns.filter((c) => visibleColumns.has(c.key) && !["asset_name", "purpose", "tags"].includes(c.key));
     const headers = [
       t("transaktionen:columns.date"),
@@ -388,19 +403,23 @@ export function TransaktionenPage() {
       assetName(tx.asset_id),
       tx.counterparty,
       tx.purpose ?? "",
-      (tx.amount_cents / 100).toFixed(2).replace(".", ","),
+      plain(tx.amount_cents),
       categoryLabel(tx.category_id),
       tagNames(tx),
       [tx.is_transfer ? t("transaktionen:status.transfer") : "", tx.is_saving ? t("transaktionen:status.saving") : "", !tx.is_reviewed ? t("transaktionen:quickFilters.unreviewed") : ""]
         .filter(Boolean)
         .join(", "),
-      ...optionalCols.map((c) => columnValue(tx, c.key)),
+      ...optionalCols.map((c) => columnValue(tx, c.key, plain)),
     ]);
     await saveCsv(`transaktionen_${dateFrom && dateTo ? `${dateFrom}_${dateTo}` : t("transaktionen:allTime")}`, toCsv(headers, rows));
   }
 
   const activeChips: { label: string; clear: () => void }[] = [];
   if (target) activeChips.push({ label: target.label, clear: clearTarget });
+  for (const { title, items, selected, select } of accountAndPerson) {
+    const name = items.find((item) => item.id === selected)?.name;
+    if (name) activeChips.push({ label: `${title}: ${name}`, clear: () => select(null) });
+  }
   if (detailFilter.categoryId) {
     activeChips.push({
       label: `${t("app:common.category")}: ${categoryLabel(detailFilter.categoryId)}`,
@@ -412,7 +431,8 @@ export function TransaktionenPage() {
   const purpose = sparzweckLabel(detailFilter.sparzweckId);
   if (purpose) activeChips.push({ label: `${t("transaktionen:filter.savingsGoal")}: ${purpose}`, clear: () => setDetailFilter((f) => ({ ...f, sparzweckId: null })) });
   for (const key of TRISTATE_KEYS) {
-    if (detailFilter[key] === "all") continue;
+    // Was ein Schnellfilter schon hervorhebt, braucht kein zweites Schild.
+    if (detailFilter[key] === "all" || QUICK_FILTERS.some((quick) => quick.key === key && quick.value === detailFilter[key])) continue;
     activeChips.push({
       label: `${t(detailFilter[key] === "only" ? "app:common.only" : "app:common.without")}: ${t(`transaktionen:filter.flags.${key}`)}`,
       clear: () => setDetailFilter((f) => ({ ...f, [key]: "all" })),
@@ -424,12 +444,7 @@ export function TransaktionenPage() {
       clear: () => setDetailFilter((f) => ({ ...f, amountMin: "", amountMax: "" })),
     });
   }
-  if (usingCustomRange) {
-    activeChips.push({
-      label: `${t("transaktionen:filter.period")} ${detailFilter.customDateFrom} – ${detailFilter.customDateTo}`,
-      clear: () => setDetailFilter((f) => ({ ...f, customDateFrom: "", customDateTo: "" })),
-    });
-  }
+  const filtered = search !== "" || activeChips.length > 0 || QUICK_FILTERS.some(({ key, value }) => detailFilter[key] === value);
 
   const allSelected = !!transactions && transactions.length > 0 && selectedIds.length === transactions.length;
   const visibleOptionalColumns = optionalColumns.filter((c) => visibleColumns.has(c.key));
@@ -447,13 +462,16 @@ export function TransaktionenPage() {
         details={[
           t("transaktionen:totalCount", { count: totalCount }),
           totalCount > 0 && `${t("transaktionen:sum")} ${formatEurSigned(totals?.sumCents ?? 0)}`,
-          // Ein Ausschnitt mit eigenen Tagen nennt sie schon in der Überschrift.
-          allTime && !target.scope.from && t("transaktionen:allTime"),
           !target && filteredBalance !== null && filteredBalance !== undefined && `${t("transaktionen:columns.balance")} ${formatEur(filteredBalance)}`,
-          !target && !!uncategorizedCount && `${uncategorizedCount} ${t("transaktionen:quickFilters.uncategorized").toLowerCase()}`,
         ]}
       >
-        {!allTime && <PeriodSwitcher scope="transaktionen" />}
+        <PeriodSwitcher
+          scope="transaktionen"
+          range={ownRange}
+          onRangeChange={setOwnRange}
+          // Ein Ausschnitt mit eigenen Tagen nennt sie schon in der Überschrift.
+          fixedLabel={allTime ? t(target.scope.from ? "transaktionen:filter.period" : "transaktionen:allTime") : undefined}
+        />
       </PageHeader>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -487,10 +505,10 @@ export function TransaktionenPage() {
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
-        {(uncategorizedCount ?? 0) > 0 && (
+        {!!uncategorizedCount && (
           <Button size="sm" variant="ghost" onClick={() => setAufraeumOpen(true)}>
             <Sparkles />
-            {uncategorizedCount} {t("transaktionen:aufraeumen").toLowerCase()}
+            {t("transaktionen:cleanUp", { count: uncategorizedCount })}
           </Button>
         )}
         {target?.scope.suggestedTransfers && totalCount > 0 && (
@@ -525,23 +543,20 @@ export function TransaktionenPage() {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        {[
-          { label: t("transaktionen:quickFilters.uncategorized"), active: quickUnkategorisiert, toggle: () => setQuickUnkategorisiert((v) => !v) },
-          { label: t("transaktionen:quickFilters.unreviewed"), active: quickUngeprueft, toggle: () => setQuickUngeprueft((v) => !v) },
-          { label: t("transaktionen:quickFilters.transfers"), active: quickTransfers, toggle: () => setQuickTransfers((v) => !v) },
-          { label: t("transaktionen:quickFilters.savings"), active: quickSparen, toggle: () => setQuickSparen((v) => !v) },
-        ].map((chip) => (
-          <button
-            key={chip.label}
-            type="button"
-            onClick={chip.toggle}
-            className={`rounded-pill border px-3 py-1 text-xs ${
-              chip.active ? "border-brand bg-brand text-on-brand" : "border-border text-subtle"
-            }`}
-          >
-            {chip.label}
-          </button>
-        ))}
+        {QUICK_FILTERS.map(({ key, value, label }) => {
+          const active = detailFilter[key] === value;
+          return (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setDetailFilter((f) => ({ ...f, [key]: active ? "all" : value }))}
+              className={cn("rounded-pill border px-3 py-1 text-xs", active ? "border-brand bg-brand text-on-brand" : "border-border text-subtle")}
+            >
+              {t(`transaktionen:quickFilters.${label}`)}
+            </button>
+          );
+        })}
         <InfoTooltip text={t("transaktionen:quickFilters.info")} />
         {depotOptional && !!depotCount && (
           <label className="ml-1 flex cursor-pointer items-center gap-2 text-xs text-subtle hover:text-ink">
@@ -572,9 +587,7 @@ export function TransaktionenPage() {
 
       {!isLoading && (!transactions || transactions.length === 0) && (
         <p className="text-sm text-subtle">
-          {search || activeChips.length > 0 || quickUnkategorisiert || quickUngeprueft || quickTransfers || quickSparen
-            ? t("app:common.none")
-            : t("transaktionen:noResults")}
+          {filtered ? t("app:common.none") : t("transaktionen:noResults")}
         </p>
       )}
 
@@ -596,7 +609,7 @@ export function TransaktionenPage() {
                 <SortHeader column="category_id" label={t("transaktionen:sort.category")} sortBy={sortBy} sortDir={sortDir} onSort={toggleSort} />
                 <SortHeader column="amount_cents" label={t("transaktionen:sort.amount")} sortBy={sortBy} sortDir={sortDir} onSort={toggleSort} alignRight />
                 {visibleOptionalColumns.map((c) => (
-                  <th key={c.key} className="whitespace-nowrap p-2">
+                  <th key={c.key} className={cn("whitespace-nowrap p-2", AMOUNT_COLUMNS.includes(c.key) && "text-right")}>
                     {columnLabel(t, c)}
                   </th>
                 ))}
@@ -651,8 +664,8 @@ export function TransaktionenPage() {
                               <TransferSuggestionPopover
                                 transactionId={tx.id}
                                 label={label}
-                                onConfirm={() => void confirmTransferPair(tx.id).then(invalidate)}
-                                onDismiss={() => void dismissTransferPair(tx.id).then(invalidate)}
+                                onConfirm={() => void confirmTransferPair(tx.id).then(suggestionsChanged)}
+                                onDismiss={() => void dismissTransferPair(tx.id).then(suggestionsChanged)}
                               />
                             );
                           }
@@ -666,7 +679,7 @@ export function TransaktionenPage() {
                       {visibleOptionalColumns.map((c) => {
                         const val = c.key === "value_date" ? formatDate(tx.value_date ?? tx.booking_date, dateDisplayFormat) : columnValue(tx, c.key);
                         return (
-                          <td key={c.key} className="whitespace-nowrap p-2 text-subtle max-w-[200px] truncate" title={val}>
+                          <td key={c.key} className={cn("max-w-[200px] truncate whitespace-nowrap p-2 text-subtle", AMOUNT_COLUMNS.includes(c.key) && "num text-right")} title={val}>
                             {val}
                           </td>
                         );

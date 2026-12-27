@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Bell, CalendarClock, Check, ChevronRight, FileDown, KeyRound, Landmark, Tags, UserRound, type LucideIcon } from "lucide-react";
+import { Bell, CalendarClock, Check, ChevronDown, ChevronRight, FileDown, KeyRound, Landmark, Tags, UserRound, type LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { getDb } from "@/db/client";
 import { getCategorizationProgress, getRecentChanges } from "@/db/repositories/dashboard";
@@ -53,6 +54,7 @@ export function NewsCard() {
   const { data: connections } = useBankConnections();
   const { data: schedule } = useSyncSchedule();
   const { sync } = useSyncActions();
+  const [showAll, setShowAll] = useState(false);
   if (changes === undefined || !progress || !notifications) return null;
 
   const tasks: { key: string; icon: LucideIcon; text: string; urgent: boolean; open: () => void }[] = notifications
@@ -87,7 +89,8 @@ export function NewsCard() {
     });
   }
   tasks.sort((a, b) => Number(b.urgent) - Number(a.urgent));
-  const hidden = tasks.length - MAX_TASKS;
+  // Eine einzelne übrige Aufgabe braucht nicht mehr Platz als der Knopf, der sie zeigt.
+  const hidden = tasks.length > MAX_TASKS + 1 ? tasks.length - MAX_TASKS : 0;
 
   return (
     <section className="card flex flex-col p-6">
@@ -112,14 +115,24 @@ export function NewsCard() {
             {t("news.allDone")}
           </p>
         )}
-        {tasks.slice(0, MAX_TASKS).map((task) => (
+        {(showAll || hidden === 0 ? tasks : tasks.slice(0, MAX_TASKS)).map((task) => (
           <button key={task.key} type="button" onClick={task.open} className="row-link flex items-center gap-3 text-left">
             <task.icon className={cn("size-4 shrink-0", task.urgent ? "text-negative" : "text-subtle")} strokeWidth={1.9} aria-hidden="true" />
             <span className="line-clamp-2 min-w-0 flex-1 text-ink" title={task.text}>{task.text}</span>
             <ChevronRight className="size-3.5 shrink-0 text-subtle" aria-hidden="true" />
           </button>
         ))}
-        {hidden > 0 && <p className="pt-1 text-xs text-subtle">{t("news.more", { count: hidden })}</p>}
+        {hidden > 0 && (
+          <button
+            type="button"
+            aria-expanded={showAll}
+            onClick={() => setShowAll(!showAll)}
+            className="mt-1 flex items-center gap-1 rounded-control text-xs text-subtle transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          >
+            {showAll ? t("news.less") : t("news.more", { count: hidden })}
+            <ChevronDown className={cn("size-3.5 transition-transform", showAll && "rotate-180")} aria-hidden="true" />
+          </button>
+        )}
       </div>
     </section>
   );

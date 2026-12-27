@@ -5,9 +5,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { MIN_PASSWORD_LENGTH } from "@/lib/backupCrypto";
 import { errorText } from "@/lib/errors";
 import { showErrorToast } from "@/lib/errorToast";
+import { MIN_PASSWORD_LENGTH, passwordProblem } from "@/lib/passwords";
 import { setAppPassword } from "@/lib/protection";
 import { useProtectionStore } from "@/stores/protectionStore";
 
@@ -23,8 +23,7 @@ export function PasswordDialog({ action, onClose }: { action: PasswordAction; on
   const [busy, setBusy] = useState(false);
   const [wrong, setWrong] = useState(false);
 
-  const problem =
-    action === "remove" || next === "" ? null : next.length < MIN_PASSWORD_LENGTH ? t("lock.short", { count: MIN_PASSWORD_LENGTH }) : repeated !== "" && next !== repeated ? t("lock.differs") : null;
+  const problem = action === "remove" || next === "" ? null : passwordProblem(next, repeated);
   const complete = (action === "set" || current !== "") && (action === "remove" || (next !== "" && next === repeated && !problem));
 
   async function submit(event: FormEvent) {
@@ -69,7 +68,7 @@ export function PasswordDialog({ action, onClose }: { action: PasswordAction; on
               <div className="space-y-1.5">
                 <Label htmlFor="password-repeat">{t("lock.repeat")}</Label>
                 <Input id="password-repeat" type="password" autoComplete="new-password" value={repeated} onChange={(e) => setRepeated(e.target.value)} />
-                <p className="text-xs text-subtle">{problem ?? t("lock.tip")}</p>
+                <p className="text-xs text-subtle">{problem ? t(`lock.${problem}`, { count: MIN_PASSWORD_LENGTH }) : t("lock.tip")}</p>
               </div>
             </>
           )}

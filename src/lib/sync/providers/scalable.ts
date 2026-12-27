@@ -1,4 +1,5 @@
 import { toUnitPriceCents } from "@/lib/money";
+import { bankErrorDetail } from "@/lib/personalData";
 import { z } from "zod";
 import type { AssetClass, DepotKind } from "@/db/types";
 import { todayIso } from "@/lib/dates";
@@ -43,15 +44,14 @@ export function parseCliOutput(output: CliOutput): Record<string, unknown> {
     json = JSON.parse(output.stdout);
   } catch {
     // Unter Linux heißt auch eine Tabellenkalkulation `sc`: keine JSON-Antwort heißt nicht installiert.
-    if (output.exit_code === 20) throw new SyncError("session_expired", output.stderr.slice(0, 300));
-    throw new SyncError("not_installed", (output.stderr || output.stdout).slice(0, 300));
+    throw new SyncError(output.exit_code === 20 ? "session_expired" : "not_installed", `Exit ${output.exit_code}`);
   }
   const failure = ErrorSchema.safeParse(json);
   if (failure.success) {
     const { code, message } = failure.data.error;
-    const detail = `${code}: ${message ?? ""}`.trim();
+    const detail = bankErrorDetail(`Exit ${output.exit_code}`, code);
     if (output.exit_code === 20) throw new SyncError("session_expired", detail);
-    if (/rate|too_many|429/i.test(detail)) throw new SyncError("rate_limited", detail);
+    if (/rate|too_many|429/i.test(`${code} ${message ?? ""}`)) throw new SyncError("rate_limited", detail);
     if (output.exit_code === 30) throw new SyncError("bank_unavailable", detail);
     throw new SyncError("unexpected", detail);
   }

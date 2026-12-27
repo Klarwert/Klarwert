@@ -1,6 +1,7 @@
 import { format as formatDateWith } from "date-fns";
 import type { ColumnRole } from "@/lib/import/bankProfiles";
 import { toRoleIndex, type FileFormat } from "@/lib/import/fileFormat";
+import { looksPersonal } from "@/lib/personalData";
 
 /**
  * Wege, etwas beizutragen. Klarwert schickt dabei nie selbst etwas ab: Es baut eine Adresse mit
@@ -52,15 +53,6 @@ export const rulesIssueUrl = (title: string, body: string) => `${RULES_REPO}/iss
 /** GitHub legt die Datei in einer eigenen Kopie an und bietet sie als Änderungsvorschlag an. */
 export const rulesFileUrl = (folder: "merchants" | "bank-profiles", name: string, content: unknown) =>
   `${RULES_REPO}/new/main/${folder}?${query({ filename: `${name}.json`, value: `${JSON.stringify(content, null, 2)}\n` })}`;
-
-const PERSONAL = [
-  /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?\b/, // IBAN, auch in Vierergruppen
-  /[^\s@]+@[^\s@]+\.[a-z]{2,}/i,
-  /\d{8,}/, // Konto-, Karten- und Kundennummern
-];
-
-/** Warnt vor dem Veröffentlichen, wenn ein Text nach Kontodaten aussieht. */
-export const looksPersonal = (text: string) => PERSONAL.some((pattern) => pattern.test(text));
 
 /** Ist eine Datenzeile als Überschrift gewählt, stünden echte Buchungen in den Spaltennamen. */
 const looksLikeData = (header: string) => looksPersonal(header) || /\d{1,4}[.\-/]\d{1,2}[.\-/]\d{2,4}/.test(header) || /\d[.,]\d{2}\b/.test(header);

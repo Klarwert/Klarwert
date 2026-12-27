@@ -75,6 +75,17 @@ describe("DynamicSettings – Einstellungsseite", () => {
     expect(mockSetSetting).toBeDefined();
   });
 
+  it("fasst Farbwelt und Akzentfarbe in einer Zeile zusammen", async () => {
+    render(<DynamicSettings />);
+    const colors = await screen.findByRole("button", { name: /settingsKeys\.colors/ });
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+
+    fireEvent.click(colors);
+    fireEvent.click(screen.getByRole("radio", { name: "settingsValues.palette.copper" }));
+    fireEvent.click(screen.getByRole("radio", { name: "settingsValues.accent.gold" }));
+    expect(mockSetSetting.mock.calls).toEqual([["palette", "copper"], ["accent_color", "gold"]]);
+  });
+
   it("syncronisiert den Store nach Änderung", async () => {
     render(<DynamicSettings />);
     await waitFor(() => {

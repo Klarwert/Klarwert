@@ -4,6 +4,7 @@ import { ChevronRight, MoreHorizontal, Plus, Search, Trash2 } from "lucide-react
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { CategoryIcon } from "@/components/CategoryIcon";
+import { CategorySelect } from "@/components/CategorySelect";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -15,6 +16,9 @@ import { DuplicateMerchants } from "@/features/kategorien/components/DuplicateMe
 import { MerchantEditorModal } from "@/features/kategorien/components/MerchantEditorModal";
 import { MerchantUpdateCheckDialog } from "@/features/kategorien/components/MerchantUpdateCheckDialog";
 import { translateCategoryName, useCategories } from "@/hooks/useCategories";
+import { errorText } from "@/lib/errors";
+import { showErrorToast } from "@/lib/errorToast";
+import { assignPayee } from "@/lib/learnCategory";
 import { cn } from "@/lib/utils";
 import { useFeedbackStore } from "@/stores/feedbackStore";
 
@@ -42,6 +46,8 @@ export function HaendlerSection() {
   const [editing, setEditing] = useState<number | "new" | UnknownPayee | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Merchant | null>(null);
   const [updateCheckOpen, setUpdateCheckOpen] = useState(false);
+  /** Name des Empfängers, der gerade eingeordnet wird */
+  const [assigning, setAssigning] = useState<string | null>(null);
 
   const spellings = useMemo(() => {
     const map = new Map<number, string[]>();
@@ -69,6 +75,18 @@ export function HaendlerSection() {
     void queryClient.invalidateQueries({ queryKey: ["merchant-aliases"] });
   }
 
+  async function assign(payee: UnknownPayee, categoryId: number) {
+    setAssigning(payee.name);
+    try {
+      await assignPayee(payee.name, categoryId);
+      await queryClient.invalidateQueries();
+      toast.success(t("merchants.assigned", { name: payee.name, category: categoryName(categoryId) }));
+    } catch (e) {
+      showErrorToast(errorText(e));
+    }
+    setAssigning(null);
+  }
+
   async function handleDelete() {
     if (!deleteTarget) return;
     await deleteMerchant(deleteTarget.id);
@@ -87,14 +105,22 @@ export function HaendlerSection() {
         <section className="card px-5 py-4">
           <h2 className="text-sm font-medium text-ink">{t("merchants.unknownTitle")}</h2>
           <p className="mt-0.5 text-sm text-subtle">{t("merchants.unknownHint")}</p>
-          <ul className="mt-3 flex flex-wrap gap-2">
+          <ul className="mt-2 divide-y divide-border/60">
             {unknown.map((payee) => (
-              <li key={payee.name}>
-                <button type="button" onClick={() => setEditing(payee)} className="inline-flex max-w-[280px] items-center gap-1.5 rounded-pill bg-fill px-3 py-1.5 text-sm text-ink transition-colors hover:bg-accent">
-                  <Plus className="size-3.5 shrink-0 text-brand" aria-hidden="true" />
+              <li key={payee.name} className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2">
+                <button type="button" title={t("merchants.unknownEdit")} onClick={() => setEditing(payee)} className="flex min-w-0 flex-1 basis-40 items-baseline gap-2 text-left text-sm text-ink hover:underline">
                   <span className="truncate">{payee.name}</span>
                   <span className="num shrink-0 text-xs text-subtle">{payee.count}×</span>
                 </button>
+                <div className="w-[220px] max-w-full shrink-0">
+                  <CategorySelect
+                    value={null}
+                    allowNone={false}
+                    label={t("merchants.unknownCategory", { name: payee.name })}
+                    disabled={assigning !== null}
+                    onChange={(id) => id !== null && void assign(payee, id)}
+                  />
+                </div>
               </li>
             ))}
           </ul>

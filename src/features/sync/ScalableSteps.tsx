@@ -4,6 +4,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { ExternalLink, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { PendingConnection } from "@/lib/sync/connect";
+import { approveScalableProgram, scalableProgram } from "@/lib/sync/native";
 import {
   checkScalable,
   listScalableAccounts,
@@ -31,13 +32,22 @@ export function ScalableSteps({ renewing = false, onConnected }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<SyncError | null>(null);
   const [writable, setWritable] = useState(false);
+  /** Gefundenes Programm, das der Nutzer noch nicht bestätigt hat */
+  const [unconfirmed, setUnconfirmed] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(!renewing);
   const system = systemName();
 
-  async function connect(allowWritable: boolean) {
+  async function connect(allowWritable: boolean, approvedPath?: string) {
     setBusy(true);
     setError(null);
+    setUnconfirmed(null);
     try {
+      if (approvedPath) await approveScalableProgram(approvedPath);
+      const program = await scalableProgram();
+      if (program && !program.approved) {
+        setUnconfirmed(program.path);
+        return;
+      }
       const { localReadOnly } = await checkScalable();
       if (!localReadOnly && !allowWritable) {
         setWritable(true);
@@ -115,6 +125,16 @@ export function ScalableSteps({ renewing = false, onConnected }: Props) {
         </div>
       )}
       {error && <ErrorNote error={error} />}
+      {unconfirmed && (
+        <div role="alert" className="space-y-2.5 rounded-control bg-fill px-3 py-2.5 text-sm text-ink">
+          <p>{t("scalable.program.found")}</p>
+          <p className="select-text break-all font-mono text-xs">{unconfirmed}</p>
+          <p className="text-subtle">{t("scalable.program.question")}</p>
+          <Button size="sm" disabled={busy} onClick={() => void connect(false, unconfirmed)}>
+            {t("scalable.program.approve")}
+          </Button>
+        </div>
+      )}
       {writable && (
         <div role="alert" className="space-y-2 rounded-control bg-warning/15 px-3 py-2 text-sm text-ink">
           <p>{t("scalable.writable")}</p>

@@ -4,15 +4,30 @@ Ein Release entsteht nur über einen Git-Tag, nie über einen normalen Push nach
 
 ## Einmalig: Schlüssel für Updates
 
-Klarwert installiert nur Updates, die mit dem Schlüssel des Projekts unterschrieben sind. Vor dem ersten Release damit:
+Klarwert installiert nur Updates, die mit dem Schlüssel des Projekts unterschrieben sind. Wer ihn hat, kann ein gültiges
+Update bauen. Deshalb bekommt ihn im Release-Ablauf nur der Job `sign`, und erst nach deiner Freigabe. Diese Schritte gehen
+nur mit deinem Konto:
 
-```bash
-npm run update-key
-```
+1. **Umgebung anlegen.** GitHub → Settings → Environments → New environment, Name `release`.
+   - „Required reviewers“ einschalten und dich selbst eintragen. „Prevent self-review“ bleibt aus, sonst kannst du nicht freigeben.
+   - „Allow administrators to bypass“ ausschalten.
+   - „Deployment branches and tags“ → „Selected branches and tags“: das Tag-Muster `v*` und für Probeläufe den Branch `main`.
+2. **Schlüssel mit Passwort hinterlegen.** Das Skript fragt nach einem neuen Passwort, legt beides in die Umgebung und
+   löscht den Schlüssel dort, wo ihn bisher jeder Job lesen konnte:
+   ```bash
+   npm run update-key
+   ```
+   Der öffentliche Teil bleibt gleich, installierte Versionen merken nichts. **Leg die Datei `klarwert-mit-passwort.key` und
+   das Passwort in deinen Passwortmanager.** Ist eins von beiden weg, bekommen installierte Versionen keine Updates mehr.
+   Die alte `klarwert.key` ohne Passwort kannst du danach löschen.
+3. **Tags schützen.** Settings → Rules → Rulesets → New tag ruleset, Muster `v*`: „Restrict creations“, „Restrict updates“ und
+   „Restrict deletions“, mit dir (Repository admin) unter „Bypass list“.
+4. **Probelauf.** Er baut und unterschreibt alles, veröffentlicht aber nichts:
+   ```bash
+   gh workflow run release.yml
+   ```
 
-Das legt `~/.tauri/klarwert.key` an, hinterlegt ihn als Geheimnis `TAURI_SIGNING_PRIVATE_KEY` bei GitHub und trägt den
-öffentlichen Teil in `src-tauri/tauri.conf.json` ein. **Heb eine Kopie der Datei sicher auf.** Ist sie weg, bekommen
-installierte Versionen keine Updates mehr. Ohne Schlüssel bricht der Release-Ablauf gleich am Anfang ab.
+Fehlt einer der ersten beiden Schritte, bricht der Ablauf gleich am Anfang ab und sagt, welcher.
 
 ## Ablauf
 
@@ -26,26 +41,29 @@ installierte Versionen keine Updates mehr. Ohne Schlüssel bricht der Release-Ab
    git tag v0.2.0
    git push origin v0.2.0
    ```
-
-4. Hat sich die Händlerliste geändert (`MERCHANT_LIST_VERSION` in `src/db/seedMerchants.ts`), nach dem Release auch die
+4. Nach dem Bauen wartet der Lauf auf dich. Sieh nach, ob er zu deinem Tag gehört, und gib ihn frei: „Review deployments“ →
+   `release` → „Approve and deploy“. Erst dann wird unterschrieben, geprüft und veröffentlicht. Eine Freigabe, die du nicht
+   erwartest, lehnst du ab.
+5. Hat sich die Händlerliste geändert (`MERCHANT_LIST_VERSION` in `src/db/seedMerchants.ts`), nach dem Release auch die
    gemeinsame Liste erneuern. Danach im Community-Repo prüfen (`npm test`), committen, pushen und „Freigeben“ starten:
    ```bash
    node scripts/export-merchants.mjs ../Klarwert-Community-Rules
    ```
 
-5. Etwa zweimal im Jahr die Zusammensetzung der Indizes erneuern, am besten vor Schritt 2. Die Börsenaufsicht SEC verlangt
+6. Etwa zweimal im Jahr die Zusammensetzung der Indizes erneuern, am besten vor Schritt 2. Die Börsenaufsicht SEC verlangt
    dafür eine Kontaktadresse, sie steht nur im Abruf und nicht im Projekt. Danach `npx vitest run src/lib/portfolio`:
    ```bash
    SEC_CONTACT="Name mail@example.org" node scripts/build-index-data.mjs /tmp/klarwert-index
    ```
 
-Fehlt ein Paket oder eine Unterschrift, oder passt sie nicht zum Schlüssel in der App, bleibt das Release ein Entwurf.
+Fehlt ein Paket oder passt eine Unterschrift nicht zum Schlüssel in der App, bricht der Ablauf vor dem Veröffentlichen ab.
 
-Nach dem Veröffentlichen installiert der Ablauf „Installation prüfen“ die Dateien aus dem Release unter Windows, Ubuntu,
-Debian, Fedora und openSUSE: installieren, starten, von 0.1.2 aktualisieren, Daten löschen, entfernen. Erst wenn das
-überall klappt, kommt `latest.json` (`scripts/update-manifest.mjs`) ins Release. Daran erkennen installierte Versionen das
-Update. Lag ein Fehler nur an GitHub, genügt „Re-run failed jobs“.
-Die Bildschirmfotos hängen am Lauf unter „Artifacts“. Er lässt sich auch von Hand starten:
+Vor dem Veröffentlichen installiert der Ablauf „Installation prüfen“ genau diese Dateien unter Windows, Ubuntu, Debian, Fedora
+und openSUSE: installieren, starten, von 0.1.2 aktualisieren, Daten löschen, entfernen. Erst wenn das überall klappt, wird das
+Release öffentlich, gleich mit `latest.json` (`scripts/update-manifest.mjs`). Daran erkennen installierte Versionen das Update.
+Danach kommt keine Datei mehr dazu, deshalb verträgt sich der Ablauf mit „Immutable releases“ (Settings → General → Releases).
+Lag ein Fehler nur an GitHub, genügt „Re-run failed jobs“.
+Die Bildschirmfotos hängen am Lauf unter „Artifacts“. Von Hand gestartet prüft er das neueste veröffentlichte Release:
 
 ```bash
 gh workflow run installation.yml
@@ -71,6 +89,33 @@ nicht, kommt sie mit Begründung und Ablaufdatum in `src-tauri/osv-scanner.toml`
 fünf Dateien aus `tauri.conf.json` und `icon.png`. Für `icon.icns` braucht die Kachel rundum freien Rand (824 von 1024
 Pixeln), sonst wirkt sie im Dock größer als andere.
 
-Der Tag muss genau `v` plus die Version aus `package.json` sein, sonst findet der Build den Release-Entwurf nicht.
+Der Tag muss genau `v` plus die Version aus `package.json` sein, sonst bricht der Ablauf ab.
 Der Workflow baut für macOS, Windows und Linux und veröffentlicht erst, wenn alle drei fertig sind. Die Website
 erkennt die neue Version von selbst.
+
+## Notfall: Der Schlüssel ist in fremden Händen
+
+Mit dem Schlüssel allein kommt niemand auf die Rechner: Klarwert holt Updates nur aus den Releases auf GitHub. Gefährlich wird
+es zusammen mit einem Zugang zum Repository. Deshalb zuerst den Zugang, dann den Schlüssel.
+
+1. **Auslieferung anhalten.** Ein älteres Release wieder zum neuesten machen. Dann findet kein Klarwert mehr das falsche Update,
+   denn eine ältere Version als die eigene bietet es nie an:
+   ```bash
+   gh release edit v0.2.3 --latest
+   ```
+2. **Zugang sichern.** Passwort bei GitHub ändern, unter Settings → Sessions, Applications und Developer settings alles beenden, was
+   du nicht kennst. Unter „Security log“ nachsehen, was passiert ist.
+3. **Releases prüfen.** Jede Datei muss aus dem eigenen Ablauf stammen: `gh attestation verify DATEI --repo Klarwert/Klarwert`. Was durchfällt,
+   löschen, und in den Release-Notizen und auf der Website davor warnen.
+4. **Neuen Schlüssel anlegen.** Das trägt den neuen öffentlichen Teil in `tauri.conf.json` ein. Vorher den alten `pubkey` von dort kopieren:
+   ```bash
+   npm run update-key -- ~/.tauri/klarwert-neu.key
+   ```
+5. **Ein letztes Release mit dem alten Schlüssel.** Installierte Versionen vertrauen nur ihm, das neue Klarwert darin nur noch dem
+   neuen. Dafür in der Umgebung `release` die Variable `UPDATE_PUBLIC_KEY` auf den alten `pubkey` setzen und normal veröffentlichen.
+6. **Umstellen.** Variable löschen und den neuen Schlüssel hinterlegen, dazu Schritt 4 noch einmal ausführen. Ab dem nächsten Release
+   gilt nur noch er.
+7. **Sagen, was war.** Wer das Release aus Schritt 5 auslässt, bekommt kein Update mehr und muss Klarwert einmal von Hand neu
+   installieren. Das gehört auf die Website und in die Release-Notizen.
+
+Ist der Schlüssel nicht gestohlen, sondern verloren, geht Schritt 5 nicht mehr. Dann hilft allen nur die Installation von Hand.

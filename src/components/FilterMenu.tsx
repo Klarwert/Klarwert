@@ -18,20 +18,20 @@ import { useGlobalFilterStore } from "@/stores/globalFilterStore";
 const ALL = "all";
 
 /** Konto und Person, je eine Auswahl. Bei nur einem Konto oder einer Person gibt es nichts zu filtern. */
-function useFilters() {
+export function useAccountAndPerson() {
   const { t } = useTranslation("app");
   const { data: accounts = [] } = useAssets(false);
   const { data: persons = [] } = usePersons();
   const { selectedAccountId, selectedPersonId, setSelectedAccountId, setSelectedPersonId } = useGlobalFilterStore();
   return [
-    { key: "account", title: t("globalbar.accountFilter"), all: t("globalbar.allAccounts"), items: accounts, selected: selectedAccountId, select: setSelectedAccountId },
-    { key: "person", title: t("globalbar.personFilter"), all: t("globalbar.allPersons"), items: persons, selected: selectedPersonId, select: setSelectedPersonId },
+    { key: "account" as const, title: t("globalbar.accountFilter"), all: t("globalbar.allAccounts"), items: accounts, selected: selectedAccountId, select: setSelectedAccountId },
+    { key: "person" as const, title: t("globalbar.personFilter"), all: t("globalbar.allPersons"), items: persons, selected: selectedPersonId, select: setSelectedPersonId },
   ].filter((f) => f.items.length > 1 || f.selected !== null);
 }
 
 export function FilterMenu() {
   const { t } = useTranslation("app");
-  const filters = useFilters();
+  const filters = useAccountAndPerson();
   if (filters.length === 0) return null;
   const active = filters.some((f) => f.selected !== null);
   return (
@@ -66,7 +66,7 @@ export function ActiveFilters() {
   const { t } = useTranslation("app");
   return (
     <div className="flex min-w-0 items-center gap-2">
-      {useFilters().map((filter) => {
+      {useAccountAndPerson().map((filter) => {
         const name = filter.items.find((item) => item.id === filter.selected)?.name;
         if (!name) return null;
         const label = t("globalbar.removeFilter", { name });

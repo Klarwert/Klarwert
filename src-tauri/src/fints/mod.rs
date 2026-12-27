@@ -284,9 +284,9 @@ mod tests {
                 return format!("{BANK}{METHODS_7}");
             }
             *count.lock().unwrap() += 1;
-            "HIRMG:2:2+9050::Teilweise fehlerhaft'HIRMS:3:2+9942::PIN falsch'".into()
+            "HIRMG:2:2+9050::Teilweise fehlerhaft'HIRMS:3:2+9942::PIN für Erika Mustermann, DE89370400440532013000 falsch'".into()
         });
-        assert_eq!(dialog.open().await.unwrap_err(), "invalid_credentials: 9942 PIN falsch");
+        assert_eq!(dialog.open().await.unwrap_err(), "invalid_credentials: FinTS 9942");
         assert_eq!(*sent.lock().unwrap(), 1);
     }
 

@@ -453,7 +453,7 @@
   "missing": {
     "title_one": "One security has no price",
     "title_other": "{{count}} securities have no price",
-    "directory": "Until then they count at their purchase price. Yahoo does not find them by ISIN. The open directory OpenFIGI usually lists the right price symbol. Only the ISIN is sent there, no quantity and no amount.",
+    "directory": "Until then they count at their purchase price. Yahoo does not find them by ISIN. The open directory OpenFIGI usually lists the right price symbol. Only the ISIN or WKN is sent there, no quantity and no amount.",
     "manual": "Until then they count at their purchase price. Click a security to enter its price symbol or a price yourself.",
     "lookUp": "Look up price symbols"
   },

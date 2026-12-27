@@ -11,7 +11,7 @@ Konten, Depots und Ausgaben an einem Ort, **auf deinem eigenen Rechner**: kein K
 
 ## Warum Klarwert?
 
-- **Deine Daten bleiben bei dir** – sie liegen verschlüsselt (AES-256) auf deinem Rechner. Einen Klarwert-Server gibt es nicht.
+- **Deine Daten bleiben bei dir** – sie liegen verschlüsselt (AES-256) auf deinem Rechner. Einen Klarwert-Server gibt es nicht. Rufst du Banken automatisch ab, laufen die Buchungen über den Dienst, den du dafür einschaltest, etwa Enable Banking.
 - **Du entscheidest, was ins Netz geht** – ohne dein Zutun fragt Klarwert nichts ab. Bankverbindungen und Kursabruf schaltest du einzeln ein, alles andere geht auch ohne ([Übersicht der Netzwerkzugriffe](ARCHITECTURE.md#netzwerkzugriffe)).
 - **Nur lesen** – Klarwert kann kein Geld bewegen und keine Orders aufgeben.
 - **Open Source** – der komplette Code ist einsehbar, Mitwirken ist ausdrücklich erwünscht (siehe [CONTRIBUTING.md](CONTRIBUTING.md)).
@@ -57,7 +57,7 @@ Alternativ direkt über [GitHub Releases](../../releases).
 | Scalable Capital | über das offizielle Programm von Scalable | automatisch |
 | Trade Republic und über 60 weitere | Export-Datei, die Anleitung steht in der App | beim Import |
 
-In der App: Pfeil oben rechts (**Neue Daten holen**) → Bank auswählen. Klarwert führt dich durch die Schritte. Wie oft es danach von selbst abruft, stellst du dort ein. War die App zu der Zeit geschlossen, holt sie es beim nächsten Öffnen nach. Zugangsdaten liegen verschlüsselt auf deinem Gerät und lassen sich nicht mehr auslesen, deine Banking-PIN speichert Klarwert nie.
+In der App: Pfeil oben rechts (**Neue Daten holen**) → **Bank verbinden oder Datei einlesen** → Bank auswählen. Klarwert führt dich durch die Schritte. Wie oft es danach von selbst abruft, stellst du dort ein. War die App zu der Zeit geschlossen, holt sie es beim nächsten Öffnen nach. Zugangsdaten liegen verschlüsselt auf deinem Gerät und lassen sich nicht mehr auslesen, deine Banking-PIN speichert Klarwert nie.
 
 ## Tech-Stack
 

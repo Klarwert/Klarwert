@@ -64,6 +64,7 @@
     "only": "Nur",
     "without": "Ohne",
     "selectAccount": "Konto wählen",
+    "pickDate": "Datum wählen",
     "invalidAmount": "Ungültiger Betrag",
     "amountNotZero": "Betrag darf nicht 0 sein",
     "allCategories": "Alle Kategorien",
@@ -133,7 +134,7 @@
       "otherFile": "Andere Datei",
       "errorFormat": "Diese Datei kann Klarwert nicht lesen. Es braucht eine CSV- oder Excel-Datei (.xlsx).",
       "errorPdf": "Ein PDF kann Klarwert nicht lesen. Lade im Online-Banking stattdessen die Umsätze als CSV herunter.",
-      "errorSize": "Die Datei ist größer als 20 MB. Wähle einen kürzeren Zeitraum.",
+      "errorSize": "Die Datei ist zu groß. Wähle einen kürzeren Zeitraum.",
       "errorEmpty": "In der Datei stehen keine Buchungen.",
       "errorDepot": "Das ist eine Datei aus einem Depot. Importiere sie auf der Seite „Depot“ über „Hinzufügen“.",
       "errorRead": "Die Datei ließ sich nicht lesen: {{error}}"
@@ -254,7 +255,7 @@
       "reading": "Wird gelesen …",
       "guides": "So kommst du an die Datei deiner Bank",
       "watch": "Neue Dateien von selbst einlesen",
-      "watchHelp": "Klarwert schaut beim Start, alle 30 Minuten und beim Zurückkehren ins Fenster nach neuen Dateien. Es liest sie nur und ändert oder löscht nichts. Bekannte Buchungen werden übersprungen.",
+      "watchHelp": "Klarwert schaut beim Start, alle 30 Minuten und beim Zurückkehren ins Fenster nach neuen Dateien. Es liest sie nur und ändert oder löscht nichts. Bekannte Buchungen werden übersprungen. Nennt eine Datei weder die IBAN deines Kontos noch Buchungen, die Klarwert schon kennt, fragt es dich vorher.",
       "folders": {
         "off": "Aus",
         "downloads": "Downloads",
@@ -283,7 +284,7 @@
         "columns": "Der Aufbau ist unbekannt. Zeig Klarwert einmal, was wo steht.",
         "changed": "Bekannte Buchungen haben hier andere Beträge.",
         "pdf": "Ein PDF kann Klarwert nicht lesen. Lade die Umsätze als CSV herunter.",
-        "size": "Die Datei ist größer als 20 MB.",
+        "size": "Die Datei ist zu groß.",
         "empty": "In der Datei stehen keine Buchungen.",
         "error": "Die Datei ließ sich nicht lesen.",
         "paypal": "Läden zu deinen PayPal-Buchungen"
@@ -310,7 +311,8 @@
     "title": "Hier ist etwas schiefgelaufen",
     "text": "Deine Daten sind sicher. Versuche es noch einmal oder öffne eine andere Seite.",
     "retry": "Nochmal versuchen",
-    "report": "Fehler melden"
+    "report": "Fehler melden",
+    "withheld": "Klarwert hat den Text der Meldung weggelassen, weil er persönliche Daten enthalten könnte."
   },
   "start": {
     "errorTitle": "Klarwert konnte nicht starten",
@@ -339,7 +341,10 @@
     "download": "Zum Download",
     "none": "Es gibt noch keine neuere Version.",
     "search": "Nach Update suchen",
-    "offline": "Klarwert kann gerade nicht nach Updates suchen. Prüf deine Internetverbindung."
+    "offline": "Klarwert kann gerade nicht nach Updates suchen. Prüf deine Internetverbindung.",
+    "backup": "Klarwert legt vorher eine Sicherung an …",
+    "skip": "Überspringen",
+    "notes": "Was ist neu?"
   },
   "move": {
     "title": "Klarwert in „Programme“ legen?",

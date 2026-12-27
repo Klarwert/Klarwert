@@ -59,6 +59,19 @@ export async function writesDone(): Promise<void> {
 }
 
 /**
+ * Führt `fn` aus, während keine Transaktion läuft. Neue warten, bis es fertig ist.
+ *
+ * Für Sicherungen: Der native Teil öffnet dafür eine zweite Verbindung. Schreibt die App gleichzeitig, konnte
+ * SQLite bis 3.51.2 die Datenbank in seltenen Fällen beschädigen (https://sqlite.org/wal.html, „WAL-reset bug“).
+ * Nie innerhalb von `runInTransaction` aufrufen, das würde auf sich selbst warten.
+ */
+export function withoutWrites<T>(fn: () => Promise<T>): Promise<T> {
+  const run = queue.then(fn);
+  queue = run.catch(() => undefined);
+  return run;
+}
+
+/**
  * Führt `fn` in einer Transaktion aus. Schlägt etwas fehl, wird alles zurückgerollt.
  *
  * - Jeder mehrschrittige Schreibvorgang läuft hierüber, nirgendwo sonst stehen BEGIN oder COMMIT.

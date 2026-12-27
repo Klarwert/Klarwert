@@ -64,6 +64,7 @@
     "only": "Only",
     "without": "Without",
     "selectAccount": "Select account",
+    "pickDate": "Choose a date",
     "invalidAmount": "Invalid amount",
     "amountNotZero": "Amount cannot be 0",
     "allCategories": "All categories",
@@ -133,7 +134,7 @@
       "otherFile": "Different file",
       "errorFormat": "Klarwert cannot read this file. It needs a CSV or Excel file (.xlsx).",
       "errorPdf": "Klarwert cannot read a PDF. Download the transactions as CSV from your online banking instead.",
-      "errorSize": "The file is larger than 20 MB. Choose a shorter period.",
+      "errorSize": "The file is too large. Choose a shorter period.",
       "errorEmpty": "There are no transactions in the file.",
       "errorDepot": "This file comes from a portfolio. Import it on the “Portfolio” page using “Add”.",
       "errorRead": "The file could not be read: {{error}}"
@@ -254,7 +255,7 @@
       "reading": "Reading …",
       "guides": "How to get the file from your bank",
       "watch": "Read new files automatically",
-      "watchHelp": "Klarwert looks for new files at start, every 30 minutes and when you return to the window. It only reads them and never changes or deletes anything. Known transactions are skipped.",
+      "watchHelp": "Klarwert looks for new files at start, every 30 minutes and when you return to the window. It only reads them and never changes or deletes anything. Known transactions are skipped. If a file names neither the IBAN of your account nor transactions Klarwert already knows, it asks you first.",
       "folders": {
         "off": "Off",
         "downloads": "Downloads",
@@ -283,7 +284,7 @@
         "columns": "Unknown layout. Show Klarwert once what is where.",
         "changed": "Known transactions have different amounts here.",
         "pdf": "Klarwert cannot read PDFs. Download the transactions as CSV.",
-        "size": "The file is larger than 20 MB.",
+        "size": "The file is too large.",
         "empty": "The file contains no transactions.",
         "error": "The file could not be read.",
         "paypal": "Shops for your PayPal transactions"
@@ -310,7 +311,8 @@
     "title": "Something went wrong here",
     "text": "Your data is safe. Try again or open another page.",
     "retry": "Try again",
-    "report": "Report this"
+    "report": "Report this",
+    "withheld": "Klarwert left out the text of the message because it might contain personal data."
   },
   "start": {
     "errorTitle": "Klarwert could not start",
@@ -339,7 +341,10 @@
     "download": "Go to download",
     "none": "There is no newer version yet.",
     "search": "Look for an update",
-    "offline": "Klarwert can’t check for updates right now. Check your internet connection."
+    "offline": "Klarwert can’t check for updates right now. Check your internet connection.",
+    "backup": "Klarwert is making a backup first …",
+    "skip": "Skip",
+    "notes": "What’s new?"
   },
   "move": {
     "title": "Move Klarwert to Applications?",

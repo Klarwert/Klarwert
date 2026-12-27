@@ -8,6 +8,11 @@ type Learnable = Pick<Transaction, "counterparty" | "purpose" | "real_payee" | "
 /** Steht nur „PayPal“ da, lässt sich daraus nichts für andere Buchungen ableiten. */
 export const canLearnFrom = (tx: Learnable): boolean => !isPaymentProvider(realCounterparty(tx));
 
+/** Legt für einen Empfänger, der öfter vorkommt, einen Händler an und ordnet alle seine Buchungen ein. */
+export async function assignPayee(name: string, categoryId: number): Promise<void> {
+  await reapplyMerchant(await saveMerchant(null, { display_name: name, default_category_id: categoryId, aliases: [] }));
+}
+
 /** Merkt sich eine Korrektur: Dieser Händler gehört ab jetzt immer in diese Kategorie. Liefert seinen Namen. */
 export async function learnCategory(tx: Learnable, categoryId: number): Promise<string> {
   const merchant = tx.merchant_id ? await getMerchant(tx.merchant_id) : null;

@@ -5,12 +5,12 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { SettingsGroup, SettingsRow } from "@/components/SettingsList";
 import { Button } from "@/components/ui/button";
-import { setBankConnectionStatus } from "@/db/repositories/bankConnections";
 import { WatchSetting } from "@/features/import/ImportDialog";
 import { PasswordDialog } from "@/features/schutz/PasswordDialog";
-import { deleteVault } from "@/lib/sync/vault";
+import { forgetCredentials } from "@/lib/sync/connect";
 import { useProtectionStore } from "@/stores/protectionStore";
 import { useUiStore } from "@/stores/uiStore";
+import { showApprovalNotice } from "./approvalNotice";
 import { ConnectionList } from "./ConnectionList";
 import { ScheduleSetting } from "./ScheduleSetting";
 import { useBankConnections, useSyncActions } from "./useSync";
@@ -28,10 +28,10 @@ export function ConnectionSettings() {
 
   async function handleForget() {
     try {
-      await deleteVault();
-      for (const c of connections ?? []) if (c.provider !== "scalable") await setBankConnectionStatus(c.id, "expired", null);
+      const stillGranted = await forgetCredentials();
       await reload();
-      toast.success(t("settings.forgetDone"));
+      if (stillGranted.length > 0) showApprovalNotice(stillGranted);
+      else toast.success(t("settings.forgetDone"));
     } catch (e) {
       showError(e);
     }

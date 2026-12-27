@@ -8,13 +8,15 @@ import {
   deleteBankConnection,
   getBankConnection,
   getSyncedAssets,
+  listBankConnections,
   renewBankConnection,
   saveConnectionAccounts,
+  setBankConnectionStatus,
 } from "@/db/repositories/bankConnections";
 import { EnableBankingClient } from "./providers/enableBanking";
 import { forgetFints } from "./providers/fints";
-import type { BankClient, SyncAccount } from "./types";
-import { getVaultOverview, saveComdirect, setSession } from "./vault";
+import { toSyncError, type BankClient, type SyncAccount } from "./types";
+import { deleteVault, getVaultOverview, saveComdirect, setSession } from "./vault";
 
 /** Ergebnis der Anmeldung bei einem Anbieter, bevor der Nutzer seine Konten zuordnet. */
 export interface PendingConnection {
@@ -144,18 +146,53 @@ export async function saveConnection(
   return id;
 }
 
-/** Trennt eine Verbindung und entfernt ihre Zugangsdaten. Konten und Buchungen bleiben erhalten. */
-export async function disconnect(connectionId: number): Promise<void> {
-  const connection = await getBankConnection(connectionId);
-  if (!connection) return;
-  const vault = await getVaultOverview();
-  const session = vault.sessions[String(connectionId)];
-  if (connection.provider === "enable_banking" && vault.enableBanking && session) {
-    // Die Freigabe bei der Bank läuft sonst weiter. Schlägt das fehl, läuft sie zum Enddatum aus.
-    await new EnableBankingClient().endSession(session).catch(() => undefined);
+/**
+ * Beendet die Freigabe bei der Bank, sonst gilt sie dort bis zum Enddatum weiter. `false`: hat nicht geklappt.
+ * Eine schon abgelaufene oder widerrufene gilt als beendet. Ohne den Schlüssel von Enable Banking geht es nicht.
+ */
+async function endPermission(session: string | undefined, hasKey: boolean): Promise<boolean> {
+  if (!session) return true;
+  if (!hasKey) return false;
+  try {
+    await new EnableBankingClient().endSession(session);
+    return true;
+  } catch (e) {
+    return toSyncError(e).code === "session_expired";
   }
+}
+
+/**
+/**
+ * Löscht alle Zugangsdaten zu Banken und beendet vorher die Freigaben. Die Verbindungen bleiben zum Neuanmelden stehen.
+ * Liefert die Banken, deren Freigabe sich nicht beenden ließ.
+ */
+export async function forgetCredentials(): Promise<string[]> {
+  const vault = await getVaultOverview();
+  const connections = await listBankConnections();
+  const names = new Map(connections.map((c) => [String(c.id), c.name]));
+  const stillGranted: string[] = [];
+  // Nach den Sitzungen, nicht nach den Verbindungen: Nach einem Zurücksetzen gibt es die Verbindung nicht mehr.
+  for (const [id, session] of Object.entries(vault.sessions)) {
+    if (!(await endPermission(session, vault.enableBanking !== null))) stillGranted.push(names.get(id) ?? "Enable Banking");
+  }
+  await deleteVault();
+  // Scalable meldet sich über sein eigenes Programm an, dort gibt es hier nichts zu entfernen.
+  for (const c of connections) if (c.provider !== "scalable") await setBankConnectionStatus(c.id, "expired", null);
+  return stillGranted;
+}
+
+/**
+ * Trennt eine Verbindung und entfernt ihre Zugangsdaten. Konten und Buchungen bleiben erhalten.
+ * `false`: Getrennt, aber die Freigabe bei der Bank ließ sich nicht beenden.
+ */
+export async function disconnect(connectionId: number): Promise<boolean> {
+  const connection = await getBankConnection(connectionId);
+  if (!connection) return true;
+  const vault = await getVaultOverview();
+  const ended = await endPermission(vault.sessions[String(connectionId)], vault.enableBanking !== null);
   await deleteBankConnection(connectionId);
   await setSession(connectionId, null);
   if (connection.provider === "comdirect") await saveComdirect(null);
   if (connection.provider === "fints") await forgetFints(connectionId);
+  return ended;
 }

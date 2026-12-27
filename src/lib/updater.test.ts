@@ -13,20 +13,29 @@ vi.mock("@tauri-apps/api/core", () => ({
 vi.mock("@tauri-apps/plugin-opener", () => ({ openUrl: vi.fn() }));
 vi.mock("@/db/client", () => ({ writesDone }));
 vi.mock("sonner", () => ({ toast }));
+const createAutoBackup = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/backups", () => ({ createAutoBackup }));
+const settings = vi.hoisted(() => new Map<string, string>());
+vi.mock("@/db/repositories/settings", () => ({
+  getSetting: (key: string) => Promise.resolve(settings.get(key) ?? ""),
+  setSetting: (key: string, value: string) => Promise.resolve(void settings.set(key, value)),
+}));
 
-const { installUpdate, offerUpdate } = await import("./updater");
+const { announceUpdate, installUpdate, offerUpdate, skipUpdate } = await import("./updater");
 
 beforeEach(() => {
   vi.clearAllMocks();
   calls.length = 0;
+  settings.clear();
+  createAutoBackup.mockImplementation(() => Promise.resolve(void calls.push("Sicherung")));
   writesDone.mockImplementation(() => Promise.resolve(void calls.push("gespeichert")));
   invoke.mockImplementation((command: string) => Promise.resolve(void calls.push(command)));
 });
 
 describe("installUpdate", () => {
-  it("wartet nach dem Laden auf laufendes Speichern und installiert erst dann", async () => {
+  it("legt nach dem Laden eine Sicherung an, wartet auf laufendes Speichern und installiert erst dann", async () => {
     await installUpdate("0.3.0");
-    expect(calls).toEqual(["update_download", "gespeichert", "update_install"]);
+    expect(calls).toEqual(["update_download", "Sicherung", "gespeichert", "update_install"]);
     expect(toast.error).not.toHaveBeenCalled();
   });
 
@@ -37,6 +46,14 @@ describe("installUpdate", () => {
     expect(toast.error).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ id: "hinweis", description: "Signatur passt nicht" }));
     await installUpdate("0.3.0");
     expect(calls).toContain("update_install");
+  });
+
+  it("installiert auch, wenn die Sicherung scheitert: Bei einer beschädigten Datenbank ist das Update die Hilfe", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    createAutoBackup.mockRejectedValueOnce("database disk image is malformed");
+    await installUpdate("0.3.0");
+    expect(calls).toEqual(["update_download", "gespeichert", "update_install"]);
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it("startet nicht doppelt", async () => {
@@ -56,6 +73,16 @@ describe("offerUpdate", () => {
     expect(toast.dismiss).toHaveBeenCalledWith(ids[0]);
     offerUpdate("0.3.0");
     await update;
+    expect(toast.info).toHaveBeenCalledTimes(2);
+  });
+
+  it("meldet eine übersprungene Version beim Start nicht noch einmal, die nächste schon", async () => {
+    await announceUpdate("0.3.0");
+    await skipUpdate("0.3.0");
+    expect(toast.dismiss).toHaveBeenCalledOnce();
+    await announceUpdate("0.3.0");
+    expect(toast.info).toHaveBeenCalledOnce();
+    await announceUpdate("0.3.1");
     expect(toast.info).toHaveBeenCalledTimes(2);
   });
 });

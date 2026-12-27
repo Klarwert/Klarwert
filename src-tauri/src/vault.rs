@@ -23,6 +23,8 @@ use crate::protection::{self, config_folder, write_private};
 use crate::secret::Secret;
 
 const FILE: &str = "zugaenge.tresor";
+/// So beginnt der Name einer Datei, die sich nicht mehr lesen ließ.
+const ASIDE: &str = "zugaenge-unlesbar-";
 const SYNC: &str = "sync";
 /// Zugang zum Kursanbieter Alpaca
 const ALPACA: [&str; 2] = ["alpaca_api_key", "alpaca_api_secret"];
@@ -72,13 +74,27 @@ struct Banks {
 /// Liest, ändert und schreibt immer nur einer.
 static TURN: Mutex<()> = Mutex::new(());
 
-fn load(path: &Path, secret: &Secret) -> Result<Entries, String> {
-    match fs::read_to_string(path) {
-        // Mit einem anderen Schlüssel sind die Zugänge verloren. Dann hilft nur neu anmelden.
-        Ok(text) => Ok(secret.decrypt(&text).and_then(|json| serde_json::from_str(&json).ok()).unwrap_or_default()),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Entries::new()),
+/// `None`: Die Datei ist da, aber beschädigt oder mit einem anderen Schlüssel geschrieben. Dann hilft nur neu anmelden.
+fn load(path: &Path, secret: &Secret) -> Result<Option<Entries>, String> {
+    match fs::read(path) {
+        Ok(bytes) => Ok(String::from_utf8(bytes).ok().and_then(|text| secret.decrypt(&text)).and_then(|json| serde_json::from_str(&json).ok())),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Some(Entries::new())),
         Err(e) => Err(e.to_string()),
     }
+}
+
+/// Eine unlesbare Datei weicht neuen Zugängen, verschwindet aber nicht. Vielleicht taucht ihr Schlüssel wieder auf.
+fn set_aside(path: &Path) -> Result<Entries, String> {
+    let seconds = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
+    fs::rename(path, path.with_file_name(format!("{ASIDE}{seconds}.tresor"))).map_err(|e| e.to_string())?;
+    Ok(Entries::new())
+}
+
+fn remove_set_aside(folder: &Path) -> Result<(), String> {
+    let Ok(entries) = fs::read_dir(folder) else {
+        return Ok(());
+    };
+    entries.flatten().filter(|e| e.file_name().to_string_lossy().starts_with(ASIDE)).try_for_each(|e| remove_if_present(&e.path()))
 }
 
 fn store(path: &Path, secret: &Secret, entries: &Entries) -> Result<(), String> {
@@ -90,9 +106,22 @@ fn store(path: &Path, secret: &Secret, entries: &Entries) -> Result<(), String> 
 
 fn change(path: &Path, secret: &Secret, change: impl FnOnce(&mut Entries)) -> Result<(), String> {
     let _turn = TURN.lock().map_err(|e| e.to_string())?;
-    let mut entries = load(path, secret)?;
+    let mut entries = match load(path, secret)? {
+        Some(entries) => entries,
+        None => set_aside(path)?,
+    };
     change(&mut entries);
     store(path, secret, &entries)
+}
+
+/// Gehört zum Erneuern des Wiederherstellungscodes und lässt sich gefahrlos wiederholen.
+pub fn change_key(folder: &Path, old: &Secret, new: &Secret) -> Result<(), String> {
+    let _turn = TURN.lock().map_err(|e| e.to_string())?;
+    let path = folder.join(FILE);
+    if load(&path, new)?.is_some() {
+        return Ok(());
+    }
+    load(&path, old)?.map_or(Ok(()), |entries| store(&path, new, &entries))
 }
 
 fn banks(entries: &Entries) -> Banks {
@@ -124,7 +153,7 @@ fn secret(webview: &tauri::Webview) -> Result<Secret, String> {
 }
 
 fn entries(webview: &tauri::Webview) -> Result<Entries, String> {
-    load(&path(webview)?, &secret(webview)?)
+    load(&path(webview)?, &secret(webview)?)?.ok_or_else(|| "vault_unreadable".to_string())
 }
 
 /// Gespeicherte Zugangsdaten für `auth.rs`
@@ -154,6 +183,8 @@ pub struct Overview {
     comdirect: Option<ComdirectInfo>,
     sessions: BTreeMap<String, String>,
     alpaca: bool,
+    /// Es gibt Zugänge, aber sie lassen sich nicht mehr lesen.
+    unreadable: bool,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -170,7 +201,10 @@ struct ComdirectInfo {
     username_end: String,
 }
 
-fn overview(entries: &Entries) -> Overview {
+fn overview(entries: Option<&Entries>) -> Overview {
+    let unreadable = entries.is_none();
+    let none = Entries::new();
+    let entries = entries.unwrap_or(&none);
     let banks = banks(entries);
     Overview {
         enable_banking: banks.enable_banking.map(|e| EnableBankingInfo { app_id: e.app_id, redirect_url: e.redirect_url }),
@@ -180,6 +214,7 @@ fn overview(entries: &Entries) -> Overview {
         }),
         sessions: banks.sessions,
         alpaca: ALPACA.iter().all(|name| entries.contains_key(*name)),
+        unreadable,
     }
 }
 
@@ -189,7 +224,7 @@ pub fn vault_overview(webview: tauri::Webview) -> Result<Overview, String> {
     let mut entries = load(&path, &secret)?;
     // Bis 0.1 lag der Zugang zu Alpaca im Schlüsselbund. macOS würde beim Umziehen nach dem Mac-Passwort
     // fragen, dort gibt man ihn neu ein.
-    if !cfg!(target_os = "macos") && !entries.contains_key(ALPACA[0]) {
+    if !cfg!(target_os = "macos") && entries.as_ref().is_some_and(|e| !e.contains_key(ALPACA[0])) {
         let old = ALPACA.map(|name| keychain::read(name).ok().flatten());
         if let [Some(key), Some(value)] = old {
             change(&path, &secret, |e| e.extend([(ALPACA[0].to_string(), key), (ALPACA[1].to_string(), value)]))?;
@@ -197,7 +232,7 @@ pub fn vault_overview(webview: tauri::Webview) -> Result<Overview, String> {
             entries = load(&path, &secret)?;
         }
     }
-    Ok(overview(&entries))
+    Ok(overview(entries.as_ref()))
 }
 
 /// Ohne Wert verschwindet der Zugang.
@@ -236,16 +271,25 @@ pub fn vault_delete(webview: tauri::Webview) -> Result<(), String> {
     auth::forget(None);
     fints::forget_all();
     match secret(&webview) {
-        Ok(secret) => change(&path(&webview)?, &secret, |entries| {
-            entries.remove(SYNC);
-        }),
+        Ok(secret) => forget_banks(&folder(&webview)?, &secret),
         Err(_) => delete_file(&folder(&webview)?),
     }
 }
 
+/// Wer Zugänge löscht, meint auch die unlesbaren.
+fn forget_banks(folder: &Path, secret: &Secret) -> Result<(), String> {
+    let path = folder.join(FILE);
+    if load(&path, secret)?.is_none() {
+        return delete_file(folder);
+    }
+    change(&path, secret, |entries| drop(entries.remove(SYNC)))?;
+    remove_set_aside(folder)
+}
+
 pub fn delete_file(folder: &Path) -> Result<(), String> {
     let _turn = TURN.lock().map_err(|e| e.to_string())?;
-    remove_if_present(&folder.join(FILE))
+    remove_if_present(&folder.join(FILE))?;
+    remove_set_aside(folder)
 }
 
 /// Reste früherer Versionen im Schlüsselbund. Die Datei selbst verschwindet mit dem Ordner der App.
@@ -282,8 +326,8 @@ mod tests {
         change(&path, &secret, |e| drop(e.insert(ALPACA[0].to_string(), "schlüssel".to_string()))).unwrap();
 
         assert!(!fs::read_to_string(&path).unwrap().contains("geheim"));
-        assert_eq!(load(&path, &secret).unwrap().get(SYNC).map(String::as_str), Some("sehr geheim"));
-        assert!(load(&path, &Secret::random().unwrap()).unwrap().is_empty());
+        assert_eq!(load(&path, &secret).unwrap().unwrap().get(SYNC).map(String::as_str), Some("sehr geheim"));
+        assert!(load(&path, &Secret::random().unwrap()).unwrap().is_none());
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
@@ -304,12 +348,53 @@ mod tests {
         change(&path, &secret, |e| drop(e.insert(SYNC.to_string(), old.to_string()))).unwrap();
         change_banks(&path, &secret, |b| drop(b.sessions.remove("4"))).unwrap();
 
-        let entries = load(&path, &secret).unwrap();
-        let text = serde_json::to_string(&overview(&entries)).unwrap();
+        let entries = load(&path, &secret).unwrap().unwrap();
+        let text = serde_json::to_string(&overview(Some(&entries))).unwrap();
         assert_eq!(
             text,
-            r#"{"enableBanking":{"appId":"app","redirectUrl":"https://localhost"},"comdirect":{"usernameEnd":"678"},"sessions":{},"alpaca":false}"#
+            r#"{"enableBanking":{"appId":"app","redirectUrl":"https://localhost"},"comdirect":{"usernameEnd":"678"},"sessions":{},"alpaca":false,"unreadable":false}"#
         );
         assert_eq!(banks(&entries).enable_banking.unwrap().private_key_pem, "PEM-GEHEIM");
+    }
+
+    #[test]
+    fn eine_unlesbare_datei_wird_nie_ueberschrieben() {
+        let folder = TestFolder::new();
+        let path = folder.path().join(FILE);
+        let (old, own) = (Secret::random().unwrap(), Secret::random().unwrap());
+        change(&path, &old, |e| drop(e.insert(SYNC.to_string(), "alt".to_string()))).unwrap();
+        let before = fs::read(&path).unwrap();
+        assert!(overview(load(&path, &own).unwrap().as_ref()).unreadable);
+        assert_eq!(fs::read(&path).unwrap(), before);
+
+        change(&path, &own, |e| drop(e.insert(SYNC.to_string(), "neu".to_string()))).unwrap();
+        assert_eq!(load(&path, &own).unwrap().unwrap()[SYNC], "neu");
+        let aside = |folder: &Path| {
+            fs::read_dir(folder).unwrap().flatten().map(|e| e.path()).find(|p| p.file_name().unwrap().to_string_lossy().starts_with(ASIDE))
+        };
+        let kept = aside(folder.path()).unwrap();
+        assert_eq!(fs::read(&kept).unwrap(), before);
+        assert_eq!(load(&kept, &old).unwrap().unwrap()[SYNC], "alt");
+
+        // Auch was gar kein Text ist, bleibt erhalten. Erst „Zugangsdaten entfernen“ räumt alles weg.
+        fs::write(&path, [0xff, 0x00, 0xfe]).unwrap();
+        assert!(load(&path, &own).unwrap().is_none());
+        forget_banks(folder.path(), &own).unwrap();
+        assert!(!path.exists() && aside(folder.path()).is_none());
+    }
+
+    #[test]
+    fn zugaenge_ziehen_auf_den_neuen_schluessel_um() {
+        let folder = TestFolder::new();
+        let path = folder.path().join(FILE);
+        let (old, new) = (Secret::random().unwrap(), Secret::random().unwrap());
+        change_key(folder.path(), &old, &new).unwrap();
+        assert!(!path.exists());
+        change(&path, &old, |e| drop(e.insert(SYNC.to_string(), "zugang".to_string()))).unwrap();
+        for _ in 0..2 {
+            change_key(folder.path(), &old, &new).unwrap();
+            assert!(load(&path, &old).unwrap().is_none());
+            assert_eq!(load(&path, &new).unwrap().unwrap()[SYNC], "zugang");
+        }
     }
 }

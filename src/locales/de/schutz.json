@@ -57,7 +57,11 @@
     "checkLabel": "Zur Sicherheit: Wie lauten die letzten vier Zeichen?",
     "checkWrong": "Das passt nicht. Schau noch einmal auf den Code, den du abgelegt hast.",
     "fromFile": "Aus gespeicherter Datei laden",
-    "notInFile": "In dieser Datei steht kein Wiederherstellungscode."
+    "notInFile": "In dieser Datei steht kein Wiederherstellungscode.",
+    "renewedTitle": "Leg deinen neuen Code ab",
+    "renewedText": "Der alte Code gilt nicht mehr. Wirf ihn weg und heb diesen auf.",
+    "renewedLeft_one": "Eine Sicherung ließ sich nicht umstellen. Sie öffnet sich nur mit dem alten Code, heb ihn dafür noch auf.",
+    "renewedLeft_other": "{{count}} Sicherungen ließen sich nicht umstellen. Sie öffnen sich nur mit dem alten Code, heb ihn dafür noch auf."
   },
   "backups": {
     "open": "Sicherung zurückholen",
@@ -95,7 +99,8 @@
       "set": "App-Passwort festgelegt",
       "change": "App-Passwort geändert",
       "remove": "App-Passwort abgeschaltet"
-    }
+    },
+    "easy": "Das ist leicht zu erraten. Nimm lieber mehrere Wörter hintereinander."
   },
   "settings": {
     "lockTitle": "App-Sperre",
@@ -116,7 +121,6 @@
     "lockNow": "Jetzt sperren",
     "lockNowHint": "Geht auch mit {{shortcut}}.",
     "keyTitle": "Verschlüsselung",
-    "encrypted": "Deine Daten sind verschlüsselt",
     "place": {
       "keychain": "Der Schlüssel liegt im Schlüsselbund deines Systems.",
       "password": "Der Schlüssel ist mit deinem App-Passwort geschützt.",
@@ -126,7 +130,11 @@
     "codeNoted": "Abgelegt. Du kannst ihn jederzeit noch einmal ansehen.",
     "codeOpen": "Noch nicht abgelegt. Ohne ihn sind deine Daten verloren, wenn der Rechner kaputtgeht.",
     "showCode": "Anzeigen",
-    "lockAction": "Klarwert sperren"
+    "lockAction": "Klarwert sperren",
+    "key": "Schlüssel",
+    "lockWithScreen": "Mit dem Bildschirm sperren",
+    "lockWithScreenHint": "Sperrst du den Rechner, ist auch Klarwert zu.",
+    "renewCode": "Erneuern"
   },
   "news": {
     "code": "Wiederherstellungscode ablegen"
@@ -145,8 +153,8 @@
       "button": "Klarwert beenden"
     },
     "everything": {
-      "title": "Alles restlos löschen",
-      "text": "Datenbank, Sicherungen, Exporte, Zugangsdaten, Einstellungen und Zwischenspeicher. Auf diesem Gerät bleibt nichts zurück.",
+      "title": "Alles löschen",
+      "text": "Datenbank, Sicherungen, Zugangsdaten, Einstellungen, Zwischenspeicher und der Schlüssel. Kopien in deiner Cloud, in Time Machine oder auf Sticks erreicht Klarwert nicht. Lesbar sind sie nur noch mit deinem Wiederherstellungscode. Exporte, die du woanders abgelegt hast, löschst du selbst.",
       "button": "Alles löschen und beenden"
     },
     "program": {
@@ -156,6 +164,7 @@
     },
     "keepBackups": "Sicherungen behalten",
     "keepDocuments": "Sicherungen und Exporte behalten",
+    "approvalAgain": "Willst du trotzdem löschen, klick noch einmal auf den Knopf.",
     "needsCode": "Die Sicherungen gehen danach nur noch mit deinem Wiederherstellungscode auf. Notiere ihn vorher unter „Sicherheit“.",
     "list_one": "Ein Ordner oder eine Datei wird gelöscht",
     "list_other": "Diese {{count}} Ordner und Dateien werden gelöscht",
@@ -167,5 +176,66 @@
     "title": "Klarwert öffnet deine Daten …",
     "mac": "Fragt dein Mac nach einem Passwort? Dann ist dein Schlüsselbund gesperrt. Gemeint ist das Passwort, mit dem du dich am Mac anmeldest. Klarwert selbst hat keins.",
     "other": "Fragt dein System nach dem Schlüsselbund? Entsperre ihn und erlaube Klarwert den Zugriff. Klarwert holt sich dort nur den eigenen Schlüssel."
+  },
+  "status": {
+    "checking": "Klarwert prüft Datenbank und Sicherungen …",
+    "failed": "Die Prüfung hat nicht geklappt: {{error}}",
+    "checkedAt": "Geprüft um {{time}} Uhr",
+    "again": "Noch einmal prüfen",
+    "encrypted": "Deine Datenbank ist verschlüsselt.",
+    "notEncrypted": "Deine Datenbank ist nicht verschlüsselt. Starte Klarwert neu, dann holt es das nach.",
+    "damaged": "Teile der Datenbank lassen sich nicht mehr lesen. Hol unter „Daten & App“ eine Sicherung zurück.",
+    "keyInFile": "Der Schlüssel liegt offen daneben, weil dieses System keinen Schlüsselbund hat. Leg ein App-Passwort fest.",
+    "backupGood": "Die letzte Sicherung ist vollständig lesbar.",
+    "backupBad": "Die letzte Sicherung ist beschädigt. Leg unter „Daten & App“ eine neue an.",
+    "backupUnknown": "Die letzte Sicherung ließ sich gerade nicht prüfen.",
+    "backupMissing": "Es gibt noch keine Sicherung.",
+    "copyBad": "Die Kopie in deinem eigenen Ordner ist beschädigt.",
+    "copyUnknown": "Die Kopie in deinem eigenen Ordner ließ sich gerade nicht prüfen."
+  },
+  "connections": {
+    "title": "Verbindungen nach außen",
+    "text": "Damit ist Klarwert verbunden. Einen eigenen Server hat es nicht.",
+    "none": "Zurzeit fragt Klarwert von selbst nichts im Internet ab.",
+    "via": {
+      "enable_banking": "Über Enable Banking",
+      "comdirect": "Direkt bei comdirect",
+      "scalable": "Über das Programm von Scalable",
+      "fints": "Direkt bei der Bank"
+    },
+    "readOnly": "nur lesen",
+    "lastSync": "zuletzt {{when}}",
+    "validUntil": "freigegeben bis {{date}}",
+    "expired": "Freigabe abgelaufen",
+    "program": "Klarwert ruft dieses Programm auf: {{path}}",
+    "info": {
+      "enable_banking": "Enable Banking holt Kontostände und Buchungen bei der Bank ab und reicht sie an Klarwert weiter. „Trennen“ beendet auch die Freigabe. Auf der Internetseite von Enable Banking kannst du sie jederzeit selbst einsehen und beenden.",
+      "comdirect": "Jeder Abruf braucht deine PIN und eine TAN, Klarwert speichert beides nicht. Danach meldet es sich wieder ab. „Trennen“ löscht die API-Daten auf diesem Gerät. Den Entwicklerzugang schaltest du bei comdirect ab.",
+      "scalable": "Klarwert kennt nur fünf Lesebefehle. Angemeldet ist das Programm von Scalable, nicht Klarwert. „Trennen“ lässt diese Anmeldung bestehen, beenden kannst du sie im Terminal mit „sc logout“.",
+      "fints": "Jeder Abruf braucht deine PIN, Klarwert speichert sie nicht. „Trennen“ löscht den Zugang auf diesem Gerät."
+    },
+    "quotes": "Wertpapierkurse",
+    "quotesHint": {
+      "off": "Aus. Du schaltest sie unter „Banken & Kurse“ ein.",
+      "yahoo": "Yahoo und das Verzeichnis OpenFIGI erfahren, welche Wertpapiere du hältst, aber keine Stückzahlen und Beträge.",
+      "alpaca": "Alpaca erfährt, welche Wertpapiere du hältst, aber keine Stückzahlen und Beträge."
+    },
+    "updates": "Updates und Händlerliste",
+    "updatesHint": "Fragt bei GitHub nach neuen Versionen. Über dich wird nichts übertragen außer deiner IP-Adresse.",
+    "all": "Alles auf einmal abschalten",
+    "allHint": "Konten und Buchungen bleiben.",
+    "allButton": "Alle trennen",
+    "allTitle": "Alle Verbindungen trennen?",
+    "allText": "Klarwert beendet die Freigaben bei deinen Banken, löscht alle gespeicherten Zugänge und schaltet Kurse und Update-Suche ab. Deine Konten und Buchungen bleiben. Zum Abrufen richtest du die Banken danach neu ein.",
+    "allDone": "Alle Verbindungen getrennt"
+  },
+  "renew": {
+    "title": "Neuer Wiederherstellungscode",
+    "text": "Sinnvoll, wenn jemand den alten Code gesehen hat oder du ihn verloren hast. Klarwert verschlüsselt Datenbank, Zugangsdaten und Sicherungen neu. Der alte Code öffnet sie danach nicht mehr.",
+    "copies": "Kopien, die Klarwert nicht erreicht, bleiben beim alten Code: ein Stick, der gerade nicht steckt, oder ältere Fassungen in deiner Cloud.",
+    "confirm": "Code erneuern",
+    "busy": "Klarwert verschlüsselt neu …",
+    "failed": "Das hat nicht geklappt. Es gilt weiter der alte Code: {{error}}",
+    "reload": "Weiter"
   }
 }

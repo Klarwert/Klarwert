@@ -17,9 +17,11 @@ interface CategorySelectProps {
   /** Ist der Betrag bekannt, stehen passende Kategorien (Einnahme oder Ausgabe) oben. */
   amountCents?: number;
   disabled?: boolean;
+  /** Name der Auswahl, wenn mehrere ohne sichtbare Beschriftung untereinander stehen */
+  label?: string;
 }
 
-export function CategorySelect({ value, onChange, placeholder, allowNone = true, amountCents, disabled }: CategorySelectProps) {
+export function CategorySelect({ value, onChange, placeholder, allowNone = true, amountCents, disabled, label }: CategorySelectProps) {
   const { t } = useTranslation("app");
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -53,7 +55,7 @@ export function CategorySelect({ value, onChange, placeholder, allowNone = true,
   return (
     <Popover open={!disabled && open} onOpenChange={toggle}>
       <PopoverTrigger asChild>
-        <Button variant="outline" role="combobox" aria-expanded={open} disabled={disabled} className="w-full justify-between gap-2 font-normal">
+        <Button variant="outline" role="combobox" aria-expanded={open} aria-label={label} disabled={disabled} className="w-full justify-between gap-2 font-normal">
           <span className={cn("flex min-w-0 items-center gap-2", !selected && "text-subtle")}>
             {selected && <CategoryIcon categoryId={selected.category.id} categories={categories} className="size-5 rounded-md [&>svg]:size-3" />}
             <span className="truncate">{selected?.label ?? placeholder ?? t(allowNone ? "categorySelect.none" : "categorySelect.choose")}</span>

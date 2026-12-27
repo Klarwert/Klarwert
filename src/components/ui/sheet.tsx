@@ -3,10 +3,15 @@ import * as SheetPrimitive from "@radix-ui/react-dialog"
 import { cva, type VariantProps } from "class-variance-authority"
 import { X } from "lucide-react"
 
+import { PageHiddenContext } from "@/components/pageHidden"
 import i18n from "@/i18n"
 import { cn } from "@/lib/utils"
 
-const Sheet = SheetPrimitive.Root
+/** Das Fenster hängt außerhalb seiner Seite. Führt ein Klick darin zu einer anderen, läge es sonst über ihr. Zurück ist es wieder offen. */
+function Sheet({ open, ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
+  const hidden = React.useContext(PageHiddenContext)
+  return <SheetPrimitive.Root open={hidden ? false : open} {...props} />
+}
 
 const SheetTrigger = SheetPrimitive.Trigger
 

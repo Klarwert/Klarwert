@@ -106,7 +106,7 @@ impl MigrationSource<'static> for MigrationList {
                         migration.version,
                         migration.description.into(),
                         migration.kind.into(),
-                        migration.sql.into(),
+                        sqlx::SqlStr::from_static(migration.sql),
                         false,
                     ));
                 }

@@ -106,6 +106,7 @@ export function MerchantUpdateCheckDialog({
             {t("merchants.updateCheck.loadError", { error })}
           </p>
         )}
+        {!loading && !error && !release && <p className="p-3 text-sm text-subtle">{t("merchants.updateCheck.upToDate")}</p>}
         {!loading && !error && release && (
           <>
             <p className="text-sm text-ink">

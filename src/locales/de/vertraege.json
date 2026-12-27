@@ -106,5 +106,15 @@
     "linked_one": "Eine Buchung gehört dazu",
     "linked_other": "{{count}} Buchungen gehören dazu",
     "remove": "Buchungen nicht verknüpfen"
+  },
+  "confirm": {
+    "found_one": "Ein Vertrag neu erkannt. Stimmt er?",
+    "found_other": "{{count}} Verträge neu erkannt. Stimmen sie?",
+    "all": "Alle bestätigen",
+    "one": "Bestätigen",
+    "label": "{{name}} bestätigen",
+    "done_one": "Vertrag bestätigt",
+    "done_other": "{{count}} Verträge bestätigt",
+    "undo": "Rückgängig"
   }
 }

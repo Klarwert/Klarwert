@@ -1,4 +1,5 @@
 import { toUnitPriceCents } from "@/lib/money";
+import { bankErrorDetail } from "@/lib/personalData";
 import { z } from "zod";
 import { todayIso } from "@/lib/dates";
 import { getSetting, setSetting } from "@/db/repositories/settings";
@@ -42,8 +43,21 @@ const TanInfoSchema = z.object({
   link: z.object({ href: z.string() }).nullish(),
 });
 
+const ErrorSchema = z.object({
+  error: z.unknown().optional(),
+  code: z.unknown().optional(),
+  messages: z.array(z.object({ key: z.unknown().optional() })).nullish(),
+});
+
 function toError(response: HttpResponse): SyncError {
-  const detail = `HTTP ${response.status} ${response.body.slice(0, 300)}`.trim();
+  let body: unknown;
+  try {
+    body = JSON.parse(response.body);
+  } catch {
+    // Kein JSON: der Statuscode muss reichen.
+  }
+  const { data } = ErrorSchema.safeParse(body);
+  const detail = bankErrorDetail(`HTTP ${response.status}`, data?.error, data?.code, ...(data?.messages ?? []).map((m) => m.key));
   if (response.status === 429) return new SyncError("rate_limited", detail);
   if (response.status >= 500) return new SyncError("bank_unavailable", detail);
   if (response.status === 401) return new SyncError("session_expired", detail);
@@ -154,7 +168,7 @@ export class ComdirectClient implements BankClient {
         if (cancelled) throw new SyncError("login_cancelled");
         const { status } = parseShape(z.object({ status: z.string() }), parseJson(await this.api("GET", href)), "Push-Freigabe");
         if (status === "AUTHENTICATED") return;
-        if (status !== "PENDING") throw new SyncError("login_cancelled", status);
+        if (status !== "PENDING") throw new SyncError("login_cancelled", bankErrorDetail("Freigabe", status));
       }
       throw new SyncError("tan_timeout");
     } finally {

@@ -24,6 +24,8 @@ interface SettingsState {
   sidebarCollapsed: boolean;
   /** 0: nie. Wirkt nur mit App-Passwort. */
   autoLockMinutes: number;
+  /** Sperrt mit dem Bildschirm. Wirkt nur mit App-Passwort. */
+  lockWithScreen: boolean;
   load: () => Promise<void>;
   setCurrency: (currency: string) => Promise<void>;
   setImportReminderDays: (days: number) => Promise<void>;
@@ -51,6 +53,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   privacyMode: false,
   sidebarCollapsed: false,
   autoLockMinutes: 15,
+  lockWithScreen: true,
 
   load: async () => {
     const all = await getAllSettings();
@@ -77,6 +80,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       privacyMode: all.privacy_mode === "1",
       sidebarCollapsed: all.sidebar_collapsed === "1",
       autoLockMinutes: Number(all.auto_lock_minutes),
+      lockWithScreen: all.lock_with_screen === "1",
     });
   },
 

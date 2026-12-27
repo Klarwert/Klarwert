@@ -4,7 +4,7 @@ import { KeyRound, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useSyncStore } from "@/stores/syncStore";
 import { daysUntilExpiry, renewTarget } from "./ConnectionList";
-import { useBankConnections } from "./useSync";
+import { parseLastError, useBankConnections, useSyncErrorText } from "./useSync";
 
 /** So früh erinnern, dass man noch in Ruhe dazu kommt. */
 const NOTICE_DAYS = 7;
@@ -14,6 +14,7 @@ export function RenewalBanner() {
   const { t } = useTranslation("sync");
   const { data: connections } = useBankConnections();
   const requestRenewals = useSyncStore((s) => s.requestRenewals);
+  const errorText = useSyncErrorText();
   const [dismissed, setDismissed] = useState<number[]>([]);
 
   const due = (connections ?? []).filter((c) => {
@@ -24,12 +25,15 @@ export function RenewalBanner() {
 
   const [first] = due;
   const days = daysUntilExpiry(first);
+  const reason = parseLastError(first.last_error)?.code;
   const text =
     due.length > 1
       ? t("banner.several", { names: due.map((c) => c.name).join(", ") })
-      : first.status === "expired" || days === null || days < 0
-        ? t("banner.expired", { name: first.name })
-        : t("banner.soon", { name: first.name, count: days });
+      : first.status === "expired" && (reason === "program_unconfirmed" || reason === "vault_unreadable")
+        ? errorText(reason)
+        : first.status === "expired" || days === null || days < 0
+          ? t("banner.expired", { name: first.name })
+          : t("banner.soon", { name: first.name, count: days });
 
   return (
     <div className="px-4 pt-2 lg:px-8">

@@ -16,7 +16,7 @@ import { usePersons } from "@/hooks/usePersons";
 import { shortProviderName, suggestAccountName } from "@/lib/accountNames";
 import { formatDate } from "@/lib/dates";
 import { showErrorToast } from "@/lib/errorToast";
-import { applyBrokerImport, depotSignature } from "@/lib/import/autoImport";
+import { applyBrokerImport, depotSignature, suggestDepot } from "@/lib/import/autoImport";
 import { parseRawGrid } from "@/lib/import/parseFile";
 import { BrokerFileError, readBrokerFiles, type BrokerImport } from "@/lib/import/readBrokerFiles";
 import { formatAmountInputOnBlur, formatEurSigned, formatShares, parseAmountToCents } from "@/lib/money";
@@ -52,6 +52,7 @@ export function BrokerImportDialog({ files, provider, onShowGuides, onClose, fil
   const [ownCashName, setCashName] = useState<string | null>(null);
   const [depotChoice, setDepotChoice] = useState<string | null>(null);
   const [cashChoice, setCashChoice] = useState<string | null>(null);
+  const [suggested, setSuggested] = useState<Awaited<ReturnType<typeof suggestDepot>>>(null);
   const [balance, setBalance] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -61,8 +62,8 @@ export function BrokerImportDialog({ files, provider, onShowGuides, onClose, fil
   // Beim nächsten Import dasselbe Ziel vorschlagen wie beim ersten.
   const byName = (list: typeof accounts) =>
     provider ? list.find((a) => [provider, shortProviderName(provider)].some((n) => a.name.toLowerCase().startsWith(n.toLowerCase()))) : undefined;
-  const depotId = depotChoice ?? String(byName(depots)?.id ?? (!provider && depots.length === 1 ? depots[0].id : NEW));
-  const cashId = cashChoice ?? String(byName(cashAccounts)?.id ?? NEW);
+  const depotId = depotChoice ?? String(depots.find((a) => a.id === suggested?.depotId)?.id ?? byName(depots)?.id ?? (!provider && depots.length === 1 ? depots[0].id : NEW));
+  const cashId = cashChoice ?? String(cashAccounts.find((a) => a.id === suggested?.cashId)?.id ?? byName(cashAccounts)?.id ?? NEW);
 
   const names = assets?.map((a) => a.name) ?? [];
   // Trade Republic ist am Aufbau der Datei erkannt, auch ohne vorher gewählten Anbieter.
@@ -77,6 +78,8 @@ export function BrokerImportDialog({ files, provider, onShowGuides, onClose, fil
       const result = await readBrokerFiles(selected);
       if (result.depot.length + result.cash.length === 0) setError(t("broker.problem.empty"));
       else {
+        // Aus dem Importordner: Wohin gehört die Datei vermutlich?
+        if (fileKey) setSuggested(await suggestDepot(result, (await parseRawGrid(selected[0])).grid));
         setData(result);
         setChosen(selected);
         if (result.cash.length > 0) setBalance(formatAmountInputOnBlur(String(result.cashTotalCents / 100).replace(".", ",")));

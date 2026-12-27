@@ -6,11 +6,11 @@ import { Button } from "@/components/ui/button";
 import type { BankConnectionWithAccounts } from "@/db/repositories/bankConnections";
 import { formatDate, todayIso, formatTime } from "@/lib/dates";
 import { daysBetween } from "@/lib/portfolio/performance";
-import { disconnect } from "@/lib/sync/connect";
 import { resetOpenTans } from "@/lib/sync/providers/comdirect";
 import { cn } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useSyncStore, type ConnectTarget } from "@/stores/syncStore";
+import { disconnectBank } from "./disconnectBank";
 import { parseLastError, useBankConnections, useSyncActions, useSyncErrorText } from "./useSync";
 
 const EXPIRY_NOTICE_DAYS = 14;
@@ -64,7 +64,7 @@ export function ConnectionList() {
   async function handleDisconnect() {
     if (!removing) return;
     try {
-      await disconnect(removing.id);
+      await disconnectBank(removing);
     } catch (e) {
       showError(e);
     }

@@ -5,9 +5,9 @@ import { runMigrations } from "@/db/migrate";
 import { getSetting, setSetting } from "@/db/repositories/settings";
 import { createSqliteTestDatabase } from "@/test/sqliteTestDb";
 import type { HttpRequest } from "../native";
-import { SyncError } from "../types";
+import { SyncError, toSyncError } from "../types";
 import { ComdirectClient, decodeRemittanceInfo, MAX_OPEN_TANS } from "./comdirect";
-import { appIdFromFileName, EnableBankingClient, mapTransaction, pickBalance, readLoginCode } from "./enableBanking";
+import { appIdFromFileName, consentDays, EnableBankingClient, mapTransaction, pickBalance, readLoginCode } from "./enableBanking";
 import { mapHoldings, mapScalableTransactions, parseCliOutput } from "./scalable";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
@@ -67,6 +67,19 @@ describe("Enable Banking", () => {
     expect(await codeOf(new EnableBankingClient().getApplication())).toBe("invalid_key");
     invokeMock.mockRejectedValueOnce("Keine Verbindung zu api.enablebanking.com");
     expect(await codeOf(new EnableBankingClient().getApplication())).toBe("network");
+  });
+
+  it("gibt die Konten nur so lange frei wie gewünscht und nie länger, als die Bank erlaubt", async () => {
+    const bank = { name: "C24", country: "DE", maximum_consent_validity: 180 * 86_400 };
+    expect(consentDays(bank)).toEqual([180, 90, 30]);
+    expect(consentDays({ ...bank, maximum_consent_validity: 90 * 86_400 })).toEqual([90, 30]);
+    expect(consentDays({ ...bank, maximum_consent_validity: null })).toEqual([90, 30]);
+
+    const requests = serve(() => ({ body: { url: "https://auth.enablebanking.com/ais/start" } }));
+    for (const days of [undefined, 30, 999]) await new EnableBankingClient().startLogin(bank, "https://localhost/klarwert/callback", days);
+    const granted = requests.map(({ body }) => (Date.parse((JSON.parse(body!) as { access: { valid_until: string } }).access.valid_until) - Date.now()) / 86_400_000);
+    expect(granted.map(Math.round)).toEqual([180, 30, 180]);
+    expect(Math.max(...granted)).toBeLessThan(180);
   });
 
   it("liest die Anwendungs-ID aus dem Dateinamen", () => {
@@ -210,6 +223,53 @@ describe("comdirect", () => {
     expect(cash.transactions[1].depotKind).toBe("buy");
     expect(depot.positions).toEqual([expect.objectContaining({ shares: 2, purchasePriceCents: 9000, priceCents: 10_000 })]);
     expect(depot.depotTransactions).toEqual([expect.objectContaining({ type: "buy", amountCents: -18_490, feeCents: 490 })]);
+  });
+});
+
+describe("Fehlertexte", () => {
+  const LEAK = "Konto DE89 3704 0044 0532 0130 00 von Erika Mustermann, Kunde 123456789";
+  const messageOf = (promise: Promise<unknown>) => promise.then(() => "kein Fehler", (e: unknown) => toSyncError(e).message);
+  const comdirect = () => messageOf(ComdirectClient.login("pin", () => Promise.resolve("1")));
+  const enableBanking = () => messageOf(new EnableBankingClient().getApplication());
+
+  beforeEach(() => setSetting("comdirect_open_tans", "0"));
+
+  it("enthalten Statuscode und Fehlerkennung, aber nie den Text der Bank", async () => {
+    serve(() => ({ status: 422, body: { code: "422", messages: [{ severity: "ERROR", key: "konto.gesperrt", message: LEAK, args: { iban: LEAK } }] } }));
+    expect(await comdirect()).toBe("unexpected: HTTP 422 422 konto.gesperrt");
+    serve(() => ({ status: 500, body: LEAK }));
+    expect(await comdirect()).toBe("bank_unavailable: HTTP 500");
+    serve(() => ({ status: 403, body: { error: "ACCESS_DENIED", message: LEAK } }));
+    expect(await enableBanking()).toBe("invalid_key: HTTP 403 ACCESS_DENIED");
+  });
+
+  it("übernehmen auch eine Fehlerkennung nicht, die keine ist", async () => {
+    serve(() => ({ status: 400, body: { error: LEAK, message: LEAK } }));
+    expect(await enableBanking()).toBe("unexpected: HTTP 400");
+    serve(() => ({ status: 400, body: { error: "DE89370400440532013000" } }));
+    expect(await enableBanking()).toBe("unexpected: HTTP 400");
+  });
+
+  it("zitieren keine unlesbare Antwort", async () => {
+    serve(() => ({ body: `${LEAK} {` }));
+    expect(await enableBanking()).toBe("unexpected: Antwort ist kein JSON (HTTP 200)");
+    let error: unknown;
+    try {
+      JSON.parse('"Erika Mustermann" x');
+    } catch (e) {
+      error = e;
+    }
+    expect(toSyncError(error).message).toBe("unexpected: SyntaxError");
+    expect(toSyncError(new Error(LEAK)).message).toBe("unexpected: Error");
+    expect(toSyncError(new Error("database is locked")).message).toBe("unexpected: database is locked");
+  });
+
+  it("lassen auch bei Scalable und auf dem Rückweg der Anmeldung den Freitext weg", async () => {
+    const cli = (exit_code: number, stdout: string) => messageOf(Promise.resolve().then(() => parseCliOutput({ exit_code, stdout, stderr: LEAK })));
+    expect(await cli(1, LEAK)).toBe("not_installed: Exit 1");
+    expect(await cli(30, JSON.stringify({ error: { code: "backend", message: LEAK } }))).toBe("bank_unavailable: Exit 30 backend");
+    const redirect = `https://localhost/klarwert/callback?error=server_error&error_description=${encodeURIComponent(LEAK)}`;
+    expect(await messageOf(Promise.resolve().then(() => readLoginCode(redirect, "s")))).toBe("login_failed: Bank: server_error");
   });
 });
 

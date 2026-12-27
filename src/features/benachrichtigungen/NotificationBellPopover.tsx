@@ -1,22 +1,21 @@
 import { hideAmountsInText } from "@/lib/money";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, AlertTriangle, Bell, Check, Info } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   archiveNotification,
-  checkSystemNotifications,
   getUnreadNotificationCount,
   listNotifications,
   markAllNotificationsRead,
-  markNotificationRead,
 } from "@/db/repositories/notifications";
-import type { NotificationItem, NotificationPriority } from "@/db/types";
+import type { NotificationPriority } from "@/db/types";
 import { useTranslation } from "react-i18next";
 import { formatDate, timestampToIsoDate, timestampToTime } from "@/lib/dates";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useOpenNotification } from "./useOpenNotification";
+import { useRefreshNotifications } from "./useRefreshNotifications";
 
 function PriorityIcon({ priority }: { priority: NotificationPriority }) {
   if (priority === "critical") return <AlertCircle className="size-4 shrink-0 text-negative" />;
@@ -29,14 +28,10 @@ export function NotificationBellPopover() {
   const dateDisplayFormat = useSettingsStore((s) => s.dateDisplayFormat);
   const queryClient = useQueryClient();
   const openNotification = useOpenNotification();
+  const [open, setOpen] = useState(false);
 
-  // Trigger system notification check on mount
-  useEffect(() => {
-    void checkSystemNotifications().then(() => {
-      void queryClient.invalidateQueries({ queryKey: ["notifications"] });
-      void queryClient.invalidateQueries({ queryKey: ["notifications-unread"] });
-    });
-  }, [queryClient]);
+  const refresh = useRefreshNotifications();
+  useEffect(() => void refresh(), [refresh]);
 
   const { data: notifications = [] } = useQuery({
     queryKey: ["notifications"],
@@ -47,15 +42,6 @@ export function NotificationBellPopover() {
     queryKey: ["notifications-unread"],
     queryFn: getUnreadNotificationCount,
   });
-
-  async function handleNotificationClick(item: NotificationItem) {
-    if (!item.is_read) {
-      await markNotificationRead(item.id);
-      void queryClient.invalidateQueries({ queryKey: ["notifications"] });
-      void queryClient.invalidateQueries({ queryKey: ["notifications-unread"] });
-    }
-    openNotification(item);
-  }
 
   async function handleMarkAllRead() {
     await markAllNotificationsRead();
@@ -70,10 +56,16 @@ export function NotificationBellPopover() {
     void queryClient.invalidateQueries({ queryKey: ["notifications-unread"] });
   }
 
+  /** Der Hinweis führt auf eine Seite, davor soll nichts stehen bleiben. */
+  function follow(item: (typeof notifications)[number]) {
+    setOpen(false);
+    openNotification(item);
+  }
+
   const displayCount = unreadCount > 9 ? "9+" : String(unreadCount);
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           variant="ghost"
@@ -113,11 +105,11 @@ export function NotificationBellPopover() {
                 key={item.id}
                 role="button"
                 tabIndex={0}
-                onClick={() => void handleNotificationClick(item)}
+                onClick={() => follow(item)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
-                    void handleNotificationClick(item);
+                    follow(item);
                   }
                 }}
                 className={`group flex items-start gap-3 p-3 transition-colors hover:bg-fill cursor-pointer ${

@@ -8,7 +8,7 @@ import { getCurrentBalances } from "@/db/repositories/networth";
 import { setSetting } from "@/db/repositories/settings";
 import * as quotes from "@/lib/quotes";
 import { createSqliteTestDatabase } from "@/test/sqliteTestDb";
-import { disconnect, saveConnection, suggestChoices, type PendingConnection } from "./connect";
+import { disconnect, forgetCredentials, saveConnection, suggestChoices, type PendingConnection } from "./connect";
 import { getSyncSchedule, isDueForAutoSync, isWaitingForTan, runAutoSync, saveSyncSchedule, syncConnection } from "./engine";
 import { deleteAllSecrets, getVaultOverview, setSession } from "./vault";
 
@@ -16,16 +16,25 @@ import { deleteAllSecrets, getVaultOverview, setSession } from "./vault";
 interface NativeState {
   sessions: Record<string, string>;
   alpaca: boolean;
+  /** Die Datei mit den Zugängen lässt sich nicht lesen */
+  unreadable: boolean;
+  /** Das Programm von Scalable ist noch nicht bestätigt */
+  unconfirmed: boolean;
   cli: Record<string, unknown>;
   exitCode: number;
+  /** Ist der Schlüssel von Enable Banking hinterlegt? */
+  key: boolean;
+  /** Antwort auf das Beenden einer Freigabe, und was dabei angefragt wurde */
+  answer: { status: number; body: string };
+  requests: string[];
 }
-const native = vi.hoisted((): NativeState => ({ sessions: {}, alpaca: false, cli: {}, exitCode: 0 }));
+const native = vi.hoisted((): NativeState => ({ unreadable: false, unconfirmed: false, sessions: {}, alpaca: false, cli: {}, exitCode: 0, key: false, answer: { status: 200, body: "{}" }, requests: [] }));
 
 vi.mock("@tauri-apps/api/core", () => ({
   invoke: (command: string, args: Record<string, unknown>) => {
     switch (command) {
       case "vault_overview":
-        return Promise.resolve({ enableBanking: null, comdirect: null, sessions: native.sessions, alpaca: native.alpaca });
+        return Promise.resolve({ enableBanking: native.key ? { appId: "app", redirectUrl: "https://localhost" } : null, comdirect: null, sessions: native.sessions, alpaca: native.alpaca, unreadable: native.unreadable });
       case "vault_set_session": {
         const { connection, session } = args as { connection: string; session: string | null };
         if (session) native.sessions[connection] = session;
@@ -34,11 +43,20 @@ vi.mock("@tauri-apps/api/core", () => ({
       }
       case "vault_delete":
         native.sessions = {};
+        native.key = false;
         return Promise.resolve(null);
+      case "http_request": {
+        // Ohne den Schlüssel käme die Anfrage im echten Programm nie los.
+        if (!native.key) return Promise.reject(new Error("missing_credentials"));
+        const { method, url } = args.request as { method: string; url: string };
+        native.requests.push(`${method} ${url}`);
+        return Promise.resolve({ ...native.answer, headers: {} });
+      }
       case "set_api_credential":
         native.alpaca = args.key !== "" && args.secret !== "";
         return Promise.resolve(null);
       case "scalable_cli": {
+        if (native.unconfirmed) return Promise.reject(new Error("program_unconfirmed: /opt/homebrew/bin/sc"));
         const body =
           native.exitCode === 0
             ? { ok: true, data: { portfolio_id: "P1", result: native.cli[args.command as string] ?? {} } }
@@ -65,6 +83,8 @@ const scalable: PendingConnection = {
 beforeEach(async () => {
   native.sessions = {};
   native.alpaca = false;
+  native.unreadable = false;
+  native.unconfirmed = false;
   native.exitCode = 0;
   native.cli = {
     cash: { cash_balance: 500 },
@@ -136,6 +156,63 @@ describe("Bank verbinden", () => {
   });
 });
 
+describe("Freigaben bei Enable Banking", () => {
+  const bank: PendingConnection = {
+    provider: "enable_banking",
+    name: "DKB",
+    config: { bank: "DKB", country: "DE" },
+    validUntil: "2027-06-01T00:00:00Z",
+    accounts: [{ externalId: "hash", name: "Girokonto", iban: null, kind: "cash", currency: "EUR" }],
+    sessionId: "sitzung-1",
+  };
+  const END = "DELETE https://api.enablebanking.com/sessions/sitzung-1";
+
+  beforeEach(() => {
+    Object.assign(native, { key: true, answer: { status: 200, body: "{}" }, requests: [] });
+  });
+
+  it("enden, bevor alle Zugangsdaten verschwinden. Verbindung und Konten bleiben", async () => {
+    const id = await saveConnection(bank, {}, []);
+    expect(await forgetCredentials()).toEqual([]);
+    expect(native.requests).toEqual([END]);
+    expect(native.sessions).toEqual({});
+    expect((await getBankConnection(id))?.status).toBe("expired");
+  });
+
+  it("melden, wenn sie weiterlaufen, und halten das Entfernen nicht auf", async () => {
+    await saveConnection(bank, {}, []);
+    native.answer = { status: 503, body: "" };
+    expect(await forgetCredentials()).toEqual(["DKB"]);
+    expect(native.sessions).toEqual({});
+
+    native.key = true;
+    const id = await saveConnection(bank, {}, []);
+    expect(await disconnect(id)).toBe(false);
+    expect(await getBankConnection(id)).toBeNull();
+  });
+
+  it("gelten als beendet, wenn sie schon abgelaufen sind", async () => {
+    const id = await saveConnection(bank, {}, []);
+    native.answer = { status: 401, body: '{"error":"EXPIRED_SESSION"}' };
+    expect(await disconnect(id)).toBe(true);
+  });
+
+  it("speichern bei einem Fehler nur Statuscode und Fehlerkennung, nie den Text der Bank", async () => {
+    const id = await saveConnection(bank, (await suggestChoices(bank)).choices, []);
+    native.answer = { status: 422, body: JSON.stringify({ error: "WRONG_REQUEST_PARAMETERS", message: "Konto DE89370400440532013000 von Erika Mustermann ist gesperrt" }) };
+    const result = await syncConnection(id);
+    const saved = (await getBankConnection(id))!.last_error;
+    expect(saved).toBe("unexpected: HTTP 422 WRONG_REQUEST_PARAMETERS");
+    expect(result?.error?.message).toBe(saved);
+  });
+
+  it("melden auch, wenn der Schlüssel schon fehlt", async () => {
+    await saveConnection(bank, {}, []);
+    native.key = false;
+    expect(await forgetCredentials()).toEqual(["DKB"]);
+  });
+});
+
 describe("Fehler beim Abruf", () => {
   it("merkt sich eine abgelaufene Anmeldung und ruft sie nicht weiter automatisch ab", async () => {
     const id = await connectScalable();
@@ -144,6 +221,23 @@ describe("Fehler beim Abruf", () => {
     const connection = (await getBankConnection(id))!;
     expect(connection.status).toBe("expired");
     expect(isDueForAutoSync(connection, await getSyncSchedule(), new Date(Date.now() + 1e12))).toBe(false);
+  });
+
+  it("wartet auf den Nutzer, wenn das Programm von Scalable nicht bestätigt ist", async () => {
+    const id = await connectScalable();
+    native.unconfirmed = true;
+    expect((await syncConnection(id))?.error?.code).toBe("program_unconfirmed");
+    expect((await getBankConnection(id))?.status).toBe("expired");
+  });
+
+  it("nennt eine unlesbare Zugangsdatei beim Namen, Scalable läuft ohne sie weiter", async () => {
+    native.unreadable = true;
+    expect((await syncConnection(await connectScalable()))?.error).toBeNull();
+    const accounts = [{ externalId: "a", name: "Giro", iban: null, kind: "cash" as const, currency: "EUR" }];
+    const pending: PendingConnection = { ...scalable, provider: "enable_banking", name: "DKB", accounts };
+    const id = await saveConnection(pending, (await suggestChoices(pending)).choices, []);
+    expect((await syncConnection(id))?.error?.code).toBe("vault_unreadable");
+    expect((await getBankConnection(id))?.status).toBe("expired");
   });
 
   it("schreibt keine halben Daten, wenn die Bank nichts liefert", async () => {

@@ -21,6 +21,8 @@ const rules = JSON.parse(readFileSync(resolve(root, "src-tauri/src/http_rules.js
 /** Übersteht einen Neustart von Vite im selben Prozess, sonst sperrt die alte Verbindung die neue aus. */
 const state = (globalThis.__klarwertDevWeb ??= { database: null, vault: {}, alpaca: false, owner: null, lastUse: 0 });
 state.protection ??= { password: null, locked: false };
+state.protection.renewed ??= 0;
+state.scalableApproved ??= false;
 state.ownBackupFolder ??= null;
 
 const file = process.env.KLARWERT_DEV_DB ?? resolve(root, ".dev/klarwert.db");
@@ -122,7 +124,7 @@ function createBackup() {
   mkdirSync(devPath(BACKUPS), { recursive: true });
   const path = `${BACKUPS}/klarwert-${new Date().toISOString().replace(/[:.]/g, "-")}.db`;
   copyFileSync(file, devPath(path));
-  return { path, copied: state.ownBackupFolder ? true : null };
+  return { path, verified: true, copied: state.ownBackupFolder ? true : null };
 }
 
 const protection = {
@@ -130,7 +132,7 @@ const protection = {
     state: state.protection.locked ? "locked" : "ready",
     place: state.protection.password === null ? "keychain" : "password",
     detail: null,
-    key_id: state.protection.locked ? null : "0000dev0",
+    key_id: state.protection.locked ? null : `0000dev${state.protection.renewed}`,
   }),
   protection_unlock: ({ password, code }) => {
     if (code ? code.replace(/[\s-]/g, "").toUpperCase() !== DEV_CODE.replace(/-/g, "") : !isRightPassword(password)) return "wrong";
@@ -145,6 +147,11 @@ const protection = {
     return true;
   },
   protection_code: ({ password }) => (isRightPassword(password) ? DEV_CODE : null),
+  protection_renew_code: ({ password }) => {
+    if (!isRightPassword(password)) return null;
+    state.protection.renewed += 1;
+    return 0;
+  },
   protection_encrypt_old_backups: () => null,
   protection_start_over: () => {
     throw new Error("Im Browser gibt es das nicht.");
@@ -164,6 +171,12 @@ const protection = {
   backup_folders: () => ({ standard: BACKUPS, chosen: state.ownBackupFolder, available: true }),
   choose_backup_folder: () => Boolean((state.ownBackupFolder = "/dev/Cloud/Klarwert")),
   forget_backup_folder: () => void (state.ownBackupFolder = null),
+  // Im Browser gibt es keine Verschlüsselung. Damit sich die Seite ansehen lässt, meldet er trotzdem alles in Ordnung.
+  security_check: () => {
+    const [newest] = listBackups();
+    const checked = newest ? { name: newest.name, readable: true } : null;
+    return { encrypted: true, intact: true, backup: checked, copy: state.ownBackupFolder ? checked : null, scalable: "/opt/homebrew/bin/sc" };
+  },
   removal_preview: () => [
     { path: "/dev/klarwert.db", size: statSync(file).size, in_documents: false },
     { path: "/dev/Klarwert", size: listBackups().reduce((sum, b) => sum + b.size, 0), in_documents: true },
@@ -212,6 +225,7 @@ const commands = {
       comdirect: comdirect ? { usernameEnd: comdirect.username.slice(-3) } : null,
       sessions,
       alpaca: state.alpaca,
+      unreadable: false,
     };
   },
   vault_set_enable_banking: ({ access }) => void (state.vault = { ...state.vault, enableBanking: access }),
@@ -220,19 +234,26 @@ const commands = {
   vault_delete: () => void (state.vault = {}),
   set_api_credential: ({ key, secret }) => void (state.alpaca = Boolean(key && secret)),
   fints_banks: () => [],
+  // Der Schlüssel ist erfunden. Enable Banking lehnt ihn ab, zum Ansehen des Ablaufs reicht das.
+  pick_key_file: () => ({ name: "00000000-0000-0000-0000-000000000000.pem", pem: "-----BEGIN PRIVATE KEY-----\n-----END PRIVATE KEY-----\n" }),
+  trash_key_file: () => null,
+  scalable_program: () => ({ path: "/opt/homebrew/bin/sc", approved: state.scalableApproved }),
+  scalable_approve: () => void (state.scalableApproved = true),
 };
 
 /** Läuft im Browser vor der App und ersetzt die Tauri-Schnittstelle. */
 function browserBridge(endpoint) {
   let callbackId = 0;
   const page = crypto.randomUUID();
+  // Ereignisse aus dem nativen Teil gibt es im Browser nicht, abmelden muss trotzdem gehen.
+  window.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener() {} };
   window.__TAURI_INTERNALS__ = {
     metadata: { currentWindow: { label: "main" }, currentWebview: { label: "main", windowLabel: "main" } },
     plugins: { path: { sep: "/", delimiter: ":" } },
     convertFileSrc: (path) => path,
     transformCallback: () => (callbackId += 1),
     async invoke(command, args) {
-      if (command === "plugin:opener|open_url") {
+      if (command === "plugin:opener|open_url" || command === "open_bank_page") {
         window.open(args.url, "_blank", "noopener");
         return null;
       }

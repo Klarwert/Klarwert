@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -13,24 +14,28 @@ import { errorText } from "@/lib/errors";
 import { showErrorToast } from "@/lib/errorToast";
 import { previewRemoval, removeKlarwert, showKlarwertProgram } from "@/lib/protection";
 import { disconnect } from "@/lib/sync/connect";
+import { ENABLE_BANKING_CONSENTS_URL } from "@/lib/sync/providers/enableBanking";
 import { deleteAllSecrets } from "@/lib/sync/vault";
 import { cn, formatFileSize, systemName } from "@/lib/utils";
 
 const CHOICES = ["restart", "keep", "everything"] as const;
 type Choice = (typeof CHOICES)[number];
 
-/** Beendet auch die Freigaben bei den Banken, solange die Zugangsdaten noch da sind. */
-async function disconnectBanks(): Promise<void> {
-  for (const connection of await listBankConnections()) await disconnect(connection.id).catch(() => undefined);
+/** Beendet auch die Freigaben bei den Banken, solange die Zugangsdaten noch da sind. Liefert die Banken, bei denen das nicht ging. */
+async function disconnectBanks(): Promise<string[]> {
+  const stillGranted: string[] = [];
+  for (const { id, name } of await listBankConnections()) if (!(await disconnect(id).catch(() => false))) stillGranted.push(name);
+  return stillGranted;
 }
 
 /** Von vorn anfangen, nur die App entfernen oder alles restlos löschen. */
 export function RemoveDialog({ onClose }: { onClose: () => void }) {
-  const { t, i18n } = useTranslation("schutz");
+  const { t, i18n } = useTranslation(["schutz", "sync"]);
   const [choice, setChoice] = useState<Choice | null>(null);
   const [keepBackups, setKeepBackups] = useState(false);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
+  const [stillGranted, setStillGranted] = useState<string[]>([]);
   const { data: remains } = useQuery({ queryKey: ["removal-preview"], queryFn: previewRemoval, enabled: choice === "everything" });
 
   const deletes = choice === "restart" || choice === "everything";
@@ -44,7 +49,13 @@ export function RemoveDialog({ onClose }: { onClose: () => void }) {
         await showKlarwertProgram();
         return;
       }
-      await disconnectBanks();
+      // Danach ist Klarwert leer oder beendet, ein Hinweis käme zu spät. Ein zweiter Klick löscht dann.
+      const left = await disconnectBanks();
+      if (left.length > 0 && stillGranted.length === 0) {
+        setStillGranted(left);
+        setBusy(false);
+        return;
+      }
       if (choice === "everything") {
         await removeKlarwert(keepBackups);
         return;
@@ -118,6 +129,16 @@ export function RemoveDialog({ onClose }: { onClose: () => void }) {
                   <li>{t("remove.keychain")}</li>
                 </ul>
               </details>
+            )}
+            {stillGranted.length > 0 && (
+              <div role="alert" className="rounded-control bg-warning/15 px-3 py-2 text-sm text-ink">
+                <p>
+                  {t("sync:approval.left", { names: stillGranted.join(", ") })} {t("remove.approvalAgain")}
+                </p>
+                <button type="button" className="mt-1 text-xs underline" onClick={() => void openUrl(ENABLE_BANKING_CONSENTS_URL)}>
+                  {t("sync:enableBanking.setup.open")}
+                </button>
+              </div>
             )}
             <div className="space-y-1.5">
               <Label htmlFor="remove-word">{t("remove.confirm", { word: t("remove.word") })}</Label>

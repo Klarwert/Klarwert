@@ -1,7 +1,7 @@
 {
   "name": "klarwert",
   "private": true,
-  "version": "0.2.3",
+  "version": "0.2.4",
   "type": "module",
   "engines": {
     "node": ">=24"
@@ -16,12 +16,13 @@
     "tauri": "tauri",
     "test": "vitest run",
     "lint": "eslint .",
-    "generate-sbom": "npm sbom --sbom-format cyclonedx --omit dev > bom.json",
+    "generate-sbom": "node scripts/generate-sbom.mjs",
     "generate-perf-data": "npx tsx src/test/generatePerformanceFixture.ts",
     "bump-version": "node scripts/bump-version.mjs",
     "update-key": "node scripts/update-key.mjs",
     "check-i18n": "node scripts/check-i18n-completeness.mjs",
     "check-rust": "node scripts/check-rust-advisories.mjs",
+    "check-licenses": "node scripts/check-licenses.mjs",
     "verify": "tsc --noEmit && npm run lint && npm run test && vite build"
   },
   "dependencies": {
@@ -53,6 +54,7 @@
     "clsx": "^2",
     "cmdk": "^1.1.1",
     "date-fns": "^4",
+    "fflate": "^0.8.4",
     "i18next": "^26.7.2",
     "lucide-react": "^0.577.0",
     "papaparse": "^5",

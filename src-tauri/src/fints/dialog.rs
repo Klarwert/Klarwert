@@ -169,7 +169,8 @@ fn has_code(segments: &[Segment], code: &str) -> bool {
     codes(segments).any(|(c, _, _)| c == code)
 }
 
-/// Rückmeldungen ab 9000 sind Fehler. Die Meldung der Bank steht hinter unserem Code.
+/// Rückmeldungen ab 9000 sind Fehler. Hinter unserem Code steht nur die Nummer: Im Text der Bank können Name oder
+/// IBAN stehen, und er landet sonst in der Datenbank und in Fehlermeldungen.
 fn failure(segments: &[Segment]) -> Option<String> {
     let errors: Vec<_> = codes(segments).filter(|(code, _, _)| code.starts_with('9')).collect();
     let (code, text, _) = errors.iter().find(|(c, _, _)| !matches!(c.as_str(), "9010" | "9050" | "9800")).or(errors.first())?;
@@ -179,7 +180,7 @@ fn failure(segments: &[Segment]) -> Option<String> {
         "9941" | "9951" => "login_failed",
         _ => "unexpected",
     };
-    Some(format!("{kind}: {code} {text}"))
+    Some(format!("{kind}: FinTS {}", is_number(code)))
 }
 
 fn is_number(text: &str) -> u32 {
@@ -238,7 +239,7 @@ impl Bank {
             "HIPINS" => {
                 // Fünf Angaben zu PIN und TAN, danach immer Auftrag und J oder N.
                 let fields: Vec<String> = segment.parts(4).iter().skip(5).map(|f| decode(f)).collect();
-                self.needs_tan = fields.chunks_exact(2).filter(|f| f[1] == "J").map(|f| f[0].clone()).collect();
+                self.needs_tan = fields.as_chunks::<2>().0.iter().filter(|[_, tan]| tan == "J").map(|[name, _]| name.clone()).collect();
             }
             name if name.len() == 6 && name.starts_with("HI") && name.ends_with('S') => {
                 self.offered.entry(name.to_string()).or_default().insert(segment.version);

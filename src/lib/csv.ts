@@ -2,9 +2,13 @@ import { saveFile } from "./saveFile";
 
 const NUMBER = /^[+-]?[\d.,]+$/;
 
+/** Ein Verwendungszweck wie "=HYPERLINK(...)" darf in Excel nicht als Formel ausgeführt werden. */
+export function withoutFormula(value: string): string {
+  return /^[=+\-@\t\r]/.test(value) && !NUMBER.test(value) ? `'${value}` : value;
+}
+
 function escapeCsvCell(value: string): string {
-  // Ein Verwendungszweck wie "=HYPERLINK(...)" darf in Excel nicht als Formel ausgeführt werden.
-  const safe = /^[=+\-@\t\r]/.test(value) && !NUMBER.test(value) ? `'${value}` : value;
+  const safe = withoutFormula(value);
   return /[;"\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 

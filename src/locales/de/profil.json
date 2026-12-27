@@ -61,7 +61,8 @@
     "theme": "Erscheinungsbild",
     "privacy_mode": "Beträge verdecken",
     "accent_color": "Akzentfarbe",
-    "palette": "Farbwelt"
+    "palette": "Farbwelt",
+    "colors": "Farben"
   },
   "settingsValues": {
     "notificationLevel": {
@@ -134,8 +135,6 @@
     "passwordRepeat": "Passwort wiederholen",
     "passwordNew": "Mit Passwort kann niemand sonst die Datei lesen. Ohne Passwort ist sie offen lesbar.",
     "passwordOpen": "Diese Datei ist geschützt. Gib das Passwort ein, das du beim Sichern gewählt hast.",
-    "passwordShort": "Mindestens {{count}} Zeichen",
-    "passwordDiffers": "Die beiden Passwörter sind noch verschieden.",
     "passwordWarning": "Merk es dir gut. Ohne das Passwort lässt sich die Datei nie wieder öffnen.",
     "passwordUnlock": "Öffnen",
     "saveEncrypted": "Geschützt speichern",
@@ -145,7 +144,7 @@
   },
   "danger": {
     "title": "Klarwert auf diesem Gerät",
-    "description": "Von vorn anfangen, die App entfernen oder alles restlos löschen.",
+    "description": "Von vorn anfangen, die App entfernen oder alles löschen.",
     "button": "Auswählen"
   },
   "customFields": "Eigene Felder",
@@ -183,6 +182,7 @@
     "copyAndEdit": "Anpassen",
     "noneFound": "Noch keine Bankformate.",
     "new": "Neues Format",
+    "fromFile": "Aus Datei einlesen",
     "importFromTitle": "Bank-Vorlagen aus Datei",
     "deleteTitle": "Vorlage löschen?",
     "deleteDesc": "\"{{name}}\" wird nicht mehr zur automatischen Erkennung beim Import verwendet.",
@@ -299,10 +299,10 @@
     "last": "Zuletzt am {{date}} um {{time}} Uhr",
     "never": "Noch keine Sicherung vorhanden",
     "now": "Jetzt sichern",
-    "done": "Gesichert",
+    "done": "Gesichert und geprüft",
     "keepInfo": "Klarwert behält die letzten zehn Sicherungen und dazu ein Jahr lang eine aus jedem Monat. Vor jedem Update und jeder Wiederherstellung kommt eine dazu.",
     "folder": "Zweite Kopie in einem eigenen Ordner",
-    "folderHint": "Schützt dich, wenn der Rechner kaputtgeht. Zum Beispiel in deiner Cloud oder auf einem USB-Stick. Lesen kann sie dort niemand.",
+    "folderHint": "Schützt dich, wenn der Rechner kaputtgeht. Klarwert verschlüsselt die Kopie auf diesem Gerät. Liegt der Ordner in deiner Cloud, lädt dein Cloud-Dienst sie danach hoch.",
     "folderChoose": "Ordner wählen",
     "folderChange": "Ändern",
     "folderForget": "Nicht mehr nutzen",
@@ -315,7 +315,8 @@
     "saveFile": "Speichern",
     "openFile": "Datei öffnen",
     "openHint": "Du siehst erst, was in der Datei steckt, bevor sie etwas ersetzt.",
-    "csvHint": "Jede Tabelle als eigene Datei, lesbar in Excel und Numbers. Die Dateien sind nicht verschlüsselt."
+    "csvHint": "Jede Tabelle als eigene Datei, lesbar in Excel und Numbers. Die Dateien sind nicht verschlüsselt: Wer sie öffnen kann, sieht alle Buchungen. Wähl am besten einen Ordner, der nicht mit einer Cloud abgeglichen wird.",
+    "damaged": "Die Sicherung lässt sich nicht vollständig lesen. Wahrscheinlich ist die Datenbank beschädigt. Hol am besten eine ältere Sicherung zurück, sie bleiben alle erhalten."
   },
   "transfers": {
     "title": "Umbuchungen erkennen",

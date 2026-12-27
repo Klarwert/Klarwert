@@ -5,7 +5,7 @@ import { SyncError } from "../types";
 export const Amount = z.union([z.string(), z.number()]).transform((value, ctx) => {
   const number = typeof value === "number" ? value : Number(value.trim());
   if (!Number.isFinite(number) || value === "") {
-    ctx.addIssue({ code: "custom", message: `kein Betrag: ${value}` });
+    ctx.addIssue({ code: "custom", message: "kein Betrag" });
     return z.NEVER;
   }
   return number;

@@ -57,6 +57,13 @@ export const SETTINGS_REGISTRY = {
     default: "0",
   },
   
+  /** Diese Version hat der Nutzer übersprungen, erst die nächste meldet sich beim Start wieder. */
+  skipped_update: {
+    key: "skipped_update",
+    schema: z.string(),
+    default: "",
+  },
+
   // Sicherheit
   /** Wie oft Klarwert von selbst eine Sicherung anlegt. Vor jedem Update gibt es immer eine. */
   auto_backup: {
@@ -69,6 +76,18 @@ export const SETTINGS_REGISTRY = {
     key: "auto_lock_minutes",
     schema: z.enum(["0", "1", "5", "15", "60"]),
     default: "15",
+  },
+  /** Mit App-Passwort: sperrt auch, sobald der Bildschirm gesperrt wird. */
+  lock_with_screen: {
+    key: "lock_with_screen",
+    schema: z.enum(["0", "1"]),
+    default: "1",
+  },
+  /** Die Frage nach einem App-Passwort vor der ersten Bank ist beantwortet. */
+  password_advice_done: {
+    key: "password_advice_done",
+    schema: z.enum(["0", "1"]),
+    default: "0",
   },
   /** Kennung des Schlüssels, dessen Wiederherstellungscode der Nutzer notiert hat */
   recovery_code_noted: {

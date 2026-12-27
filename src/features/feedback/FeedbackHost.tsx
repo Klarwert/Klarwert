@@ -10,10 +10,11 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { manualKey } from "@/features/import/useFileImport";
 import { ShareSuggestionsDialog } from "@/features/kategorien/components/ShareSuggestionsDialog";
-import { looksPersonal, reportText, reportUrl, systemName, type ReportKind } from "@/lib/contribute";
+import { reportText, reportUrl, systemName, type ReportKind } from "@/lib/contribute";
 import { showErrorToast } from "@/lib/errorToast";
 import { readFormat } from "@/lib/import/fileFormat";
 import { detectHeaderRowIndex, parseRawGrid } from "@/lib/import/parseFile";
+import { looksPersonal } from "@/lib/personalData";
 import { useFeedbackStore } from "@/stores/feedbackStore";
 import { useImportStore } from "@/stores/importStore";
 

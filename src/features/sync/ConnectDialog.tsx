@@ -14,6 +14,7 @@ import { ComdirectSteps } from "./ComdirectSteps";
 import { EnableBankingSteps } from "./EnableBankingSteps";
 import { ErrorNote } from "./ErrorNote";
 import { FintsSteps } from "./FintsSteps";
+import { PasswordAdvice, usePasswordAdvice } from "./PasswordAdvice";
 import { ScalableSteps } from "./ScalableSteps";
 import { useSyncActions } from "./useSync";
 
@@ -29,6 +30,9 @@ export function ConnectDialog({ target, onClose }: { target: ConnectTarget; onCl
   const fintsBank = fintsBanks?.find((b) => b.name === target.bankName);
   const [direct, setDirect] = useState(target.provider === "fints");
   const provider = direct ? "fints" : target.provider;
+
+  // Scalable speichert bei Klarwert keinen Zugang, da gibt es nichts zusätzlich zu schützen.
+  const advice = usePasswordAdvice(!renewing && provider !== "scalable");
 
   const title = provider === "scalable" ? "Scalable Capital" : provider === "comdirect" ? "comdirect" : (target.bankName ?? t("connect.otherBank"));
 
@@ -106,6 +110,8 @@ export function ConnectDialog({ target, onClose }: { target: ConnectTarget; onCl
             busy={busy}
             onConfirm={(choices, ownerIds) => void save(pending, choices, ownerIds)}
           />
+        ) : advice.open === undefined ? null : advice.open ? (
+          <PasswordAdvice onLater={advice.dismiss} />
         ) : provider === "fints" ? (
           fintsBank && <FintsSteps bank={fintsBank} onConnected={(connected) => void handleConnected(connected)} />
         ) : provider === "enable_banking" ? (

@@ -9,6 +9,7 @@ on:
     # committen, Tag vX.Y.Z pushen - siehe CONTRIBUTING.md "Release-Prozess".
     tags:
       - 'v*'
+  # Probelauf: baut und unterschreibt alles, veröffentlicht aber nichts.
   workflow_dispatch:
 
 # Schreiben dürfen nur die Jobs, die es unten ausdrücklich brauchen.
@@ -16,71 +17,59 @@ permissions:
   contents: read
 
 jobs:
-  create-release:
-    # Ein einzelner, nicht-parallelisierter Job legt den Release EINMAL an, bevor die drei
-    # Plattform-Jobs starten. Ohne das versuchen alle drei gleichzeitig, "einen Draft-Release mit
-    # diesem Tag finden, sonst anlegen" auszuführen - ein klassisches Race: findet keiner von ihnen
-    # einen bestehenden Release (weil noch keiner existiert), legen zwei von ihnen JEWEILS einen
-    # eigenen an. Genau das ist beim v0.1.0-Release am 2026-08-29 passiert: die Windows-Installer
-    # landeten auf einem zweiten, nie veröffentlichten Duplikat-Release, während macOS/Linux + SBOM
-    # auf dem tatsächlich veröffentlichten landeten.
+  prepare:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
+      # Für die Frage, ob die Umgebung „release“ geschützt ist
+      actions: read
     outputs:
       version: ${{ steps.app_version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - name: Read app version
         id: app_version
-        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
-      # Ohne Schlüssel gäbe es ein Release, auf das sich kein Klarwert aktualisieren kann.
-      - name: Check the update key
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: |
-          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ] || [ -z "$(node -p "require('./src-tauri/tauri.conf.json').plugins.updater.pubkey")" ]; then
-            echo "::error::Der Schlüssel für Updates fehlt. Einmal 'npm run update-key' ausführen, siehe docs/release.md."
+          version=$(node -p "require('./package.json').version")
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Der Tag heißt $GITHUB_REF_NAME, in package.json steht $version."
             exit 1
           fi
-      - name: Create the draft release if it doesn't already exist
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      # Lieber hier abbrechen als mit einem Schlüssel unterschreiben, an den jeder Schritt käme.
+      - name: Check that the signing key is locked away
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          KEY_FOR_EVERYONE: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
         run: |
-          if gh release view "v${{ steps.app_version.outputs.version }}" --repo "${{ github.repository }}" >/dev/null 2>&1; then
-            echo "Release already exists, reusing it."
-          else
-            # --target is required here: without it, gh release create falls back to an ambiguous
-            # "untagged-..." release object when the tag isn't already a real git ref (draft releases
-            # never create one) - that ambiguity is what let a platform job's later "find release by
-            # tag" lookup miss it and create its own duplicate (v0.1.2 incident, 2026-09-03).
-            gh release create "v${{ steps.app_version.outputs.version }}" \
-              --repo "${{ github.repository }}" \
-              --target "${{ github.sha }}" \
-              --title "Klarwert v${{ steps.app_version.outputs.version }}" \
-              --notes "Klarwert Multi-Platform Desktop Release (macOS, Windows, Linux)" \
-              --draft
+          reviewers=$(gh api "repos/$GITHUB_REPOSITORY/environments/release" --jq '[.protection_rules[] | select(.type == "required_reviewers")] | length' 2>/dev/null) || reviewers=0
+          if [ "$reviewers" = 0 ]; then
+            echo "::error::Die Umgebung 'release' mit Freigabe von Hand fehlt, siehe docs/release.md."
+            exit 1
+          fi
+          if [ "$KEY_FOR_EVERYONE" = true ]; then
+            echo "::error::Der Schlüssel für Updates liegt noch offen im Repository. Einmal 'npm run update-key' ausführen, siehe docs/release.md."
+            exit 1
           fi
 
-  build-tauri:
-    needs: create-release
-    permissions:
-      contents: write
+  # Hier läuft fremder Code: npm-Pakete, Rust-Pakete, Vite. Deshalb darf dieser Job nur lesen und kennt kein Geheimnis.
+  build:
+    needs: prepare
     strategy:
       fail-fast: false
       matrix:
         include:
           # Ein Paket für Macs mit Apple-Chip und mit Intel
-          - platform: 'macos-latest'
-            args: '--target universal-apple-darwin'
-          - platform: 'ubuntu-22.04'
-            args: ''
-          - platform: 'windows-latest'
-            args: ''
-
+          - { platform: macos-latest, args: "--target universal-apple-darwin", packages: 2 }
+          - { platform: ubuntu-22.04, args: "", packages: 3 }
+          - { platform: windows-latest, args: "", packages: 1 }
     runs-on: ${{ matrix.platform }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
@@ -101,132 +90,130 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
+      # Tauri packt die Datei für das Mac-Update nur, wenn es einen Schlüssel bekommt. Dieser hier gilt nur für diesen
+      # Lauf, seine Unterschriften bleiben liegen. Tauri warnt deshalb, dass er nicht zu dem in der App passt.
       - name: Build Tauri app
-        uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1
+        shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
-        with:
-          tagName: v__VERSION__
-          releaseName: 'Klarwert v__VERSION__'
-          releaseBody: 'Klarwert Multi-Platform Desktop Release (macOS, Windows, Linux)'
-          releaseDraft: true
-          prerelease: false
-          args: --config src-tauri/tauri.release.conf.json ${{ matrix.args }}
-          # latest.json entsteht unten, wenn alle Pakete da sind.
-          uploadUpdaterJson: false
+        run: |
+          npx tauri signer generate --ci --password "" --write-keys "$RUNNER_TEMP/wegwerf.key" > /dev/null
+          TAURI_SIGNING_PRIVATE_KEY=$(cat "$RUNNER_TEMP/wegwerf.key") npx tauri build --config src-tauri/tauri.release.conf.json ${{ matrix.args }}
+
+      - name: Collect the packages
+        shell: bash
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          EXPECTED: ${{ matrix.packages }}
+        run: |
+          mkdir pakete
+          find src-tauri/target -type f \( -path '*/bundle/dmg/*.dmg' -o -path '*/bundle/macos/*.app.tar.gz' -o -path '*/bundle/nsis/*-setup.exe' \
+            -o -path '*/bundle/deb/*.deb' -o -path '*/bundle/rpm/*.rpm' -o -path '*/bundle/appimage/*.AppImage' \) -exec cp {} pakete/ \;
+          if [ -f pakete/Klarwert.app.tar.gz ]; then mv pakete/Klarwert.app.tar.gz "pakete/Klarwert_${VERSION}_universal.app.tar.gz"; fi
+          ls -l pakete
+          [ "$(ls pakete | wc -l)" -eq "$EXPECTED" ] || { echo "::error::$EXPECTED Pakete erwartet"; exit 1; }
 
       - name: Generate SBOM
         if: matrix.platform == 'ubuntu-22.04'
-        run: npm run generate-sbom
+        run: npm run generate-sbom && mv bom.json pakete/
 
-      # Kein softprops/action-gh-release: Das veröffentlicht den Entwurf beim Hochladen. Mac und Windows fanden
-      # danach keinen Entwurf mehr und legten einen zweiten an (v0.2.0, vermutlich auch v0.1.0 und v0.1.2).
-      - name: Upload SBOM to release
-        if: matrix.platform == 'ubuntu-22.04'
-        run: gh release upload "v${{ needs.create-release.outputs.version }}" bom.json --clobber
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: paket-${{ matrix.platform }}
+          path: pakete
+          retention-days: 7
+          compression-level: 0
 
-  publish-release:
-    needs: [create-release, build-tauri]
-    if: needs.build-tauri.result == 'success'
+  # Der einzige Job mit dem Schlüssel. Er wartet auf deine Freigabe und führt nur zwei eigene Skripte ohne npm-Pakete aus.
+  sign:
+    needs: [prepare, build]
     runs-on: ubuntu-latest
+    environment: release
     permissions:
-      contents: write
+      contents: read
+      # Für den Herkunftsnachweis
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Merge any duplicate release objects for this tag, then publish
-        # Despite create-release running first, this exact tag has produced TWO separate release
-        # objects twice now (v0.1.0 on 2026-08-29, v0.1.2 on 2026-09-03) - a GitHub-side lookup
-        # inconsistency that let a late platform job's "find or create" step miss the already-created
-        # release and make its own. Rather than trust that can't happen a third time, merge defensively:
-        # find every release object sharing this tag, move all assets onto the one with the most
-        # assets, delete the rest, then publish whatever's left.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: paket-*
+          merge-multiple: true
+          path: pakete
+
+      # Damit kann jeder nachprüfen, dass eine Datei aus genau diesem Quelltext auf GitHub gebaut wurde und nicht auf
+      # einem privaten Rechner: gh attestation verify DATEI --repo Klarwert/Klarwert
+      - name: Attest where the packages were built
+        if: github.ref_type == 'tag'
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: pakete/*
+
+      - name: Sign the update packages
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: v${{ needs.create-release.outputs.version }}
-          REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          # Nur beim Wechsel auf einen neuen Schlüssel gesetzt, siehe docs/release.md
+          UPDATE_PUBLIC_KEY: ${{ vars.UPDATE_PUBLIC_KEY }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: node scripts/sign-packages.mjs "$VERSION" pakete
 
-          mapfile -t release_ids < <(gh api "repos/$REPO/releases" --paginate \
-            --jq ".[] | select(.tag_name == \"$TAG\") | .id")
+      # Fehlt ein Paket oder stimmt eine Unterschrift nicht, ist hier Schluss.
+      - name: Write latest.json
+        env:
+          UPDATE_PUBLIC_KEY: ${{ vars.UPDATE_PUBLIC_KEY }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: node scripts/update-manifest.mjs "$VERSION" pakete && mkdir neu && mv pakete/latest.json neu/
 
-          if [ "${#release_ids[@]}" -eq 0 ]; then
-            echo "::error::No release object found for tag $TAG"
-            exit 1
-          fi
-
-          echo "Found ${#release_ids[@]} release object(s) for $TAG: ${release_ids[*]}"
-
-          if [ "${#release_ids[@]}" -gt 1 ]; then
-            # Pick the one with the most assets as the survivor.
-            primary_id=""
-            primary_count=-1
-            for id in "${release_ids[@]}"; do
-              count=$(gh api "repos/$REPO/releases/$id/assets" --jq 'length')
-              echo "  release $id has $count asset(s)"
-              if [ "$count" -gt "$primary_count" ]; then
-                primary_id="$id"
-                primary_count="$count"
-              fi
-            done
-            echo "Merging into release $primary_id (most assets: $primary_count)"
-
-            for id in "${release_ids[@]}"; do
-              [ "$id" = "$primary_id" ] && continue
-              echo "Moving assets from duplicate release $id..."
-              gh api "repos/$REPO/releases/$id/assets" --jq '.[] | "\(.id) \(.name)"' | while read -r asset_id asset_name; do
-                echo "  downloading $asset_name (asset $asset_id)"
-                gh api "repos/$REPO/releases/assets/$asset_id" -H "Accept: application/octet-stream" > "/tmp/$asset_name"
-                echo "  uploading $asset_name to release $primary_id"
-                # Upload straight to the primary release's numeric ID via the API - NOT
-                # `gh release upload <tag>`, which resolves by tag name and would be ambiguous
-                # while both releases still share this tag.
-                gh api "https://uploads.github.com/repos/$REPO/releases/$primary_id/assets?name=$asset_name" \
-                  --method POST \
-                  --header "Content-Type: application/octet-stream" \
-                  --input "/tmp/$asset_name" > /dev/null
-                rm -f "/tmp/$asset_name"
-              done
-              echo "Deleting duplicate release $id"
-              gh api -X DELETE "repos/$REPO/releases/$id"
-            done
-          fi
-
-          # Fehlt ein Paket oder stimmt eine Unterschrift nicht, bleibt es beim Entwurf.
-          gh release download "$TAG" --repo "$REPO" --pattern '*.sig' --dir signaturen
-          node scripts/update-manifest.mjs "${TAG#v}" signaturen
-
-          gh release edit "$TAG" --draft=false --repo "$REPO"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: signiert
+          path: pakete
+          retention-days: 7
+          compression-level: 0
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: latest
-          path: signaturen/latest.json
+          path: neu/latest.json
           retention-days: 7
 
-  # Erst jetzt gibt es die Dateien so, wie Menschen sie laden.
+  # Installiert genau die Dateien, die gleich veröffentlicht werden. Startet eine davon nicht, sieht sie niemand.
+  # Scheitert die Prüfung nur an GitHub, holt „Re-run failed jobs“ sie samt dem Veröffentlichen nach.
   installation:
-    needs: publish-release
+    needs: sign
     uses: ./.github/workflows/installation.yml
+    with:
+      artifact: signiert
 
-  # Mit latest.json bieten installierte Versionen das Update an. Das passiert erst, wenn es sich überall starten ließ.
-  # Scheitert die Prüfung nur an GitHub, holt „Re-run failed jobs“ sie samt diesem Schritt nach.
-  offer-update:
-    needs: [create-release, installation]
+  # Ein einziger Job legt das Release an und lädt alles hoch, solange es ein Entwurf ist. Mit dem Veröffentlichen ist es fertig,
+  # danach ändert sich keine Datei mehr. Mit latest.json bieten installierte Versionen das Update an.
+  publish-release:
+    needs: [prepare, installation]
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
+          name: signiert
+          path: pakete
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
           name: latest
-      - run: gh release upload "v${{ needs.create-release.outputs.version }}" latest.json --clobber
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          path: pakete
+      - env:
+          GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          TAG: v${{ needs.prepare.outputs.version }}
+        run: |
+          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --verify-tag --draft --title "Klarwert $TAG" \
+            --notes "Klarwert Multi-Platform Desktop Release (macOS, Windows, Linux)"
+          gh release upload "$TAG" pakete/* --clobber
+          gh release edit "$TAG" --draft=false --latest

@@ -453,7 +453,7 @@
   "missing": {
     "title_one": "Für ein Wertpapier fehlt der Kurs",
     "title_other": "Für {{count}} Wertpapiere fehlt der Kurs",
-    "directory": "Bis dahin zählen sie mit ihrem Kaufpreis. Yahoo findet sie nicht über die ISIN. Im offenen Verzeichnis OpenFIGI steht meist das passende Kurssymbol. Dorthin geht nur die ISIN, keine Stückzahl und kein Betrag.",
+    "directory": "Bis dahin zählen sie mit ihrem Kaufpreis. Yahoo findet sie nicht über die ISIN. Im offenen Verzeichnis OpenFIGI steht meist das passende Kurssymbol. Dorthin geht nur die ISIN oder WKN, keine Stückzahl und kein Betrag.",
     "manual": "Bis dahin zählen sie mit ihrem Kaufpreis. Klicke auf ein Wertpapier, um das Kurssymbol oder einen Kurs selbst einzutragen.",
     "lookUp": "Kurssymbole nachschlagen"
   },

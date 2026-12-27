@@ -1,9 +1,11 @@
+import { createElement } from "react";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { toast } from "sonner";
 import { writesDone } from "@/db/client";
-import { setSetting } from "@/db/repositories/settings";
+import { getSetting, setSetting } from "@/db/repositories/settings";
 import i18n from "@/i18n";
+import { createAutoBackup } from "@/lib/backups";
 import { errorText } from "@/lib/errors";
 
 /**
@@ -11,6 +13,7 @@ import { errorText } from "@/lib/errors";
  * (`src-tauri/src/update.rs`).
  */
 const DOWNLOAD_PAGE = "https://github.com/Klarwert/Klarwert/releases/latest";
+const CHANGELOG_PAGE = "https://github.com/Klarwert/Klarwert/blob/main/CHANGELOG.md";
 
 /** Liefert die neue Versionsnummer oder null, wenn die App aktuell ist. */
 export const findUpdate = () => invoke<string | null>("update_check");
@@ -35,6 +38,10 @@ export async function installUpdate(version: string): Promise<void> {
   try {
     const progress = new Channel<number>((percent) => toast.loading(i18n.t("app:update.loading", { version, percent }), { id }));
     await invoke("update_download", { progress });
+    toast.loading(i18n.t("app:update.backup"), { id });
+    // Klappt die Sicherung nicht, etwa weil die Datenbank beschädigt ist, ist das Update oft gerade die Hilfe. Bevor eine neue
+    // Version die Datenbank umbaut, legt sie außerdem selbst eine an.
+    await createAutoBackup().catch((e: unknown) => console.warn("[Update] Keine Sicherung vor dem Update", e));
     toast.loading(i18n.t("app:update.installing"), { id });
     // Der Neustart darf kein laufendes Speichern abschneiden.
     await writesDone();
@@ -50,6 +57,21 @@ export async function installUpdate(version: string): Promise<void> {
   running = false;
 }
 
+export const openChangelog = () => openUrl(CHANGELOG_PAGE);
+
+const link = (label: "app:update.notes" | "app:update.skip", onClick: () => void) =>
+  createElement("button", { type: "button", className: "underline underline-offset-2", onClick }, i18n.t(label));
+
+export async function skipUpdate(version: string): Promise<void> {
+  toast.dismiss(OFFER);
+  await setSetting("skipped_update", version);
+}
+
+/** Beim Start gefunden: Eine übersprungene Version meldet sich nicht noch einmal, erst die nächste. */
+export async function announceUpdate(version: string): Promise<void> {
+  if ((await getSetting("skipped_update")) !== version) offerUpdate(version);
+}
+
 /** Zeigt die neue Version mit einem Knopf, der sie gleich installiert. */
 export function offerUpdate(version: string): void {
   if (running) return;
@@ -57,6 +79,7 @@ export function offerUpdate(version: string): void {
     id: OFFER,
     duration: Infinity,
     closeButton: true,
+    description: createElement("span", { className: "flex gap-3" }, link("app:update.notes", () => void openChangelog()), link("app:update.skip", () => void skipUpdate(version))),
     action: { label: i18n.t("app:update.install"), onClick: () => void installUpdate(version) },
   });
 }

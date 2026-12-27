@@ -60,10 +60,6 @@ export interface TransactionFilter {
   uncategorized?: Tristate;
   /** Käufe, Dividenden und Einzahlungen auf dem Verrechnungskonto */
   depot?: Tristate;
-  quickUnkategorisiert?: boolean;
-  quickUngeprueft?: boolean;
-  quickTransfers?: boolean;
-  quickSparen?: boolean;
   sortBy?: "booking_date" | "counterparty" | "category_id" | "amount_cents";
   sortDir?: "asc" | "desc";
   limit?: number;
@@ -213,11 +209,6 @@ function buildWhere(filter: TransactionFilter): { where: string; params: unknown
 
   if (filter.depot === "only") clauses.push("t.depot_kind is not null");
   else if (filter.depot === "without") clauses.push("t.depot_kind is null");
-
-  if (filter.quickUnkategorisiert) clauses.push(UNCATEGORIZED);
-  if (filter.quickUngeprueft) clauses.push("t.is_reviewed = 0");
-  if (filter.quickTransfers) clauses.push("t.is_transfer = 1");
-  if (filter.quickSparen) clauses.push("t.is_saving = 1");
 
   return { where: clauses.join(" and "), params };
 }

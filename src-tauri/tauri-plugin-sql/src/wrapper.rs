@@ -164,6 +164,8 @@ impl DbPool {
         }
     }
 
+    // Klarwert (angepasst): Seit sqlx 0.9 braucht zusammengesetztes SQL `AssertSqlSafe`. Welche Abfragen erlaubt
+    // sind, prüft `check_query` in commands.rs. Werte kommen nur als Parameter an.
     pub(crate) async fn execute(
         &self,
         _query: String,
@@ -172,7 +174,7 @@ impl DbPool {
         Ok(match self {
             #[cfg(feature = "sqlite")]
             DbPool::Sqlite(pool) => {
-                let mut query = sqlx::query(&_query);
+                let mut query = sqlx::query(sqlx::AssertSqlSafe(_query));
                 for value in _values {
                     if value.is_null() {
                         query = query.bind(None::<JsonValue>);
@@ -192,7 +194,7 @@ impl DbPool {
             }
             #[cfg(feature = "mysql")]
             DbPool::MySql(pool) => {
-                let mut query = sqlx::query(&_query);
+                let mut query = sqlx::query(sqlx::AssertSqlSafe(_query));
                 for value in _values {
                     if value.is_null() {
                         query = query.bind(None::<JsonValue>);
@@ -212,7 +214,7 @@ impl DbPool {
             }
             #[cfg(feature = "postgres")]
             DbPool::Postgres(pool) => {
-                let mut query = sqlx::query(&_query);
+                let mut query = sqlx::query(sqlx::AssertSqlSafe(_query));
                 for value in _values {
                     if value.is_null() {
                         query = query.bind(None::<JsonValue>);
@@ -240,7 +242,7 @@ impl DbPool {
         Ok(match self {
             #[cfg(feature = "sqlite")]
             DbPool::Sqlite(pool) => {
-                let mut query = sqlx::query(&_query);
+                let mut query = sqlx::query(sqlx::AssertSqlSafe(_query));
                 for value in _values {
                     if value.is_null() {
                         query = query.bind(None::<JsonValue>);
@@ -270,7 +272,7 @@ impl DbPool {
             }
             #[cfg(feature = "mysql")]
             DbPool::MySql(pool) => {
-                let mut query = sqlx::query(&_query);
+                let mut query = sqlx::query(sqlx::AssertSqlSafe(_query));
                 for value in _values {
                     if value.is_null() {
                         query = query.bind(None::<JsonValue>);
@@ -300,7 +302,7 @@ impl DbPool {
             }
             #[cfg(feature = "postgres")]
             DbPool::Postgres(pool) => {
-                let mut query = sqlx::query(&_query);
+                let mut query = sqlx::query(sqlx::AssertSqlSafe(_query));
                 for value in _values {
                     if value.is_null() {
                         query = query.bind(None::<JsonValue>);

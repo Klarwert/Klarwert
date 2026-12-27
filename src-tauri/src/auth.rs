@@ -20,7 +20,8 @@ use zeroize::Zeroizing;
 use crate::vault::{Alpaca, Comdirect, EnableBanking};
 
 const TOKEN_PATH: &str = "/oauth/token";
-const JWT_SECONDS: u64 = 3600;
+/// Gilt nur für die eine Anfrage. Die Viertelstunde fängt Uhren auf, die etwas nachgehen.
+const JWT_SECONDS: u64 = 900;
 
 /// Laufende Anmeldung bei comdirect. Die Zugangsmarke gilt zehn Minuten und steht nur im Speicher.
 struct Login {
@@ -36,7 +37,7 @@ static LOGINS: Mutex<Option<HashMap<String, Login>>> = Mutex::new(None);
 pub enum Auth {
     EnableBanking { access: Option<EnableBanking> },
     /// Anmeldung mit PIN. `session` ist eine frei gewählte Kennung für die folgenden Aufrufe.
-    ComdirectLogin { session: String, pin: String, access: Option<Comdirect> },
+    ComdirectLogin { session: String, pin: Zeroizing<String>, access: Option<Comdirect> },
     /// Nach der TAN: die Zugangsmarke gegen eine für Konten und Depot tauschen
     ComdirectConfirmed { session: String },
     Comdirect { session: String },
@@ -239,7 +240,7 @@ mod tests {
 
         let part = |i: usize| -> serde_json::Value { serde_json::from_slice(&BASE64_URL_SAFE_NO_PAD.decode(unsigned.split('.').nth(i).unwrap()).unwrap()).unwrap() };
         assert_eq!(part(0), json!({ "typ": "JWT", "alg": "RS256", "kid": "app" }));
-        assert_eq!(part(1), json!({ "iss": "enablebanking.com", "aud": "api.enablebanking.com", "iat": 1000, "exp": 4600 }));
+        assert_eq!(part(1), json!({ "iss": "enablebanking.com", "aud": "api.enablebanking.com", "iat": 1000, "exp": 1900 }));
         assert!(load_key(&format!("\u{feff}{}", pem().replace('\n', "\r\n"))).is_ok());
     }
 
@@ -262,7 +263,7 @@ mod tests {
     #[test]
     fn die_zugangsmarke_verlaesst_den_nativen_teil_nie() {
         let token = url("https://api.comdirect.de/oauth/token");
-        let login = Auth::ComdirectLogin { session: "a".into(), pin: "1+2".into(), access: None };
+        let login = Auth::ComdirectLogin { session: "a".into(), pin: Zeroizing::new("1+2".into()), access: None };
         let session = Auth::Comdirect { session: "a".into() };
         // Sonst käme die Marke als gewöhnliche Antwort zurück.
         assert!(Auth::check(Some(&session), &token).is_err());

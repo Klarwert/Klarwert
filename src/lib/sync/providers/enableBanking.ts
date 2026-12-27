@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { todayIso } from "@/lib/dates";
+import { bankErrorDetail } from "@/lib/personalData";
 import { addDays } from "@/lib/portfolio/performance";
 import { httpRequest, parseJson, type HttpRequest, type HttpResponse } from "../native";
 import type { EnableBankingAccess } from "../vault";
@@ -18,6 +19,8 @@ export const ENABLE_BANKING_REDIRECT_URL = "https://localhost/klarwert/callback"
 export const ENABLE_BANKING_PRIVACY_URL = "https://klarwert.github.io/datenschutz/";
 export const ENABLE_BANKING_TERMS_URL = "https://github.com/Klarwert/Klarwert/blob/main/LICENSE";
 export const ENABLE_BANKING_SIGNUP_URL = "https://enablebanking.com/cp/applications";
+/** Hier sieht und beendet jeder seine Freigaben, auch ohne Klarwert. */
+export const ENABLE_BANKING_CONSENTS_URL = "https://enablebanking.com/data-sharing-consents";
 
 /** C24 liefert Kartenzahlungen teils Wochen später mit altem Datum nach. */
 const OVERLAP_DAYS = 60;
@@ -25,6 +28,15 @@ const FIRST_SYNC_DAYS = 730;
 /** Ohne frische Anmeldung geben viele Banken nur 90 Tage heraus. */
 const FALLBACK_DAYS = 88;
 const MAX_PAGES = 200;
+
+const DAY = 86_400;
+const longestConsent = (bank: EnableBankingBank) => bank.maximum_consent_validity ?? 90 * DAY;
+
+/** Wie viele Tage eine Freigabe gelten kann, die längste Dauer zuerst */
+export function consentDays(bank: EnableBankingBank): number[] {
+  const longest = Math.max(1, Math.floor(longestConsent(bank) / DAY));
+  return [longest, ...[90, 30].filter((days) => days < longest)];
+}
 
 /** Beim Anlegen im Browser heißt die Schlüsseldatei wie die Anwendungs-ID. */
 export function appIdFromFileName(fileName: string): string | null {
@@ -35,15 +47,13 @@ export function appIdFromFileName(fileName: string): string | null {
 
 function toError(response: HttpResponse): SyncError {
   let error = "";
-  let message = "";
   try {
-    const body = JSON.parse(response.body) as { error?: string; message?: string };
+    const body = JSON.parse(response.body) as { error?: string };
     error = body.error ?? "";
-    message = body.message ?? "";
   } catch {
     // Kein JSON: der Statuscode muss reichen.
   }
-  const detail = `HTTP ${response.status} ${error} ${message}`.trim();
+  const detail = bankErrorDetail(`HTTP ${response.status}`, error);
   if (["EXPIRED_SESSION", "REVOKED_SESSION", "CLOSED_SESSION"].includes(error)) return new SyncError("session_expired", detail);
   if (response.status === 429) return new SyncError("rate_limited", detail);
   if (response.status === 401 || response.status === 403) return new SyncError("invalid_key", detail);
@@ -79,11 +89,14 @@ export class EnableBankingClient {
     return aspsps;
   }
 
-  /** Startet die Anmeldung bei der Bank. Zur `authorizationId` findet Enable Banking den Vorgang in seinen Protokollen. */
-  async startLogin(bank: EnableBankingBank, redirectUrl: string): Promise<{ url: string; state: string; authorizationId: string | null }> {
+  /**
+   * Startet die Anmeldung bei der Bank. Zur `authorizationId` findet Enable Banking den Vorgang in seinen Protokollen.
+   * `days` verkürzt die Freigabe, ohne Angabe gilt sie so lange, wie die Bank erlaubt.
+   */
+  async startLogin(bank: EnableBankingBank, redirectUrl: string, days = Infinity): Promise<{ url: string; state: string; authorizationId: string | null }> {
     const state = crypto.randomUUID();
     // Eine Stunde Abstand zum Höchstwert: die genaue Obergrenze lehnen manche Banken ab.
-    const seconds = Math.max(3600, (bank.maximum_consent_validity ?? 90 * 86_400) - 3600);
+    const seconds = Math.max(3600, Math.min(days * DAY, longestConsent(bank)) - 3600);
     const { url, authorization_id } = await this.call("POST", "/auth", LoginSchema, {
       access: { valid_until: new Date(Date.now() + seconds * 1000).toISOString(), balances: true, transactions: true },
       aspsp: { name: bank.name, country: bank.country },
@@ -118,7 +131,7 @@ export class EnableBankingClient {
   /** `since` = letzter erfolgreicher Abruf je Konto (yyyy-MM-dd), null beim ersten Mal. */
   async fetchAccounts(sessionId: string, wanted: { externalId: string; since: string | null }[]): Promise<SyncAccountData[]> {
     const session = await this.call("GET", `/sessions/${encodeURIComponent(sessionId)}`, SessionStatusSchema);
-    if (session.status && session.status !== "AUTHORIZED") throw new SyncError("session_expired", session.status);
+    if (session.status && session.status !== "AUTHORIZED") throw new SyncError("session_expired", bankErrorDetail("Status", session.status));
     // Die uid wechselt mit jeder Anmeldung, der identification_hash bleibt.
     const uids = new Map(session.accounts_data.map((a) => [a.identification_hash, a.uid]));
 
@@ -273,8 +286,8 @@ export function readLoginCode(redirectedUrl: string, state: string): string {
     throw new SyncError("login_failed", "Das ist keine vollständige Adresse");
   }
   const error = params.get("error");
-  if (error === "access_denied") throw new SyncError("login_cancelled", params.get("error_description") ?? error);
-  if (error) throw new SyncError("login_failed", params.get("error_description") ?? error);
+  if (error === "access_denied") throw new SyncError("login_cancelled", error);
+  if (error) throw new SyncError("login_failed", bankErrorDetail("Bank:", error));
   const code = params.get("code");
   if (!code) throw new SyncError("login_failed", "In der Adresse fehlt der Code");
   if (params.get("state") !== state) throw new SyncError("login_failed", "Die Adresse gehört zu einer anderen Anmeldung");

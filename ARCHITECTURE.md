@@ -161,7 +161,9 @@ Der native Teil (`src-tauri/src/`) ist dafür so aufgeteilt:
 
 | Datei | Aufgabe |
 |---|---|
-| `protection.rs` | entscheidet, woher der Schlüssel kommt, sperrt und entsperrt |
+| `protection.rs` | entscheidet, woher der Schlüssel kommt, sperrt und entsperrt, erneuert den Wiederherstellungscode |
+| `screen_lock.rs` | meldet, dass der Bildschirm gesperrt wurde |
+| `key_file.rs` | liest die gewählte Schlüsseldatei der Bank und legt sie auf Wunsch in den Papierkorb |
 | `secret.rs` | Geheimnis, Wiederherstellungscode, Ableitung und Verpackung mit Passwort |
 | `database_file.rs` | erkennt lesbare Datenbanken, verschlüsselt sie, prüft und ersetzt Dateien |
 | `backups.rs` | Sicherungen anlegen, aufräumen, zurückholen |
@@ -193,7 +195,8 @@ Ohne Zutun des Nutzers fragt Klarwert nichts ab. Jeder Zugriff ist einzeln einzu
 Bankschnittstellen und Kurse ruft der native Teil auf (`src-tauri/src/http.rs`). Er lässt nur die Adressen aus
 `src-tauri/src/http_rules.json` zu, die Oberfläche kann daran nichts ändern. Auch Schlüssel und Kennwörter setzt nur er ein
 (`auth.rs`), die Oberfläche kann sie hinterlegen, aber nicht auslesen. Begründung und verworfene Wege:
-[ADR-010](docs/adr/010-konten-synchronisierung.md).
+[ADR-010](docs/adr/010-konten-synchronisierung.md). Jede Adresse einzeln, mit allen übertragenen Angaben:
+[Sicherheit im Detail](docs/sicherheit.md#verbindungen).
 
 „Für KI kopieren“ im Depot (`src/features/depot/aiExport.ts`) ist kein Zugriff: Der Text landet nur in der Zwischenablage,
 eingefügt wird er vom Nutzer selbst.

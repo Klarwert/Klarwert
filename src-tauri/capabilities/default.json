@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Rechte des Hauptfensters. Dateien: der Klarwert-Ordner in „Dokumente“, was der Nutzer im Dateidialog auswählt, und unter Downloads nur das Lesen von CSV- und Excel-Dateien. An die Datenbankdatei und die Sicherungen kommt nur der native Teil (backups.rs, protection.rs). Öffnen darf das Fenster nur feste Ordner, nie eine Datei.",
+  "description": "Rechte des Hauptfensters. Dateien: der Klarwert-Ordner in „Dokumente“, was der Nutzer im Dateidialog auswählt, und unter Downloads nur das Lesen von CSV- und Excel-Dateien. An die Datenbankdatei und die Sicherungen kommt nur der native Teil (backups.rs, protection.rs). Öffnen darf das Fenster nur feste Ordner und feste Webseiten, nie eine Datei. Die Anmeldung bei der Bank öffnet der native Teil (bank_login.rs).",
   "windows": [
     "main"
   ],
@@ -20,7 +20,25 @@
       "identifier": "opener:allow-open-url",
       "allow": [
         {
-          "url": "https://*"
+          "url": "https://github.com/Klarwert/*"
+        },
+        {
+          "url": "https://github.com/ScalableCapital/scalable-cli/releases/latest"
+        },
+        {
+          "url": "https://de.scalable.capital/login"
+        },
+        {
+          "url": "https://brew.sh/de/"
+        },
+        {
+          "url": "https://kunde.comdirect.de/"
+        },
+        {
+          "url": "https://enablebanking.com/cp/applications"
+        },
+        {
+          "url": "https://enablebanking.com/data-sharing-consents"
         }
       ]
     },

@@ -1,3 +1,4 @@
+import type Database from "@tauri-apps/plugin-sql";
 import { getDb, runInTransaction } from "@/db/client";
 import type { Rule, RuleCondition, RuleField, RuleOperator } from "@/db/types";
 import { parseAmountOrNaN } from "@/lib/money";
@@ -273,13 +274,14 @@ export async function createRuleWithGroups(
   actions: RuleActionsInput,
   createdFrom: "manual" | "aufraeumen" | "vertrag" = "manual",
   sourceContractId: number | null = null,
+  outer?: Database,
 ): Promise<number> {
   const cleanedGroups = validateNonEmptyGroups(groups);
   return runInTransaction(async (db) => {
     const ruleId = await insertRuleRow(db, actions, createdFrom, sourceContractId, null);
     await writeGroups(db, ruleId, cleanedGroups);
     return ruleId;
-  });
+  }, outer);
 }
 
 export async function updateRuleWithGroups(id: number, groups: RuleConditionGroupInput[], actions: RuleActionsInput): Promise<void> {
@@ -310,8 +312,9 @@ export async function createRule(
   actions: RuleActionsInput,
   createdFrom: "manual" | "aufraeumen" | "vertrag" = "manual",
   sourceContractId: number | null = null,
+  outer?: Database,
 ): Promise<number> {
-  return createRuleWithGroups(wrapFlatConditions(conditions), actions, createdFrom, sourceContractId);
+  return createRuleWithGroups(wrapFlatConditions(conditions), actions, createdFrom, sourceContractId, outer);
 }
 
 export async function updateRule(

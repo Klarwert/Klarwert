@@ -1,6 +1,9 @@
 {
   "copy": "Kopieren",
   "copied": "Kopiert",
+  "approval": {
+    "left": "Die Freigabe für {{names}} ließ sich nicht beenden. Klarwert ruft nichts mehr ab, bei Enable Banking läuft sie aber bis zum Enddatum weiter. Beenden kannst du sie dort auf der Seite."
+  },
   "add": {
     "title": "Konto oder Depot hinzufügen",
     "description": "Wo liegt es? Dann siehst du Schritt für Schritt, wie es geht.",
@@ -107,7 +110,7 @@
       "open": "Enable Banking öffnen",
       "chooseFile": "Datei auswählen",
       "appId": "Application ID (steht bei der Anwendung)",
-      "storage": "Der Schlüssel liegt verschlüsselt auf diesem Gerät. Auslesen kann ihn danach niemand mehr, auch du nicht. In Sicherungen steht er nicht.",
+      "storage": "Klarwert speichert den Schlüssel verschlüsselt auf diesem Gerät und zeigt ihn nicht mehr an. In Sicherungen steht er nicht.",
       "check": "Zugang prüfen",
       "signIn": "Bei Enable Banking anmelden",
       "signInText": "Gib deine E-Mail-Adresse ein. Du bekommst einen Link zugeschickt, ein Passwort gibt es nicht. Danach öffnet sich die Seite „API applications“ mit dem Formular.",
@@ -119,14 +122,13 @@
       "search": "Bank suchen",
       "noMatch": "Keine Bank gefunden.",
       "notFound": "„{{bank}}“ steht nicht in der Liste. Wähle deine Bank aus:",
-      "description": "Im nächsten Schritt öffnet sich die Anmeldeseite von {{bank}}. Deine Zugangsdaten gibst du nur dort ein, Klarwert bekommt sie nicht zu sehen.",
+      "description": "Im nächsten Schritt öffnet sich in deinem Browser die Anmeldeseite von {{bank}}. Deine Zugangsdaten gibst du nur dort ein, Klarwert bekommt sie nicht zu sehen.",
       "start": "Bei {{bank}} anmelden",
       "waiting": "Warte auf die Anmeldung…",
       "windowTitle": "Anmeldung bei {{bank}}",
-      "useBrowser": "Klappt nicht? Im Browser anmelden",
       "otherBank": "Andere Bank wählen",
-      "pasteLabel": "Adresse der letzten Seite",
-      "pasteHint": "Nach der Anmeldung zeigt der Browser eine Fehlerseite. Das ist richtig so: Kopiere ihre vollständige Adresse aus der Adresszeile hierher.",
+      "pasteLabel": "Zum Schluss: Adresse der letzten Seite",
+      "pasteHint": "Am Ende zeigt der Browser eine Fehlerseite. Das ist richtig so: Kopiere ihre ganze Adresse aus der Adresszeile und füge sie hier ein. Dann geht es von selbst weiter.",
       "finish": "Weiter",
       "redoSetup": "Zugang neu einrichten",
       "hint": {
@@ -134,13 +136,21 @@
       },
       "renewText": "Banken verlangen alle paar Monate eine neue Anmeldung. Deine Konten, Buchungen und Kategorien bleiben, wie sie sind.",
       "why": "Mit dieser Anmeldung erlaubst du Klarwert, deine Konten abzurufen. Sie hält meist mehrere Monate.",
-      "descriptionInApp": "Im nächsten Schritt öffnet sich die Seite von Enable Banking. Dort gibst du deine Zugangsdaten für {{bank}} ein, Enable Banking reicht sie an die Bank weiter. Klarwert bekommt sie nicht zu sehen.",
+      "descriptionInApp": "Im nächsten Schritt öffnet sich in deinem Browser die Seite von Enable Banking. Dort gibst du deine Zugangsdaten für {{bank}} ein, Enable Banking reicht sie an die Bank weiter. Klarwert bekommt sie nicht zu sehen.",
       "confirm": "Zugangsdaten eingegeben? Dann öffne deine Banking-App und bestätige die Anfrage. Liegen dort mehrere, lehne die älteren ab.",
       "slow": "Dauert es länger? Brich ab und melde dich neu an.",
-      "slowInApp": "Steht im Fenster noch „Warten auf Abschluss der Authentifizierung“? Dann ist deine Bestätigung nicht angekommen, und die Seite wartet ohne Ende. Sieh direkt in der Banking-App nach, nicht jede Anfrage kommt als Mitteilung. Findest du keine, brich ab und melde dich neu an.",
+      "slowInApp": "Steht auf der Seite noch „Warten auf Abschluss der Authentifizierung“? Dann ist deine Bestätigung nicht angekommen, und die Seite wartet ohne Ende. Sieh direkt in der Banking-App nach, nicht jede Anfrage kommt als Mitteilung. Findest du keine, melde dich neu an.",
       "cancel": "Abbrechen",
       "reference": "Vorgang bei Enable Banking: {{id}}",
-      "useWindow": "Doch im Klarwert-Fenster anmelden"
+      "useWindow": "Klappt nicht? Im Klarwert-Fenster anmelden",
+      "address": "Prüf vor dem Eintippen die Adresszeile: Die Adresse beginnt mit https:// und endet vor dem ersten Schrägstrich auf enablebanking.com oder die Adresse deiner Bank.",
+      "reopen": "Seite noch einmal öffnen",
+      "validity": {
+        "label": "Freigabe gilt für",
+        "days": "{{count}} Tage",
+        "max": "{{count}} Tage (längstens)",
+        "hint": "Danach meldest du dich neu an. Beenden kannst du sie jederzeit vorher."
+      }
     },
     "form": {
       "environment": "„Production“ anklicken. Voreingestellt ist „Sandbox“, damit gibt es keine echten Konten.",
@@ -159,6 +169,14 @@
       "every": "Das ist für jede Bank einmal nötig. Enable Banking gibt nur Konten heraus, die hier verknüpft sind.",
       "twice": "{{bank}} verlangt beim Einrichten zwei Anmeldungen: Mit der ersten zeigst du Enable Banking, dass die Konten dir gehören. Mit der zweiten erlaubst du Klarwert, sie abzurufen. Danach genügt alle paar Monate eine.",
       "done": "{{bank}} ist freigeschaltet, weiter"
+    },
+    "keyFile": {
+      "title": "Schlüssel gespeichert",
+      "text": "Die Datei {{name}} brauchst du nicht mehr. Lass sie nicht liegen, denn dort kann sie jedes Programm lesen.",
+      "trash": "In den Papierkorb legen",
+      "keep": "Behalten",
+      "done": "Die Datei liegt im Papierkorb. Leere ihn, dann ist sie weg.",
+      "failed": "Das hat nicht geklappt. Lösch die Datei {{name}} bitte selbst."
     }
   },
   "comdirect": {
@@ -219,6 +237,11 @@
       "windows": "Öffne im Startmenü das „Terminal“, füge diesen Befehl ein und drücke Enter:",
       "linux": "Öffne ein Terminal, füge diesen Befehl ein und drücke Enter:",
       "after": "Danach öffnet sich dein Browser. Melde dich dort bei Scalable an und bestätige am Telefon. Zurück in Klarwert klickst du auf „Verbindung prüfen“."
+    },
+    "program": {
+      "found": "Klarwert hat dieses Programm gefunden:",
+      "question": "Hast du es von Scalable installiert? Klarwert ruft nur auf, was du einmal bestätigt hast.",
+      "approve": "Ja, dieses Programm verwenden"
     }
   },
   "list": {
@@ -235,19 +258,24 @@
     "expires_one": "Die Freigabe der Bank läuft in einem Tag ab.",
     "expires_other": "Die Freigabe der Bank läuft in {{count}} Tagen ab.",
     "disconnectTitle": "{{name}} trennen?",
-    "disconnectDescription": "Klarwert ruft dieses Konto dann nicht mehr ab und löscht die gespeicherten Zugangsdaten. Deine Konten und Buchungen bleiben.",
+    "disconnectDescription": "Klarwert ruft dieses Konto dann nicht mehr ab und löscht die gespeicherten Zugangsdaten. Eine Freigabe bei Enable Banking beendet es dabei. Deine Konten und Buchungen bleiben.",
     "disconnectConfirm": "Trennen"
   },
-  "button": {
-    "attention": "Aktualisieren, eine Bank braucht deine Anmeldung",
-    "update": "Jetzt aktualisieren"
+  "menu": {
+    "update": "Buchungen und Kurse holen",
+    "updating": "Wird geholt…",
+    "updateHint": "Banken, Kurse und neue Dateien",
+    "last": "Zuletzt: {{when}}",
+    "attention": "Eine Bank braucht deine Anmeldung",
+    "add": "Bank verbinden oder Datei einlesen",
+    "addHint": "Auch Zeitplan und letzte Dateien"
   },
   "settings": {
     "title": "Verbundene Banken und Depots",
     "add": "Konto verbinden",
     "forget": "Zugangsdaten entfernen",
     "forgetTitle": "Alle Zugangsdaten entfernen?",
-    "forgetText": "Klarwert löscht alle gespeicherten Zugangsdaten zu deinen Banken. Konten und Buchungen bleiben. Zum Abrufen meldest du dich danach neu an.",
+    "forgetText": "Klarwert beendet die Freigaben bei Enable Banking und löscht alle gespeicherten Zugangsdaten zu deinen Banken. Konten und Buchungen bleiben. Zum Abrufen meldest du dich danach neu an.",
     "forgetConfirm": "Entfernen",
     "forgetDone": "Zugangsdaten entfernt",
     "cancel": "Abbrechen",
@@ -285,7 +313,9 @@
     "unexpected": "Der Anbieter hat unerwartet geantwortet. Versuche es noch einmal. Bleibt es dabei, hilft die Meldung darunter bei einer Fehlermeldung an Klarwert.",
     "accounts_not_linked": "Die Anmeldung hat geklappt, aber Enable Banking gibt die Konten noch nicht heraus. Schalte die Bank zuerst dort frei, so wie unten beschrieben.",
     "not_registered": "Die Bank lässt Klarwert auf diesem Weg noch nicht zu.",
-    "login_timeout": "Nach zehn Minuten kam keine Bestätigung von deiner Bank an. Öffne deine Banking-App, lehne alte Anfragen ab und melde dich noch einmal an. Klappt es wieder nicht, nimm den Browser oder hol dir die Buchungen vorerst als Datei."
+    "login_timeout": "Nach zehn Minuten kam keine Bestätigung von deiner Bank an. Öffne deine Banking-App, lehne alte Anfragen ab und melde dich noch einmal an. Klappt es wieder nicht, hol dir die Buchungen vorerst als Datei.",
+    "vault_unreadable": "Die gespeicherten Zugangsdaten lassen sich nicht mehr lesen, zum Beispiel nach einem Umzug. Richte die Bank neu ein. Klarwert hebt die alte Datei auf und überschreibt sie nicht.",
+    "program_unconfirmed": "Bestätige einmal, welches Programm Klarwert für Scalable aufrufen darf."
   },
   "guide": {
     "introAuto": "Klarwert holt neue Buchungen von selbst ab.",
@@ -330,7 +360,7 @@
     "balanceHint": "Vorausgefüllt mit der Summe aller Buchungen. Weicht der Stand in der App ab, trage den aus der App ein.",
     "problem": {
       "pdf": "„{{file}}“ ist ein PDF, das kann Klarwert nicht lesen. Es braucht den CSV-Export.",
-      "size": "„{{file}}“ ist größer als 20 MB.",
+      "size": "„{{file}}“ ist zu groß.",
       "account": "„{{file}}“ ist ein Kontoauszug. Importiere ihn auf der Seite „Vermögen“ über „Datei importieren“.",
       "unknown": "In „{{file}}“ fehlen Spalten für Datum, ISIN und Stückzahl. Klarwert kann die Datei deshalb nicht zuordnen.",
       "empty": "In der Datei stehen keine Käufe, Verkäufe oder Dividenden."
@@ -348,7 +378,7 @@
     "time": "Uhrzeit",
     "next": "Das nächste Mal am {{at}}.",
     "catchUp": "War Klarwert zu oder offline, holt es das beim nächsten Öffnen nach.",
-    "offHint": "Klicke oben rechts auf die Pfeile, wenn du neue Buchungen und Kurse willst."
+    "offHint": "Wähle oben rechts „Buchungen und Kurse holen“, wenn du Neues willst."
   },
   "banner": {
     "expired": "Die Freigabe für {{name}} ist abgelaufen. Nach einer neuen Anmeldung holt Klarwert alles nach.",
@@ -372,5 +402,12 @@
     "pin": "PIN oder Passwort",
     "pinHint": "Klarwert speichert die PIN nicht und fragt sie bei jedem Abruf neu.",
     "connect": "Anmelden"
+  },
+  "passwordAdvice": {
+    "title": "Vorher ein App-Passwort festlegen?",
+    "text": "Gleich kommen Zugänge zu deiner Bank dazu. Klarwert verschlüsselt sie, der Schlüssel liegt im Schlüsselbund deines Systems. Dort können ihn auch andere Programme lesen, die du auf diesem Rechner startest. Mit einem App-Passwort geht das nicht mehr.",
+    "set": "App-Passwort festlegen",
+    "later": "Später",
+    "where": "Das geht jederzeit auch unter Einstellungen → Sicherheit."
   }
 }

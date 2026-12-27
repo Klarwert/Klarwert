@@ -29,8 +29,12 @@ an die Datei kam (Cloud-Ordner, USB-Stick, verkaufter Rechner, anderes Programm)
   ersetzen. Ältere Sicherungen folgen erst, wenn der Nutzer seinen Code abgelegt hat.
 - **Der Code ist Pflicht zum Ablegen.** Bevor eigene Daten entstehen, zeigt Klarwert ihn einmal und fragt die letzten
   vier Zeichen ab. Holt jemand auf einem neuen Gerät eine Sicherung zurück, gilt der alte Code dort weiter.
+- **Der Code lässt sich erneuern** (seit 0.2.4). Ein neues Geheimnis ersetzt das alte in Datenbank, Zugangsdaten und Sicherungen. Es liegt
+  dabei zuerst in `codewechsel.tresor`, verschlüsselt mit dem alten. Am üblichen Ort steht bis zum Schluss das alte. So findet jeder
+  Start nach einem Abbruch den Weg weiter, egal wie weit der Wechsel war.
 - **Zugangsdaten zu Banken** liegen in `zugaenge.tresor`, verschlüsselt mit AES-256-GCM. Der Schlüssel ist aus demselben
-  Geheimnis abgeleitet, Zweck `vault`. In Sicherungen sind sie nicht.
+  Geheimnis abgeleitet, Zweck `vault`. In Sicherungen sind sie nicht. Lässt sich die Datei nicht lesen, benennt Klarwert sie um, bevor es
+  eine neue anlegt.
 - **Zugangsdaten sind Einbahnstraße** (seit 0.2.2): Die Oberfläche kann sie hinterlegen und löschen, aber nicht auslesen.
   Der native Teil (`auth.rs`) unterschreibt Anfragen an Enable Banking selbst, meldet sich bei comdirect an und behält auch
   die Zugangsmarke der Bank. Die Oberfläche nennt nur den Anbieter. Eigene Anmeldekopfzeilen nimmt `http.rs` nicht an.
@@ -40,6 +44,11 @@ an die Datei kam (Cloud-Ordner, USB-Stick, verkaufter Rechner, anderes Programm)
   es nicht zuordnen konnte, kam nicht an seine Daten. Der Preis: Andere Programme desselben Benutzers können den Eintrag auf
   demselben Weg lesen. Wer das ausschließen will, legt ein App-Passwort fest. Mit einem Zertifikat von Apple entfällt der Umweg.
 
+- **Fassung der Bibliothek:** SQLCipher 4.20.0 mit SQLite 3.54.1. SQLite bis 3.51.2 konnte im WAL-Modus in seltenen Fällen
+  die Datei beschädigen, wenn zwei Verbindungen gleichzeitig schreiben und aufräumen. Genau das tut die Sicherung, deshalb
+  wartet sie zusätzlich laufende Schreibvorgänge ab (`withoutWrites` in `src/db/client.ts`). Ein Test verlangt mindestens
+  3.51.3, ein zweiter öffnet eine Datenbank aus 0.2.3 (`src-tauri/testdata`).
+
 ## Verworfen
 
 - **Nur einzelne Felder verschlüsseln:** Suche, Summen und Diagramme brauchen fast alle Felder.
@@ -47,6 +56,9 @@ an die Datei kam (Cloud-Ordner, USB-Stick, verkaufter Rechner, anderes Programm)
   sein Passwort vergisst, verliert sonst alles, deshalb ist es freiwillig.
 - **Zugangsdaten in der Oberfläche halten:** Einfacher, aber fremder Code dort hätte den Bankschlüssel mitnehmen können.
 - **Touch ID und Windows Hello:** Sie brauchen eine signierte App. Das Passwort deckt den Fall ab.
+- **Argon2id statt PBKDF2, Sperre nach Fehlversuchen:** Begründung in [Sicherheit im Detail](../sicherheit.md#wo-der-schlüssel-liegt).
+- **`cipher_memory_security` einschalten:** Es überschreibt jeden Speicherblock von SQLite, macht aber jede Abfrage langsamer.
+  Dieselben Buchungen stehen zur selben Zeit in der Webansicht, dort lässt sich nichts überschreiben.
 
 ## Konsequenzen
 
@@ -54,6 +66,7 @@ an die Datei kam (Cloud-Ordner, USB-Stick, verkaufter Rechner, anderes Programm)
 - Programme wie „DB Browser for SQLite“ öffnen die Datei nur noch in der Fassung mit SQLCipher und mit
   dem abgeleiteten Schlüssel. Für alle anderen gibt es den Export als CSV und JSON.
 - Einen Schlüssel „niemals auslesbar“ gibt es auf einem normalen Rechner nicht. Mit App-Passwort und gesperrter App kommt
-  niemand ohne das Passwort heran, auch kein anderes Programm. Klarwert empfiehlt es deshalb neben den Zugangsdaten.
+  niemand ohne das Passwort heran, auch kein anderes Programm. Klarwert empfiehlt es deshalb vor der ersten Bank und sperrt mit dem
+  Bildschirm.
 - Schadsoftware, die mit den Rechten des angemeldeten Benutzers läuft, während Klarwert offen ist, hält
   auch eine verschlüsselte Datei nicht auf.

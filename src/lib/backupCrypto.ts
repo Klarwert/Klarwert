@@ -9,7 +9,6 @@ const FORMAT = "klarwert-backup-encrypted";
 const ITERATIONS = 600_000;
 /** Eine manipulierte Datei soll die App nicht minutenlang rechnen lassen. */
 const MAX_ITERATIONS = 5_000_000;
-export const MIN_PASSWORD_LENGTH = 8;
 
 const EncryptedSchema = z.object({
   format: z.literal(FORMAT),

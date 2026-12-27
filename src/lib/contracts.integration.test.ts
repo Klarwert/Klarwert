@@ -3,7 +3,7 @@ import { __setTestDatabase, getDb } from "@/db/client";
 import { runMigrations } from "@/db/migrate";
 import { createAsset } from "@/db/repositories/assets";
 import { getCategoryIdByTemplateKey } from "@/db/repositories/categories";
-import { createManualContract, deleteContract, generateRuleForContract, updateContract } from "@/db/repositories/contracts";
+import { confirmContracts, createManualContract, deleteContract, generateRuleForContract, undoConfirmContracts, updateContract } from "@/db/repositories/contracts";
 import { listRules } from "@/db/repositories/rules";
 import type { Contract } from "@/db/types";
 import { detectRecurringPatterns } from "@/lib/contractDetection";
@@ -290,5 +290,44 @@ describe("Vertrag aus einer Buchung", () => {
   it("eine einzelne Buchung gilt als monatlich", async () => {
     const id = await book("2026-03-01", "Neuer Anbieter", -1_990);
     expect(await contractTemplate([id])).toMatchObject({ interval: "monthly", varies: false, amountCents: -1_990, transactionIds: [id] });
+  });
+});
+
+describe("Zusammen bestätigen", () => {
+  const abo = (name: string, cents: number) => Promise.all([1, 2, 3].map((month) => book(day(month, 12), name, cents, { purpose: "Abo" })));
+  const statuses = async () => Object.fromEntries((await contracts()).map((c) => [c.name, c.status]));
+
+  it("bestätigt alle neu erkannten und legt je Vertrag eine Regel an, wie beim Speichern im Fenster", async () => {
+    await process([...(await abo("Streamingdienst Muster", -1_299)), ...(await abo("Studio Beispiel", -2_990))]);
+    const ids = (await contracts()).map((c) => c.id);
+    const confirmed = await confirmContracts(ids, "detected");
+    expect(confirmed.map((c) => c.id)).toEqual(ids);
+    expect(await statuses()).toEqual({ "Streamingdienst Muster": "confirmed", "Studio Beispiel": "confirmed" });
+    expect((await listRules()).map((r) => r.source_contract_id).sort()).toEqual([...ids].sort());
+    // Ein zweiter Klick ändert nichts mehr.
+    expect(await confirmContracts(ids, "detected")).toEqual([]);
+    expect(await listRules()).toHaveLength(2);
+  });
+
+  it("lässt einen Vertrag offen, dessen Preis sich inzwischen geändert hat", async () => {
+    await process([...(await abo("Streamingdienst Muster", -1_299)), ...(await abo("Studio Beispiel", -2_990))]);
+    const seen = await contracts();
+    await process([await book(day(4, 12), "Studio Beispiel", -3_490, { purpose: "Abo" })]);
+    expect(await confirmContracts(seen.map((c) => c.id), "detected")).toHaveLength(1);
+    expect(await statuses()).toEqual({ "Streamingdienst Muster": "confirmed", "Studio Beispiel": "price_changed" });
+
+    const changed = (await contracts()).find((c) => c.status === "price_changed")!;
+    expect(await confirmContracts([changed.id], "price_changed")).toHaveLength(1);
+    expect(await statuses()).toMatchObject({ "Studio Beispiel": "confirmed" });
+  });
+
+  it("lässt sich samt neuer Regeln zurücknehmen, ältere Regeln bleiben", async () => {
+    await process([...(await abo("Streamingdienst Muster", -1_299)), ...(await abo("Studio Beispiel", -2_990))]);
+    const [first, second] = await contracts();
+    await generateRuleForContract(first.id);
+    const confirmed = await confirmContracts([first.id, second.id], "detected");
+    await undoConfirmContracts(confirmed, "detected");
+    expect(Object.values(await statuses())).toEqual(["detected", "detected"]);
+    expect((await listRules()).map((r) => r.source_contract_id)).toEqual([first.id]);
   });
 });

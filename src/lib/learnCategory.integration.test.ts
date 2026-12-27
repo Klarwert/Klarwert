@@ -3,7 +3,7 @@ import { __setTestDatabase, getDb } from "@/db/client";
 import { resetDatabase } from "@/db/migrate";
 import { createAsset } from "@/db/repositories/assets";
 import { getMerchantUsage, listMerchantAliases, listUnknownPayees, previewAliasMatches, saveMerchant } from "@/db/repositories/merchants";
-import { canLearnFrom, learnCategory } from "@/lib/learnCategory";
+import { assignPayee, canLearnFrom, learnCategory } from "@/lib/learnCategory";
 import { reapplyMerchant, runPipelineForTransactions } from "@/lib/pipeline";
 import { createSqliteTestDatabase } from "@/test/sqliteTestDb";
 
@@ -34,6 +34,16 @@ const load = async (id: number) =>
 const categoryId = async (key: string) => (await (await getDb()).select<{ id: number }[]>("select id from categories where template_key = $1", [key]))[0].id;
 
 describe("aus Korrekturen lernen", () => {
+  it("ordnet einen häufigen Empfänger mit einer Wahl ein, in jeder Schreibweise und ab jetzt immer", async () => {
+    const [first, second] = [await book("QUENDELHOF NORD 0815 MUSTERSTADT"), await book("Quendelhof Nord 4711 Musterstadt")];
+    const [payee] = await listUnknownPayees();
+    expect(payee).toMatchObject({ count: 2 });
+    await assignPayee(payee.name, await categoryId("lebenshaltung.haushaltsbedarf"));
+    for (const { id } of [first, second]) expect((await load(id)).key).toBe("lebenshaltung.haushaltsbedarf");
+    expect((await book("QUENDELHOF NORD 0042 MUSTERSTADT")).key).toBe("lebenshaltung.haushaltsbedarf");
+    expect(await listUnknownPayees()).toEqual([]);
+  });
+
   it("ändert den Händler für alle seine Buchungen, auch die bisherigen", async () => {
     const [first, second] = [await book("REWE Markt 1"), await book("REWE Markt 2")];
     expect(first.key).toBe("lebenshaltung.lebensmittel_getraenke");

@@ -8,7 +8,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use sqlx::sqlite::{SqliteConnectOptions, SqliteConnection};
-use sqlx::{Connection, Executor};
+use sqlx::{AssertSqlSafe, Connection, Executor};
 
 use crate::secret::Secret;
 
@@ -56,6 +56,32 @@ pub async fn opens(path: &Path, secret: &Secret) -> bool {
     readable
 }
 
+/// Lässt sich diese Datei wirklich zurückholen? Liest sie mit dem Schlüssel von vorn bis hinten. SQLCipher prüft
+/// dabei die Prüfsumme jeder Seite. Die Datei bleibt unverändert, auch Hilfsdateien entstehen keine.
+pub async fn is_readable(path: &Path, secret: &Secret) -> bool {
+    let options = SqliteConnectOptions::new()
+        .filename(path)
+        .read_only(true)
+        .immutable(true)
+        .pragma("key", format!("\"{}\"", secret.database_key()));
+    let Ok(mut db) = SqliteConnection::connect_with(&options).await else {
+        return false;
+    };
+    let healthy = is_healthy(&mut db).await.unwrap_or(false);
+    let _ = db.close().await;
+    healthy
+}
+
+/// Wie `is_readable`, aber für die Datenbank, mit der Klarwert gerade arbeitet.
+pub async fn is_intact(database: &Path, secret: &Secret) -> bool {
+    let Ok(mut db) = connect(database, Some(secret)).await else {
+        return false;
+    };
+    let healthy = is_healthy(&mut db).await.unwrap_or(false);
+    let _ = db.close().await;
+    healthy
+}
+
 /// Alle Tabellen mit ihrer Zeilenzahl. So fällt auf, wenn beim Kopieren etwas verloren geht. Tabellen, die
 /// SQLite für sich selbst anlegt (`sqlite_…`), zählen nicht: Eine frische Kopie braucht sie oft nicht mehr.
 async fn row_counts(db: &mut SqliteConnection) -> Result<Vec<(String, i64)>, sqlx::Error> {
@@ -64,7 +90,7 @@ async fn row_counts(db: &mut SqliteConnection) -> Result<Vec<(String, i64)>, sql
     let mut counts = Vec::new();
     for (table,) in tables {
         let quoted = table.replace('"', "\"\"");
-        let (rows,): (i64,) = sqlx::query_as(&format!("select count(*) from \"{quoted}\"")).fetch_one(&mut *db).await?;
+        let (rows,): (i64,) = sqlx::query_as(AssertSqlSafe(format!("select count(*) from \"{quoted}\""))).fetch_one(&mut *db).await?;
         counts.push((table, rows));
     }
     Ok(counts)
@@ -72,6 +98,10 @@ async fn row_counts(db: &mut SqliteConnection) -> Result<Vec<(String, i64)>, sql
 
 async fn is_healthy(db: &mut SqliteConnection) -> Result<bool, sqlx::Error> {
     let (result,): (String,) = sqlx::query_as("pragma quick_check(1)").fetch_one(&mut *db).await?;
+    // Für eine beschädigte Seite liefert SQLCipher seit 4.20 Nullen und meldet den Fehler erst beim nächsten Lesen von
+    // der Platte. War es die letzte Seite, stünde oben „ok“. Deshalb Zwischenspeicher leeren und noch einmal lesen.
+    db.execute("pragma shrink_memory").await?;
+    db.fetch_one("select count(*) from sqlite_master").await?;
     Ok(result == "ok")
 }
 
@@ -92,7 +122,7 @@ async fn copy_encrypted(source: &Path, old: Option<&Secret>, target: &Path, new:
         .await?;
     db.execute("select sqlcipher_export('ziel')").await?;
     let (version,): (i64,) = sqlx::query_as("pragma main.user_version").fetch_one(&mut db).await?;
-    db.execute(format!("pragma ziel.user_version = {version}").as_str()).await?;
+    db.execute(AssertSqlSafe(format!("pragma ziel.user_version = {version}"))).await?;
     db.execute("detach database ziel").await?;
     db.close().await?;
 
@@ -376,5 +406,91 @@ pub mod tests {
         fs::write(&database, b"kaputt").unwrap();
         copy_consistent(&database, &secret, &copy).await.unwrap();
         assert_eq!(fs::read(&copy).unwrap(), b"kaputt");
+    }
+
+    /// `testdata/klarwert-0.2.3.db` ist eine Sicherung im WAL-Modus, geschrieben mit SQLCipher 4.5.7 (SQLite 3.45.3)
+    /// aus Klarwert 0.2.3. Sie enthält nur erfundene Zeilen, der Code gehört zu keinem Gerät. Lässt sie sich nach einem
+    /// Wechsel der Bibliothek nicht mehr öffnen, kämen Nutzer nach dem Update nicht an ihre Daten.
+    #[tokio::test]
+    async fn oeffnet_und_uebernimmt_daten_aus_0_2_3() {
+        let secret = Secret::from_code("070W-3GE1-R70W-3GE1-R70W-3GE1-R7Q1").unwrap();
+        let folder = TestFolder::new();
+        let (database, backup) = (folder.path().join(DATABASE), folder.path().join("klarwert-2026-12-27T10-00-00-000Z.db"));
+        for path in [&database, &backup] {
+            fs::write(path, include_bytes!("../testdata/klarwert-0.2.3.db")).unwrap();
+        }
+        let old = vec![("Gehalt".to_string(),), ("Miete".to_string(),), ("Strom".to_string(),)];
+        assert!(opens(&database, &secret).await);
+        check(&database, &secret).await.unwrap();
+        assert_eq!(texts(&database, &secret).await, old);
+
+        // Weiterschreiben, sichern und eine alte Sicherung zurückholen.
+        let mut db = connect(&database, Some(&secret)).await.unwrap();
+        db.execute("insert into buchungen (text) values ('Neu')").await.unwrap();
+        db.close().await.unwrap();
+        let copy = folder.path().join("kopie.db");
+        copy_consistent(&database, &secret, &copy).await.unwrap();
+        assert_eq!(texts(&copy, &secret).await.len(), 4);
+        let staged = stage(&backup, &database, &secret, None).await.unwrap().unwrap();
+        replace(&staged, &database).unwrap();
+        assert_eq!(texts(&database, &secret).await, old);
+    }
+
+    /// Ohne diese Fassung gilt der Fehler aus https://sqlite.org/wal.html („WAL-reset bug“) wieder.
+    #[tokio::test]
+    async fn sqlite_ist_neu_genug() {
+        let folder = TestFolder::new();
+        let path = folder.path().join(DATABASE);
+        let secret = Secret::random().unwrap();
+        encrypted_database(&path, &secret, "x").await;
+        let mut db = connect(&path, Some(&secret)).await.unwrap();
+        let (sqlite,): (String,) = sqlx::query_as("select sqlite_version()").fetch_one(&mut db).await.unwrap();
+        let (cipher,): (String,) = sqlx::query_as("pragma cipher_version").fetch_one(&mut db).await.unwrap();
+        println!("SQLite {sqlite}, SQLCipher {cipher}");
+        let parts: Vec<u32> = sqlite.split('.').map(|part| part.parse().unwrap()).collect();
+        // Erst ab 3.51.3 ist der Fehler behoben, durch den gleichzeitige Verbindungen die Datei beschädigen konnten.
+        assert!(parts >= vec![3, 51, 3], "{sqlite}");
+        assert!(!cipher.is_empty());
+    }
+
+    /// Ein einzelnes gekipptes Bit weit hinten in der Datei fällt beim bloßen Öffnen nicht auf.
+    #[tokio::test]
+    async fn erkennt_beschaedigte_dateien_ohne_sie_zu_veraendern() {
+        let folder = TestFolder::new();
+        let path = folder.path().join("kopie mit leerzeichen & umlaut ü.db");
+        let secret = Secret::random().unwrap();
+        encrypted_database(&path, &secret, &"viel Text ".repeat(5_000)).await;
+        let good = fs::read(&path).unwrap();
+
+        assert!(is_readable(&path, &secret).await);
+        assert!(is_intact(&path, &secret).await);
+        assert!(!is_readable(&path, &Secret::random().unwrap()).await);
+        assert_eq!(fs::read(&path).unwrap(), good);
+
+        // Auf jeder Seite, denn auf welcher der Schaden liegt, entscheidet, wann SQLCipher ihn meldet.
+        const PAGE: usize = 4096;
+        assert!(good.len() / PAGE > 10);
+        for page in 0..good.len() / PAGE {
+            let mut damaged = good.clone();
+            damaged[page * PAGE + 2_000] ^= 1;
+            fs::write(&path, &damaged).unwrap();
+            // Beim bloßen Öffnen fällt nur ein Schaden auf der ersten Seite auf.
+            assert_eq!(opens(&path, &secret).await, page > 0, "Seite {page}");
+            assert!(!is_readable(&path, &secret).await, "Seite {page}");
+            assert_eq!(fs::read(&path).unwrap(), damaged);
+
+            // Ebenso bei der laufenden Datenbank und vor dem Zurückholen.
+            let other = TestFolder::new();
+            let database = other.path().join(DATABASE);
+            assert!(stage(&path, &database, &secret, None).await.is_err() || page == 0, "Seite {page}");
+            assert!(!other.path().join("klarwert.db.sicherung").exists());
+            fs::write(&database, &damaged).unwrap();
+            assert!(!is_intact(&database, &secret).await, "Seite {page}");
+        }
+
+        fs::write(&path, &good[..good.len() / 2]).unwrap();
+        assert!(!is_readable(&path, &secret).await);
+        assert!(!is_readable(&folder.path().join("fehlt.db"), &secret).await);
+        assert_eq!(fs::read_dir(folder.path()).unwrap().count(), 1);
     }
 }

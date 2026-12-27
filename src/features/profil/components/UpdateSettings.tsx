@@ -11,7 +11,7 @@ import { getSetting } from "@/db/repositories/settings";
 import { applyCommunityData, loadCommunityData, type CommunityData } from "@/lib/communityRules";
 import { errorText } from "@/lib/errors";
 import { showErrorToast } from "@/lib/errorToast";
-import { findUpdate, installUpdate, setUpdateSearch } from "@/lib/updater";
+import { findUpdate, installUpdate, openChangelog, setUpdateSearch } from "@/lib/updater";
 
 /** Neue Versionen der App und der gemeinsamen Händlerliste. Installiert wird erst nach einem Klick. */
 export function UpdateSettings() {
@@ -75,9 +75,14 @@ export function UpdateSettings() {
       </SettingsRow>
       <SettingsRow label={t("updateChecker.app", { version: version ?? "" })} hint={newVersion ? t("updateChecker.versionAvailable", { version: newVersion }) : t("updateChecker.appHint")}>
         {newVersion ? (
-          <Button disabled={installing} onClick={() => void install(newVersion)}>
-            {t(installing ? "updateChecker.installing" : "app:update.install")}
-          </Button>
+          <>
+            <Button variant="ghost" onClick={() => void openChangelog()}>
+              {t("app:update.notes")}
+            </Button>
+            <Button disabled={installing} onClick={() => void install(newVersion)}>
+              {t(installing ? "updateChecker.installing" : "app:update.install")}
+            </Button>
+          </>
         ) : (
           <Button variant="outline" disabled={checking !== null} onClick={() => void checkApp()}>
             {t(checking === "app" ? "updateChecker.checking" : "updateChecker.checkButton")}

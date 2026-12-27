@@ -1,5 +1,5 @@
 {
-  "title": "Kategorien & Regeln",
+  "title": "Kategorien",
   "categories": {
     "title": "Kategorien",
     "add": "Kategorie anlegen",
@@ -27,6 +27,9 @@
     "expense": "Ausgaben",
     "income": "Einnahmen",
     "unused": "Ohne Buchungen in diesem Jahr",
+    "more": "{{count}} weitere zeigen",
+    "subcategories": "{{count}} Unterkategorien zeigen",
+    "less": "Weniger zeigen",
     "inYear": "Im Jahr {{year}}",
     "allBookings": "Alle Buchungen",
     "hide": "Ausblenden",
@@ -163,10 +166,10 @@
       "info": "Enthält (unscharf, „fuzzy“): Der Name kommt irgendwo vor, auch mit kleinen Tippfehlern. „rewe“ findet „REWE Markt 0815 Köln“. Das passt fast immer.\n\nGenau (exakt): Der Text muss genau so lauten. Gut für alltägliche Wörter wie „Otto“.\n\nMuster (Regex): für Geübte. „^db (vertrieb|fernverkehr)“ findet beide Firmen der Bahn."
     },
     "updateCheck": {
-      "desc": "Lädt die kuratierte Händler-Datei aus dem Community-Repo und zeigt vor der Übernahme genau, was sich ändert.",
-      "loadError": "Konnte die Community-Datei nicht laden: {{error}}",
+      "desc": "Holt die gemeinsame Händlerliste und zeigt vor dem Übernehmen genau, was sich ändert.",
+      "loadError": "Die Händlerliste ließ sich nicht laden: {{error}}",
       "summary": "{{newCount}} neu / {{changedCount}} geändert / {{deprecatedCount}} zurückgezogen (Stand {{version}})",
-      "upToDate": "Deine Händler-Datenbank ist aktuell.",
+      "upToDate": "Deine Händlerliste ist aktuell.",
       "localModified": "eigene Anpassung – wird nicht überschrieben",
       "statusNew": "neu",
       "statusChanged": "geändert",
@@ -216,7 +219,7 @@
     "openKnown": "Bearbeiten",
     "scopeUsed": "Bei dir",
     "unknownTitle": "Noch ohne Händler",
-    "unknownHint": "Diese Empfänger kommen öfter vor. Einmal anlegen, dann ordnet Klarwert sie immer ein.",
+    "unknownHint": "Diese Empfänger kommen öfter vor. Wähl einmal die Kategorie, dann ordnet Klarwert sie immer ein.",
     "noResults": "Nichts gefunden. Mit „+ Händler“ legst du ihn an.",
     "duplicates": {
       "title": "Doppelte Händler",
@@ -240,7 +243,10 @@
       "placeholder": "Empfänger, Verwendungszweck oder Betrag",
       "none": "Keine Buchung gefunden.",
       "onlyProvider": "Bei dieser Buchung steht nur „{{name}}“, nicht der Laden. Wähle eine andere."
-    }
+    },
+    "unknownEdit": "Name und Schreibweisen anpassen",
+    "unknownCategory": "Kategorie für {{name}}",
+    "assigned": "{{name}} gehört jetzt zu „{{category}}“."
   },
   "sparzwecke": {
     "title": "Sparzwecke",

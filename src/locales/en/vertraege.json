@@ -106,5 +106,15 @@
     "linked_one": "One transaction belongs to it",
     "linked_other": "{{count}} transactions belong to it",
     "remove": "Do not link transactions"
+  },
+  "confirm": {
+    "found_one": "One new contract found. Is it right?",
+    "found_other": "{{count}} new contracts found. Are they right?",
+    "all": "Confirm all",
+    "one": "Confirm",
+    "label": "Confirm {{name}}",
+    "done_one": "Contract confirmed",
+    "done_other": "{{count}} contracts confirmed",
+    "undo": "Undo"
   }
 }

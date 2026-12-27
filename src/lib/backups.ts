@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { withoutWrites } from "@/db/client";
 import { getSetting } from "@/db/repositories/settings";
 import { timestampToIsoDate } from "@/lib/dates";
 
@@ -23,8 +24,15 @@ export interface BackupFolders {
   available: boolean;
 }
 
-/** `copied`: ob die zweite Kopie im gewählten Ordner angekommen ist. `null` ohne einen solchen Ordner. */
-export const createAutoBackup = () => invoke<{ path: string; copied: boolean | null }>("create_backup");
+export interface CreatedBackup {
+  path: string;
+  /** Der native Teil hat die fertige Datei noch einmal ganz gelesen. `false`: Die Datenbank selbst ist beschädigt. */
+  verified: boolean;
+  /** Ob die zweite Kopie im gewählten Ordner angekommen und lesbar ist. `null` ohne einen solchen Ordner. */
+  copied: boolean | null;
+}
+
+export const createAutoBackup = () => withoutWrites(() => invoke<CreatedBackup>("create_backup"));
 
 /** Neueste zuerst */
 export const listAutoBackups = () => invoke<AutoBackup[]>("list_backups");
@@ -40,7 +48,7 @@ export const pickBackup = () => invoke<AutoBackup | null>("pick_backup");
  * `keepCode`: Auf einem neuen Gerät gilt dieser Code danach weiter.
  */
 export const restoreAutoBackup = (path: string, code: string | null, keepCode: boolean) =>
-  invoke<"restored" | "other_key">("restore_backup", { path, code, keepCode });
+  withoutWrites(() => invoke<"restored" | "other_key">("restore_backup", { path, code, keepCode }));
 
 export const getBackupFolders = () => invoke<BackupFolders>("backup_folders");
 
@@ -72,11 +80,11 @@ export function isBackupDue(newest: string | undefined, interval: "daily" | "wee
   return !last || now.getTime() - last.getTime() >= INTERVAL_DAYS[interval] * DAY_MS;
 }
 
-export async function createBackupIfDue(now = new Date()): Promise<boolean> {
+/** `null`: Es war noch keine fällig. */
+export async function createBackupIfDue(now = new Date()): Promise<CreatedBackup | null> {
   const interval = await getSetting("auto_backup");
-  if (interval === "off") return false;
+  if (interval === "off") return null;
   const [newest] = await listAutoBackups();
-  if (!isBackupDue(newest?.name, interval, now)) return false;
-  await createAutoBackup();
-  return true;
+  if (!isBackupDue(newest?.name, interval, now)) return null;
+  return createAutoBackup();
 }

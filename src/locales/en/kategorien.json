@@ -1,5 +1,5 @@
 {
-  "title": "Categories & Rules",
+  "title": "Categories",
   "categories": {
     "title": "Categories",
     "add": "Add category",
@@ -27,6 +27,9 @@
     "expense": "Expenses",
     "income": "Income",
     "unused": "Without transactions this year",
+    "more": "Show {{count}} more",
+    "subcategories": "Show {{count}} subcategories",
+    "less": "Show less",
     "inYear": "In {{year}}",
     "allBookings": "All transactions",
     "hide": "Hide",
@@ -163,10 +166,10 @@
       "info": "Contains (fuzzy): the name appears somewhere, even with small typos. “rewe” finds “REWE Markt 0815 Köln”. This fits almost always.\n\nExact: the text must be exactly the same. Good for everyday words such as “Otto”.\n\nPattern (regex): for experts. “^db (vertrieb|fernverkehr)” finds both railway companies."
     },
     "updateCheck": {
-      "desc": "Loads the curated merchant file from the community repo and shows exactly what changes before applying.",
-      "loadError": "Could not load community file: {{error}}",
+      "desc": "Gets the shared merchant list and shows exactly what will change before you apply it.",
+      "loadError": "The merchant list could not be loaded: {{error}}",
       "summary": "{{newCount}} new / {{changedCount}} changed / {{deprecatedCount}} deprecated (as of {{version}})",
-      "upToDate": "Your merchant database is up to date.",
+      "upToDate": "Your merchant list is up to date.",
       "localModified": "own modification – will not be overwritten",
       "statusNew": "new",
       "statusChanged": "changed",
@@ -216,7 +219,7 @@
     "openKnown": "Edit",
     "scopeUsed": "In use",
     "unknownTitle": "Not recognised yet",
-    "unknownHint": "These payees show up often. Add them once and Klarwert always categorises them.",
+    "unknownHint": "These payees show up often. Choose the category once and Klarwert always categorises them.",
     "noResults": "Nothing found. Use “+ Merchant” to add it.",
     "duplicates": {
       "title": "Duplicate merchants",
@@ -240,7 +243,10 @@
       "placeholder": "Payee, purpose or amount",
       "none": "No transaction found.",
       "onlyProvider": "This transaction only says “{{name}}”, not the shop. Choose another one."
-    }
+    },
+    "unknownEdit": "Change name and spellings",
+    "unknownCategory": "Category for {{name}}",
+    "assigned": "{{name}} now belongs to “{{category}}”."
   },
   "sparzwecke": {
     "title": "Savings goals",

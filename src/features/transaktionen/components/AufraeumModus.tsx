@@ -16,6 +16,7 @@ import { showErrorToast } from "@/lib/errorToast";
 import { useTranslation } from "react-i18next";
 import { canLearnFrom, learnCategory } from "@/lib/learnCategory";
 import { isPaymentProvider, realCounterparty, shownPayee } from "@/lib/merchant-match";
+import { reevaluateAllRuleBasedTransactions } from "@/lib/pipeline";
 import { normalizeString } from "@/lib/stringNormalization";
 
 interface AufraeumModusProps {
@@ -65,10 +66,9 @@ export function AufraeumModus({ open, dateFrom, dateTo, assetId, personId, onOpe
       personId,
       dateFrom,
       dateTo,
-      quickUnkategorisiert: true,
+      uncategorized: "only",
       sortBy: "booking_date",
       sortDir: "desc",
-      limit: 500,
     }).then((rows) => {
       setItems(rows);
       
@@ -188,8 +188,12 @@ export function AufraeumModus({ open, dateFrom, dateTo, assetId, personId, onOpe
   }
 
   function handleClose() {
-    onDone();
     onOpenChange(false);
+    onDone();
+    // Aufgeräumt wird im gewählten Zeitraum. Die neuen Regeln sollen auch für alle anderen Buchungen gelten.
+    if (rulesCreatedCount > 0) {
+      void reevaluateAllRuleBasedTransactions().then(onDone, (e: unknown) => showErrorToast(`${t("app:errors.unknownError")}: ${String(e)}`));
+    }
   }
 
   const recentCategories = (categories ?? []).filter((c) => recentCategoryIds.includes(c.id));

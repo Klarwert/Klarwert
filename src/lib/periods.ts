@@ -23,11 +23,18 @@ function getDateFnsLocale() {
 
 export type PeriodType = "week" | "month" | "quarter" | "year";
 
-export interface PeriodRange {
+/** Von Tag zu Tag, beide eingeschlossen */
+export interface DateRange {
   from: string;
   to: string;
+}
+
+export interface PeriodRange extends DateRange {
   label: string;
 }
+
+/** Wer Anfang und Ende vertauscht, meint trotzdem die Tage dazwischen. */
+export const orderedRange = ({ from, to }: DateRange): DateRange => (from <= to ? { from, to } : { from: to, to: from });
 
 function iso(d: Date): string {
   return format(d, "yyyy-MM-dd");

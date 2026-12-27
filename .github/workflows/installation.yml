@@ -1,12 +1,17 @@
 name: Installation prüfen
 
-# Installiert das veröffentlichte Release so, wie es Menschen tun: Datei laden, installieren, starten, entfernen.
-# Dazu der Umstieg von 0.1.2, der letzten Version ohne Verschlüsselung. Die Bildschirmfotos hängen am Lauf unter „Artifacts“.
-# Startet nach jedem Release von selbst und auf Knopfdruck.
+# Installiert Klarwert so, wie es Menschen tun: Datei laden, installieren, starten, entfernen. Dazu der Umstieg von 0.1.2, der
+# letzten Version ohne Verschlüsselung. Die Bildschirmfotos hängen am Lauf unter „Artifacts“.
+# Vor jedem Release prüft das die eben unterschriebenen Pakete, auf Knopfdruck das neueste veröffentlichte Release.
 
 on:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      artifact:
+        description: Name des Artefakts mit den Paketen aus demselben Lauf. Ohne Angabe zählt das neueste Release.
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -19,12 +24,23 @@ jobs:
   dateien:
     runs-on: ubuntu-latest
     steps:
+      - if: inputs.artifact != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ${{ inputs.artifact }}
+          path: neu
       - name: Dateien laden und Prüfsummen vergleichen
+        env:
+          ARTIFACT: ${{ inputs.artifact }}
         run: |
-          neu=$(gh release view --json tagName --jq .tagName)
           alt=v0.1.2
-          echo "Neu: $neu, Umstieg von: $alt" | tee -a "$GITHUB_STEP_SUMMARY"
-          for version in "neu=$neu" "alt=$alt"; do
+          versionen=("alt=$alt")
+          if [ -z "$ARTIFACT" ]; then
+            neu=$(gh release view --json tagName --jq .tagName)
+            versionen+=("neu=$neu")
+          fi
+          echo "Neu: ${neu:-Pakete aus diesem Lauf}, Umstieg von: $alt" | tee -a "$GITHUB_STEP_SUMMARY"
+          for version in "${versionen[@]}"; do
             ordner=${version%%=*} tag=${version#*=}
             gh release download "$tag" --dir "$ordner" --pattern '*.deb' --pattern '*.rpm' --pattern '*.AppImage' --pattern '*-setup.exe' --pattern '*.msi'
             gh api "repos/$GH_REPO/releases/tags/$tag" --jq '.assets[] | select(.digest != null) | "\(.digest | ltrimstr("sha256:"))  \(.name)"' > "$ordner/summen"

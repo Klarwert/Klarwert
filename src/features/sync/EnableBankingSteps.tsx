@@ -1,21 +1,25 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { ExternalLink, FileKey, Loader2 } from "lucide-react";
+import { CircleCheck, ExternalLink, FileKey, Loader2 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { listBankConnections } from "@/db/repositories/bankConnections";
 import type { PendingConnection } from "@/lib/sync/connect";
-import { closeBankLogin, openBankLogin } from "@/lib/sync/native";
+import { closeBankLogin, openBankLogin, openBankPage, pickKeyFile, trashKeyFile } from "@/lib/sync/native";
 import {
   appIdFromFileName,
   confirmsInApp,
+  consentDays,
   EnableBankingClient,
   ENABLE_BANKING_PRIVACY_URL,
   ENABLE_BANKING_REDIRECT_URL,
   ENABLE_BANKING_SIGNUP_URL,
   ENABLE_BANKING_TERMS_URL,
+  readLoginCode,
   type EnableBankingBank,
 } from "@/lib/sync/providers/enableBanking";
 import { SyncError, toSyncError } from "@/lib/sync/types";
@@ -108,17 +112,23 @@ function LinkBank({ bank }: { bank: string | null }) {
 /** Einmalige Einrichtung. Klarwert hat keinen Server, deshalb legt jeder seinen eigenen kostenlosen Zugang an. */
 function Setup({ bankName, onReady }: { bankName: string | null; onReady: (redirectUrl: string) => void }) {
   const { t } = useTranslation("sync");
-  const fileInput = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<{ name: string; pem: string } | null>(null);
   const [appId, setAppId] = useState("");
+  /** Rücksprungadresse, sobald der Zugang geprüft und gespeichert ist */
+  const [saved, setSaved] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<SyncError | null>(null);
 
-  async function handleFile(selected: File | undefined) {
-    if (!selected) return;
+  async function chooseFile() {
     setError(null);
-    setFile({ name: selected.name, pem: await selected.text() });
-    setAppId(appIdFromFileName(selected.name) ?? "");
+    try {
+      const chosen = await pickKeyFile();
+      if (!chosen) return;
+      setFile(chosen);
+      setAppId(appIdFromFileName(chosen.name) ?? "");
+    } catch (e) {
+      setError(toSyncError(e));
+    }
   }
 
   async function check() {
@@ -131,7 +141,7 @@ function Setup({ bankName, onReady }: { bankName: string | null; onReady: (redir
       if (!application.active) throw new SyncError("app_inactive");
       const redirectUrl = application.redirect_urls.find((url) => url.startsWith("https://")) ?? ENABLE_BANKING_REDIRECT_URL;
       await saveEnableBanking({ ...candidate, redirectUrl });
-      onReady(redirectUrl);
+      setSaved(redirectUrl);
     } catch (e) {
       setError(toSyncError(e));
     } finally {
@@ -139,6 +149,7 @@ function Setup({ bankName, onReady }: { bankName: string | null; onReady: (redir
     }
   }
 
+  if (file && saved) return <DiscardKeyFile name={file.name} onDone={() => onReady(saved)} />;
   return (
     <div className="space-y-5">
       <p className="text-sm text-subtle">{t("enableBanking.setup.intro")}</p>
@@ -168,15 +179,7 @@ function Setup({ bankName, onReady }: { bankName: string | null; onReady: (redir
           <LinkBank bank={bankName} />
         </Step>
         <Step number={4} title={t("enableBanking.setup.keyFile")}>
-          <input
-            ref={fileInput}
-            type="file"
-            accept=".pem"
-            className="hidden"
-            data-testid="pem-file"
-            onChange={(e) => void handleFile(e.target.files?.[0])}
-          />
-          <Button type="button" variant="outline" size="sm" onClick={() => fileInput.current?.click()}>
+          <Button type="button" variant="outline" size="sm" onClick={() => void chooseFile()}>
             <FileKey />
             {file ? file.name : t("enableBanking.setup.chooseFile")}
           </Button>
@@ -193,6 +196,41 @@ function Setup({ bankName, onReady }: { bankName: string | null; onReady: (redir
       <Button className="w-full" disabled={!file || !appId.trim() || checking} onClick={() => void check()}>
         {checking && <Loader2 className="animate-spin" />}
         {t("enableBanking.setup.check")}
+      </Button>
+    </div>
+  );
+}
+
+/** Nach dem Einrichten liegt der Schlüssel noch lesbar unter „Downloads“. Weggeworfen wird er nur auf Wunsch. */
+function DiscardKeyFile({ name, onDone }: { name: string; onDone: () => void }) {
+  const { t } = useTranslation("sync");
+  const [busy, setBusy] = useState(false);
+
+  async function discard() {
+    setBusy(true);
+    try {
+      await trashKeyFile();
+      toast.success(t("enableBanking.keyFile.done"));
+    } catch (e) {
+      toast.error(t("enableBanking.keyFile.failed", { name }), { description: toSyncError(e).technicalDetail, duration: Infinity, closeButton: true });
+    }
+    onDone();
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="flex gap-3" role="status">
+        <CircleCheck className="size-5 shrink-0 text-positive" aria-hidden="true" />
+        <div className="min-w-0 space-y-1 text-sm">
+          <p className="font-medium text-ink">{t("enableBanking.keyFile.title")}</p>
+          <p className="break-words text-subtle">{t("enableBanking.keyFile.text", { name })}</p>
+        </div>
+      </div>
+      <Button className="w-full" disabled={busy} onClick={() => void discard()}>
+        {t("enableBanking.keyFile.trash")}
+      </Button>
+      <Button variant="ghost" className="w-full" disabled={busy} onClick={onDone}>
+        {t("enableBanking.keyFile.keep")}
       </Button>
     </div>
   );
@@ -235,8 +273,10 @@ function BankLogin({ redirectUrl, bankName, renewing = false, initiallyUnlocked,
   const [unlocked, setUnlocked] = useState(initiallyUnlocked);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<SyncError | null>(null);
-  /** Anmeldung im normalen Browser: der Nutzer fügt die Adresse ein, auf der er am Ende landet. */
+  /** Die Anmeldung läuft im Browser: Der Nutzer fügt die Adresse ein, auf der er am Ende landet. */
   const [browserLogin, setBrowserLogin] = useState<{ state: string } | null>(null);
+  /** Gewünschte Dauer der Freigabe in Tagen, ohne Wahl gilt die längste */
+  const [days, setDays] = useState<number | undefined>(undefined);
   const [redirected, setRedirected] = useState("");
 
   /** Zählt jede Anmeldung und jeden Abbruch. Was zu einer älteren Nummer gehört, darf nichts mehr öffnen oder melden. */
@@ -307,9 +347,32 @@ function BankLogin({ redirectUrl, bankName, renewing = false, initiallyUnlocked,
     }
   }
 
+  const loginInBrowser = (selected: EnableBankingBank) =>
+    attempt(async (isCurrent) => {
+      setBrowserLogin(null);
+      const { url, state } = await new EnableBankingClient().startLogin(selected, redirectUrl, days);
+      if (!isCurrent()) return;
+      setRedirected("");
+      setBrowserLogin({ state });
+      await openBankPage(url);
+    });
+
+  /** Der eingefügten Adresse fehlt noch etwas, oder sie gehört zu einer anderen Anmeldung? Dann wartet Klarwert auf „Weiter“. */
+  function handlePaste(text: string, state: string, selected: EnableBankingBank) {
+    setRedirected(text);
+    try {
+      readLoginCode(text, state);
+    } catch {
+      return;
+    }
+    void attempt((isCurrent) => finish(text, state, selected, isCurrent));
+  }
+
+  /** Ersatzweg, falls die Anmeldung im Browser nicht klappt */
   const loginInWindow = (selected: EnableBankingBank) =>
     attempt(async (isCurrent) => {
-      const { url, state, authorizationId } = await new EnableBankingClient().startLogin(selected, redirectUrl);
+      setBrowserLogin(null);
+      const { url, state, authorizationId } = await new EnableBankingClient().startLogin(selected, redirectUrl, days);
       if (!isCurrent()) return;
       const redirect = await openBankLogin(url, redirectUrl, t("enableBanking.login.windowTitle", { bank: selected.name })).catch((e) => {
         const failure = toSyncError(e);
@@ -320,15 +383,6 @@ function BankLogin({ redirectUrl, bankName, renewing = false, initiallyUnlocked,
       if (!isCurrent()) return;
       if (!redirect) throw new SyncError("login_cancelled");
       await finish(redirect, state, selected, isCurrent);
-    });
-
-  const loginInBrowser = (selected: EnableBankingBank) =>
-    attempt(async (isCurrent) => {
-      const { url, state } = await new EnableBankingClient().startLogin(selected, redirectUrl);
-      if (!isCurrent()) return;
-      setRedirected("");
-      setBrowserLogin({ state });
-      await openUrl(url);
     });
 
   if (!banks) {
@@ -378,7 +432,16 @@ function BankLogin({ redirectUrl, bankName, renewing = false, initiallyUnlocked,
   const loginHint = LOGIN_HINTS[bankKey(bank.name) as keyof typeof LOGIN_HINTS];
   const hint = loginHint && <p className="rounded-control bg-fill px-3 py-2 text-sm text-ink">{t(loginHint)}</p>;
   const otherBank = (
-    <button type="button" className="text-subtle underline" disabled={busy} onClick={() => setBank(null)}>
+    <button
+      type="button"
+      className="text-subtle underline"
+      disabled={busy}
+      onClick={() => {
+        setBrowserLogin(null);
+        setDays(undefined);
+        setBank(null);
+      }}
+    >
       {t("enableBanking.login.otherBank")}
     </button>
   );
@@ -418,6 +481,7 @@ function BankLogin({ redirectUrl, bankName, renewing = false, initiallyUnlocked,
         <>
           <p className="text-sm text-ink">{t(renewing ? "enableBanking.login.renewText" : "enableBanking.login.why")}</p>
           <p className="text-sm text-subtle">{t(inApp ? "enableBanking.login.descriptionInApp" : "enableBanking.login.description", { bank: bank.name })}</p>
+          <p className="text-sm text-subtle">{t("enableBanking.login.address")}</p>
         </>
       )}
       {hint}
@@ -433,7 +497,7 @@ function BankLogin({ redirectUrl, bankName, renewing = false, initiallyUnlocked,
           <WaitingHelp inApp={inApp} />
           <div className="space-y-1.5">
             <Label htmlFor="eb-redirect">{t("enableBanking.login.pasteLabel")}</Label>
-            <Input id="eb-redirect" value={redirected} onChange={(e) => setRedirected(e.target.value)} className="font-mono text-xs" />
+            <Input id="eb-redirect" value={redirected} disabled={busy} onChange={(e) => handlePaste(e.target.value, browserLogin.state, bank)} className="font-mono text-xs" />
             <p className="text-xs text-subtle">{t("enableBanking.login.pasteHint")}</p>
           </div>
           <Button type="submit" className="w-full" disabled={busy || !redirected.trim()}>
@@ -455,18 +519,56 @@ function BankLogin({ redirectUrl, bankName, renewing = false, initiallyUnlocked,
           </div>
         </>
       ) : (
-        <Button className="w-full" onClick={() => void loginInWindow(bank)}>
-          {t("enableBanking.login.start", { bank: bank.name })}
-        </Button>
+        <>
+          <ConsentLength options={consentDays(bank)} value={days} onChange={setDays} />
+          <Button className="w-full" onClick={() => void loginInBrowser(bank)}>
+            <ExternalLink />
+            {t("enableBanking.login.start", { bank: bank.name })}
+          </Button>
+        </>
       )}
       {!busy && (
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
-          <button type="button" className="text-subtle underline" onClick={() => (browserLogin ? setBrowserLogin(null) : void loginInBrowser(bank))}>
-            {t(browserLogin ? "enableBanking.login.useWindow" : "enableBanking.login.useBrowser")}
-          </button>
+          {browserLogin && (
+            <button type="button" className="text-subtle underline" onClick={() => void loginInBrowser(bank)}>
+              {t("enableBanking.login.reopen")}
+            </button>
+          )}
+          {(browserLogin || error) && (
+            <button type="button" className="text-subtle underline" onClick={() => void loginInWindow(bank)}>
+              {t("enableBanking.login.useWindow")}
+            </button>
+          )}
           {!renewing && otherBank}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Wer Klarwert nur kurz ausprobiert, gibt den Zugriff auch nur kurz frei. */
+function ConsentLength({ options, value, onChange }: { options: number[]; value: number | undefined; onChange: (days: number) => void }) {
+  const { t } = useTranslation("sync");
+  if (options.length < 2) return null;
+  const [longest] = options;
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <div>
+        <Label htmlFor="eb-days">{t("enableBanking.login.validity.label")}</Label>
+        <p className="mt-0.5 text-xs text-subtle">{t("enableBanking.login.validity.hint")}</p>
+      </div>
+      <Select value={String(value ?? longest)} onValueChange={(days) => onChange(Number(days))}>
+        <SelectTrigger id="eb-days" className="w-[190px] shrink-0">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((days) => (
+            <SelectItem key={days} value={String(days)}>
+              {t(days === longest ? "enableBanking.login.validity.max" : "enableBanking.login.validity.days", { count: days })}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
     </div>
   );
 }

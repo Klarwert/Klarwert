@@ -1,9 +1,11 @@
 import type Database from "@tauri-apps/plugin-sql";
-import { documentDir, join } from "@tauri-apps/api/path";
+import { join } from "@tauri-apps/api/path";
+import { open } from "@tauri-apps/plugin-dialog";
 import { mkdir, writeTextFile } from "@tauri-apps/plugin-fs";
 import { z } from "zod";
 import { getDb, runInTransaction } from "@/db/client";
 import { seedTemplateCategories } from "@/db/repositories/categories";
+import { withoutFormula } from "@/lib/csv";
 import { ValidationError } from "@/lib/errors";
 
 /**
@@ -180,16 +182,23 @@ type Row = Record<string, string | number | null>;
 function toCsv(rows: Row[]): string {
   const headers = Object.keys(rows[0]);
   const cell = (value: string | number | null) => {
-    const text = value === null ? "" : String(value);
+    const text = value === null ? "" : typeof value === "string" ? withoutFormula(value) : String(value);
     return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   };
   return [headers.join(","), ...rows.map((row) => headers.map((h) => cell(row[h])).join(","))].join("\n");
 }
 
-/** Schreibt jede Tabelle als CSV-Datei und liefert den Ordner. */
-export async function exportCsvBackup(): Promise<string> {
+/**
+ * Schreibt jede Tabelle als CSV-Datei in einen neuen Ordner und liefert ihn. `null`: abgebrochen.
+ *
+ * Den Ort wählt der Nutzer: Die Dateien sind lesbar, und „Dokumente“ gleichen viele Systeme mit einer Cloud ab.
+ */
+export async function exportCsvBackup(): Promise<string | null> {
+  // `recursive`, sonst dürfte Klarwert im neuen Unterordner nichts anlegen.
+  const chosen = await open({ directory: true, recursive: true });
+  if (!chosen) return null;
   const db = await getDb();
-  const dir = await join(await documentDir(), "Klarwert", `Export-CSV-${timestamp()}`);
+  const dir = await join(chosen, `Klarwert-Tabellen-${timestamp()}`);
   await mkdir(dir, { recursive: true });
   for (const table of BACKUP_TABLES) {
     const rows = await db.select<Row[]>(`select * from ${table}`);

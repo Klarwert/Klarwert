@@ -17,11 +17,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { exportBackupJson, exportCsvBackup, importBackupJson, readBackup } from "@/db/repositories/backup";
 import { getSetting, setSetting } from "@/db/repositories/settings";
 import { AutoBackupsDialog } from "@/features/schutz/AutoBackupsDialog";
-import { MIN_PASSWORD_LENGTH, decryptBackup, encryptBackup, isEncryptedBackup } from "@/lib/backupCrypto";
+import { decryptBackup, encryptBackup, isEncryptedBackup } from "@/lib/backupCrypto";
 import { backupTime, chooseBackupFolder, createAutoBackup, forgetBackupFolder, getBackupFolders, listAutoBackups } from "@/lib/backups";
 import { formatDate, timestampToIsoDate, todayIso } from "@/lib/dates";
 import { errorText } from "@/lib/errors";
 import { showErrorToast } from "@/lib/errorToast";
+import { MIN_PASSWORD_LENGTH, passwordProblem } from "@/lib/passwords";
 import { useSettingsStore } from "@/stores/settingsStore";
 
 const INTERVALS = ["daily", "weekly", "off"] as const;
@@ -75,13 +76,14 @@ function AutoBackupRows() {
   const [busy, setBusy] = useState(false);
   const newest = backups?.[0] && backupTime(backups[0].name);
 
-  const reload = () => Promise.all([["auto-backups"], ["backup-folders"]].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+  const reload = () => Promise.all([["auto-backups"], ["backup-folders"], ["security-report"]].map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 
   async function backUp() {
     setBusy(true);
     await attempt(async () => {
-      const { copied } = await createAutoBackup();
-      if (copied === false) showErrorToast(t("backup.copyFailed"));
+      const { verified, copied } = await createAutoBackup();
+      if (!verified) showErrorToast(t("backup.damaged"));
+      else if (copied === false) showErrorToast(t("backup.copyFailed"));
       else toast.success(t("backup.done"));
       await reload();
     });
@@ -202,7 +204,15 @@ function FileBackupRows() {
         </Button>
       </SettingsRow>
       <SettingsRow label={t("data.exportCsv")} hint={t("backup.csvHint")}>
-        <Button variant="outline" onClick={() => void attempt(async () => toast.success(t("data.exportCsvSuccess", { path: await exportCsvBackup() })))}>
+        <Button
+          variant="outline"
+          onClick={() =>
+            void attempt(async () => {
+              const path = await exportCsvBackup();
+              if (path) toast.success(t("data.exportCsvSuccess", { path }));
+            })
+          }
+        >
           {t("backup.saveFile")}
         </Button>
       </SettingsRow>
@@ -242,12 +252,12 @@ function FileBackupRows() {
 
 /** Beim Sichern ist das Passwort freiwillig, beim Öffnen einer geschützten Datei nötig. */
 function PasswordDialog({ mode, onClose, onSubmit }: { mode: "new" | "open"; onClose: () => void; onSubmit: (password: string) => Promise<void> }) {
-  const { t } = useTranslation(["profil", "app"]);
+  const { t } = useTranslation(["profil", "schutz", "app"]);
   const [password, setPassword] = useState("");
   const [repeated, setRepeated] = useState("");
   const [busy, setBusy] = useState(false);
-  const problem =
-    mode === "open" || password === "" ? null : password.length < MIN_PASSWORD_LENGTH ? t("data.passwordShort", { count: MIN_PASSWORD_LENGTH }) : password !== repeated ? t("data.passwordDiffers") : null;
+  // Ohne Wiederholung lässt sich nicht speichern, deshalb zählt auch das leere Feld als verschieden.
+  const problem = mode === "open" || password === "" ? null : (passwordProblem(password, repeated) ?? (repeated === "" ? "differs" : null));
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -276,7 +286,7 @@ function PasswordDialog({ mode, onClose, onSubmit }: { mode: "new" | "open"; onC
             <div className="space-y-1.5">
               <Label htmlFor="backup-password-repeat">{t("data.passwordRepeat")}</Label>
               <Input id="backup-password-repeat" type="password" autoComplete="new-password" value={repeated} onChange={(e) => setRepeated(e.target.value)} />
-              <p className="text-xs text-subtle">{problem ?? t("data.passwordWarning")}</p>
+              <p className="text-xs text-subtle">{problem ? t(`schutz:lock.${problem}`, { count: MIN_PASSWORD_LENGTH }) : t("data.passwordWarning")}</p>
             </div>
           )}
           <DialogFooter>

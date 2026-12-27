@@ -1,3 +1,4 @@
+import type Database from "@tauri-apps/plugin-sql";
 import { getDb, runInTransaction } from "@/db/client";
 import type { Contract } from "@/db/types";
 import { createRule } from "@/db/repositories/rules";
@@ -44,16 +45,37 @@ export async function listCancelDeadlines(today: string, until: string): Promise
   );
 }
 
-export async function updateContractStatus(id: number, status: Contract["status"]): Promise<void> {
-  const db = await getDb();
-  if (status === "confirmed") {
-    await db.execute(
-      "update contracts set status = $1, previous_amount_cents = null where id = $2",
-      [status, id],
-    );
-  } else {
-    await db.execute("update contracts set status = $1 where id = $2", [status, id]);
-  }
+type OpenStatus = Extract<Contract["status"], "detected" | "price_changed">;
+
+/** Ein bestätigter Vertrag und die Regel, die dabei entstand. Reicht, um das Bestätigen zurückzunehmen. */
+export interface ConfirmedContract {
+  id: number;
+  ruleId: number | null;
+}
+
+/**
+ * Bestätigt Verträge zusammen, aber nur, solange sie noch im angezeigten Zustand `seen` sind. Hat ein Import
+ * inzwischen einen neuen Preis gebracht, bleibt der Vertrag offen und wird einzeln entschieden.
+ */
+export async function confirmContracts(ids: number[], seen: OpenStatus): Promise<ConfirmedContract[]> {
+  return runInTransaction(async (tx) => {
+    const confirmed: ConfirmedContract[] = [];
+    for (const id of ids) {
+      const { rowsAffected } = await tx.execute("update contracts set status = 'confirmed' where id = $1 and status = $2 and is_deleted = 0", [id, seen]);
+      if (rowsAffected > 0) confirmed.push({ id, ruleId: await generateRuleForContract(id, tx) });
+    }
+    return confirmed;
+  });
+}
+
+/** Nimmt `confirmContracts` zurück, samt der Regeln, die dabei entstanden sind. */
+export async function undoConfirmContracts(confirmed: ConfirmedContract[], seen: OpenStatus): Promise<void> {
+  await runInTransaction(async (tx) => {
+    for (const { id, ruleId } of confirmed) {
+      await tx.execute("update contracts set status = $1 where id = $2 and status = 'confirmed'", [seen, id]);
+      if (ruleId !== null) await tx.execute("update rules set is_deleted = 1 where id = $1", [ruleId]);
+    }
+  });
 }
 
 export async function updateContract(
@@ -85,19 +107,20 @@ export async function updateContract(
   }
 }
 
-export async function generateRuleForContract(contractId: number): Promise<void> {
-  const db = await getDb();
+/** Legt die Regel zu einem Vertrag an, falls es noch keine gibt. Gibt die neue Regel zurück. */
+export async function generateRuleForContract(contractId: number, outer?: Database): Promise<number | null> {
+  const db = outer ?? (await getDb());
   const existingRule = await db.select<{ id: number }[]>(
     "select id from rules where source_contract_id = $1 and is_deleted = 0",
     [contractId],
   );
-  if (existingRule.length > 0) return;
+  if (existingRule.length > 0) return null;
 
   const rows = await db.select<Pick<Contract, "name" | "category_id" | "current_amount_cents" | "amount_tolerance_percent">[]>(
     "select name, category_id, current_amount_cents, amount_tolerance_percent from contracts where id = $1",
     [contractId]
   );
-  if (rows.length === 0) return;
+  if (rows.length === 0) return null;
 
   const contract = rows[0];
   
@@ -118,7 +141,7 @@ export async function generateRuleForContract(contractId: number): Promise<void>
   const viaProvider = isPaymentProvider(latest.counterparty);
   const { merchantName, extractedFrom } = extractMerchantFromPaymentProvider(latest);
 
-  await createRule(
+  return createRule(
     [
       { field: "counterparty", operator: "contains", value: latest.counterparty },
       ...(viaProvider && merchantName && extractedFrom === "purpose" ? [{ field: "purpose" as const, operator: "contains" as const, value: merchantName }] : []),
@@ -126,7 +149,8 @@ export async function generateRuleForContract(contractId: number): Promise<void>
     ],
     { category_id: contract.category_id, mark_as_saving: false, mark_as_transfer: false, sparzweck_id: null, tag_id: null },
     "vertrag",
-    contractId
+    contractId,
+    outer,
   );
 }
 

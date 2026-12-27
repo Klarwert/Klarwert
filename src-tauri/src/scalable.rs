@@ -3,6 +3,7 @@
 //! Das Programm kann auch handeln. Klarwert kennt deshalb nur die fünf festen Lesebefehle unten;
 //! die Oberfläche kann weder andere Befehle noch eigene Parameter übergeben.
 
+use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -10,10 +11,14 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
+use tauri::AppHandle;
 
 use crate::ensure_main_window;
+use crate::protection::config_folder;
 
 const TIMEOUT: Duration = Duration::from_secs(60);
+/// Eine Seite mit 100 Buchungen braucht einen Bruchteil davon.
+const MAX_OUTPUT: u64 = 20 * 1024 * 1024;
 
 #[derive(Debug, Serialize)]
 pub struct CliOutput {
@@ -31,7 +36,7 @@ fn binary_names() -> &'static [&'static str] {
     }
 }
 
-fn find_binary() -> Option<PathBuf> {
+pub fn find_binary() -> Option<PathBuf> {
     // Aus dem Dock gestartete Programme kennen den PATH des Terminals nicht.
     let mut dirs: Vec<PathBuf> = ["/opt/homebrew/bin", "/usr/local/bin"]
         .iter()
@@ -47,6 +52,42 @@ fn find_binary() -> Option<PathBuf> {
         .filter(|dir| dir.is_absolute())
         .flat_map(|dir| binary_names().iter().map(move |name| dir.join(name)))
         .find(|candidate| candidate.is_file())
+}
+
+/// Merkt sich, welches Programm der Nutzer bestätigt hat. `sc` ist ein kurzer Name, so könnte auch etwas anderes heißen.
+const APPROVED_FILE: &str = "scalable-programm.txt";
+
+fn is_approved(config: &Path, binary: &Path) -> bool {
+    fs::read_to_string(config.join(APPROVED_FILE)).is_ok_and(|text| Path::new(text.trim_end_matches('\n')) == binary)
+}
+
+fn approve(config: &Path, binary: &Path) -> Result<(), String> {
+    let text = binary.to_str().ok_or("Der Pfad enthält Zeichen, die Klarwert nicht lesen kann.")?;
+    fs::write(config.join(APPROVED_FILE), text).map_err(|e| e.to_string())
+}
+
+#[derive(Serialize)]
+pub struct Program {
+    path: PathBuf,
+    approved: bool,
+}
+
+/// Das Programm, das Klarwert aufrufen würde. `None`: nicht installiert.
+#[tauri::command(async)]
+pub fn scalable_program(app: AppHandle, webview: tauri::Webview) -> Result<Option<Program>, String> {
+    ensure_main_window(&webview)?;
+    let config = config_folder(&app)?;
+    Ok(find_binary().map(|path| Program { approved: is_approved(&config, &path), path }))
+}
+
+/// Die Oberfläche nennt den Pfad, den der Nutzer gesehen hat. Gilt inzwischen ein anderer, muss sie neu fragen.
+#[tauri::command(async)]
+pub fn scalable_approve(app: AppHandle, webview: tauri::Webview, path: PathBuf) -> Result<(), String> {
+    ensure_main_window(&webview)?;
+    if find_binary().as_ref() != Some(&path) {
+        return Err("program_unconfirmed: Das Programm hat sich inzwischen geändert".to_string());
+    }
+    approve(&config_folder(&app)?, &path)
 }
 
 fn is_cursor(value: &str) -> bool {
@@ -85,13 +126,14 @@ fn build_args(
     Ok(args)
 }
 
-fn read_in_background<R: Read + Send + 'static>(source: Option<R>) -> thread::JoinHandle<String> {
+/// `None`, wenn das Programm mehr ausgibt, als eine echte Antwort je braucht.
+fn read_in_background<R: Read + Send + 'static>(source: Option<R>) -> thread::JoinHandle<Option<String>> {
     thread::spawn(move || {
         let mut bytes = Vec::new();
-        if let Some(mut reader) = source {
-            let _ = reader.read_to_end(&mut bytes);
+        if let Some(reader) = source {
+            let _ = reader.take(MAX_OUTPUT + 1).read_to_end(&mut bytes);
         }
-        String::from_utf8_lossy(&bytes).into_owned()
+        (bytes.len() as u64 <= MAX_OUTPUT).then(|| String::from_utf8_lossy(&bytes).into_owned())
     })
 }
 
@@ -125,16 +167,16 @@ fn run(binary: &Path, args: &[String]) -> Result<CliOutput, String> {
         thread::sleep(Duration::from_millis(50));
     };
 
-    Ok(CliOutput {
-        exit_code: status.code().unwrap_or(-1),
-        stdout: stdout.join().unwrap_or_default(),
-        stderr: stderr.join().unwrap_or_default(),
-    })
+    let text = |output: thread::JoinHandle<Option<String>>| {
+        output.join().unwrap_or_default().ok_or_else(|| "Das Scalable-Programm hat unerwartet viel ausgegeben".to_string())
+    };
+    Ok(CliOutput { exit_code: status.code().unwrap_or(-1), stdout: text(stdout)?, stderr: text(stderr)? })
 }
 
 /// `None`, wenn das Programm nicht installiert ist.
 #[tauri::command]
 pub async fn scalable_cli(
+    app: AppHandle,
     webview: tauri::Webview,
     command: String,
     cursor: Option<String>,
@@ -145,6 +187,9 @@ pub async fn scalable_cli(
     let Some(binary) = find_binary() else {
         return Ok(None);
     };
+    if !is_approved(&config_folder(&app)?, &binary) {
+        return Err(format!("program_unconfirmed: {}", binary.display()));
+    }
     tauri::async_runtime::spawn_blocking(move || run(&binary, &args))
         .await
         .map_err(|e| e.to_string())?
@@ -154,6 +199,17 @@ pub async fn scalable_cli(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_folder::TestFolder;
+
+    #[test]
+    fn ein_anderes_programm_braucht_eine_neue_bestaetigung() {
+        let folder = TestFolder::new();
+        let (own, other) = (Path::new("/opt/homebrew/bin/sc"), Path::new("/Users/test/.local/bin/sc"));
+        assert!(!is_approved(folder.path(), own));
+        approve(folder.path(), own).unwrap();
+        assert!(is_approved(folder.path(), own));
+        assert!(!is_approved(folder.path(), other));
+    }
 
     #[test]
     fn kennt_nur_lesebefehle() {
@@ -169,5 +225,12 @@ mod tests {
             vec!["broker", "transactions", "--page-size=100", "--cursor=abc==", "--json"]
         );
         assert!(build_args("transactions", Some("x --confirm"), None).is_err());
+    }
+
+    #[test]
+    fn eine_endlose_ausgabe_fuellt_den_speicher_nicht() {
+        let read = |length: u64| read_in_background(Some(std::io::repeat(b'x').take(length))).join().unwrap();
+        assert_eq!(read(MAX_OUTPUT).map(|text| text.len() as u64), Some(MAX_OUTPUT));
+        assert_eq!(read(u64::MAX), None);
     }
 }

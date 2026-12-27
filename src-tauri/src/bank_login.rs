@@ -1,12 +1,14 @@
-//! Eigenes Fenster für die Anmeldung bei der Bank.
+//! Anmeldung bei der Bank: im Browser des Nutzers oder ersatzweise in einem eigenen Fenster.
 //!
-//! Das Fenster ist privat (keine gespeicherten Cookies) und hat keinen Zugriff auf Klarwert-Befehle.
+//! Der Browser ist der übliche Weg. Er zeigt die Adresse der Seite, und der Passwortmanager des Nutzers hilft dort beim Erkennen
+//! falscher Seiten. Das Fenster ist privat (keine gespeicherten Cookies) und hat keinen Zugriff auf Klarwert-Befehle.
 //! Seine Zugangsdaten tippt der Nutzer auf der Seite von Enable Banking oder der Bank ein, Klarwert liest
 //! am Ende nur die Rücksprungadresse mit dem einmaligen Code.
 
 use std::time::Duration;
 
 use tauri::{AppHandle, LogicalPosition, LogicalSize, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
+use tauri_plugin_opener::OpenerExt;
 
 use crate::ensure_main_window;
 
@@ -19,6 +21,27 @@ const BESIDE_DIALOG: f64 = 276.0;
 /// Kommt die Freigabe in der Banking-App nicht an, wartet die Seite von Enable Banking ohne Ende und
 /// ohne Meldung. So lange braucht auch niemand, der erst sein Telefon sucht.
 const LIMIT: Duration = Duration::from_secs(600);
+
+/// Jede Anmeldung beginnt bei Enable Banking, erst von dort geht es zur Bank.
+fn starts_at_enable_banking(url: &Url) -> bool {
+    let host = url.host_str().unwrap_or_default();
+    url.scheme() == "https"
+        && url.port().is_none()
+        && url.username().is_empty()
+        && url.password().is_none()
+        && (host == "enablebanking.com" || host.ends_with(".enablebanking.com"))
+}
+
+/// Öffnet die Anmeldung im Browser. Andere Adressen darf die Oberfläche hier nicht unterschieben.
+#[tauri::command(async)]
+pub fn open_bank_page(app: AppHandle, webview: tauri::Webview, url: String) -> Result<(), String> {
+    ensure_main_window(&webview)?;
+    let start = Url::parse(&url).map_err(|e| format!("login_failed: {e}"))?;
+    if !starts_at_enable_banking(&start) {
+        return Err("login_failed: Die Anmeldung beginnt nicht bei Enable Banking".to_string());
+    }
+    app.opener().open_url(start, None::<&str>).map_err(|e| format!("login_failed: {e}"))
+}
 
 fn is_redirect(target: &Url, redirect: &Url) -> bool {
     target.scheme() == redirect.scheme()
@@ -113,6 +136,25 @@ pub fn close_bank_login(app: AppHandle, webview: tauri::Webview) -> Result<(), S
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn im_browser_oeffnet_sich_nur_enable_banking() {
+        let allowed = |url: &str| starts_at_enable_banking(&Url::parse(url).unwrap());
+        assert!(allowed("https://auth.enablebanking.com/ais/start?sessionid=1"));
+        assert!(allowed("https://tilisy.enablebanking.com/welcome"));
+        for url in [
+            "http://auth.enablebanking.com/ais/start",
+            "https://auth.enablebanking.com:8443/ais/start",
+            "https://enablebanking.com.example.org/",
+            "https://falschenablebanking.com/",
+            "https://example.org/auth.enablebanking.com",
+            "https://auth.enablebanking.com@example.org/",
+            "https://jemand@auth.enablebanking.com/",
+            "file:///etc/passwd",
+        ] {
+            assert!(!allowed(url), "{url}");
+        }
+    }
 
     #[test]
     fn erkennt_nur_die_eigene_ruecksprungadresse() {

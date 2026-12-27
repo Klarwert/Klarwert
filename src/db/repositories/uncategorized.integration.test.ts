@@ -19,7 +19,6 @@ describe("Unkategorisiert", () => {
     for (const [i, category] of [null, await getUnkategorisiertId(), food.id].entries()) {
       await db.execute("insert into transactions (asset_id, booking_date, counterparty, amount_cents, category_id, source, fingerprint) values ($1, '2026-12-01', 'X', -100, $2, 'import', $3)", [assetId, category, `f${i}`]);
     }
-    expect(await countTransactions({ quickUnkategorisiert: true })).toBe(2);
     expect(await countTransactions({ scope: { categoryIds: [null] } })).toBe(2);
     expect(await countTransactions({ uncategorized: "only" })).toBe(2);
     expect(await countTransactions({ uncategorized: "without" })).toBe(1);

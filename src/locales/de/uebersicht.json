@@ -45,7 +45,11 @@
     "current": "Aktueller Zeitraum",
     "prev": "Vorheriger Zeitraum",
     "next": "Nächster Zeitraum",
-    "today": "Heute"
+    "today": "Heute",
+    "chooseRange": "Eigenen Zeitraum wählen",
+    "clearRange": "Eigenen Zeitraum aufheben",
+    "from": "Von",
+    "to": "Bis"
   },
   "freshness": {
     "dataUntil": "Daten aktuell bis {{date}}",
@@ -100,8 +104,8 @@
     "uncategorized_other": "{{count}} Buchungen ohne Kategorie",
     "suggested": "Mögliche Umbuchungen",
     "allDone": "Alles erledigt. Du musst gerade nichts tun.",
-    "more_one": "Ein weiterer Hinweis in der Glocke oben",
-    "more_other": "{{count}} weitere Hinweise in der Glocke oben",
+    "more": "{{count}} weitere zeigen",
+    "less": "Weniger zeigen",
     "files_one": "Eine Datei wartet auf ihr Konto",
     "files_other": "{{count}} Dateien warten auf ihr Konto",
     "cancelContract": "{{name}} bis {{date}} kündigen?",

@@ -5,6 +5,7 @@ import i18n from "@/i18n";
 import { Button } from "@/components/ui/button";
 import { reportUrl } from "@/lib/contribute";
 import { showErrorToast } from "@/lib/errorToast";
+import { safeErrorText } from "@/lib/personalData";
 
 interface Props {
   children: ReactNode;
@@ -12,8 +13,14 @@ interface Props {
   overlay?: boolean;
 }
 
+/** Die Meldung landet öffentlich auf GitHub. Könnten Daten darin stehen, bleibt nur die Art des Fehlers. */
+function crashText(error: Error): string {
+  const text = safeErrorText(error);
+  return text === error.message ? text : `${text}\n\n${i18n.t("app:crash.withheld")}`;
+}
+
 /** Direkt in den Browser: Nach einem Absturz ist der Feedback-Dialog vielleicht selbst nicht mehr da. */
-const report = async (error: Error) => openUrl(reportUrl("bug", error.message, await getVersion()));
+const report = async (error: Error) => openUrl(reportUrl("bug", crashText(error), await getVersion()));
 
 /** Fängt Anzeigefehler ab, damit ein Fehler auf einer Seite nicht die ganze App leer lässt. */
 export class ErrorBoundary extends Component<Props, { error: Error | null }> {
