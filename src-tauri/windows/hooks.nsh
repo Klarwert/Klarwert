@@ -11,8 +11,16 @@
     ${GetParent} $R6 $R6
     ; Mit „_?=“ wartet ExecWait wirklich. Dafür löscht sich das Deinstallationsprogramm nicht selbst.
     ExecWait '$R7 /S _?=$R6'
-    Delete "$R6\uninstall.exe"
-    RMDir "$R6"
+    ; Windows hält ein eben beendetes Programm manchmal noch kurz fest, vor allem auf Geräten mit ARM. Darum bis zu 20 Sekunden lang.
+    ${For} $R5 1 40
+      Delete "$R6\klarwert.exe"
+      Delete "$R6\uninstall.exe"
+      RMDir "$R6"
+      ${IfNot} ${FileExists} "$R6\*.*"
+        ${Break}
+      ${EndIf}
+      Sleep 500
+    ${Next}
   ${EndIf}
   ; 0.1.x gab es auch als .msi. Windows legt sie unter einer Kennung in geschweiften Klammern ab.
   StrCpy $R8 0

@@ -129,7 +129,8 @@ Pruefe-Start "erster-start" $true
 Pruefe-Start "zweiter-start" $true
 if ($Alt) {
   $version = (Get-Item $programm).VersionInfo.ProductVersion
-  if ((Test-Path $programmMsi) -or (Test-Path (Split-Path $programmAlt))) { throw "Die alte Version ist neben der neuen noch installiert" }
+  $altes = @($programmMsi, (Split-Path $programmAlt)) | Where-Object { Test-Path $_ } | ForEach-Object { $_; (Get-ChildItem $_ -Recurse).FullName }
+  if ($altes) { throw "Die alte Version ist neben der neuen noch installiert: $($altes -join ', ')" }
   if ((Get-Item $datenbank).Length -lt 3000000) { throw "Die Daten der alten Version sind weg" }
   $reste = @($env:APPDATA, $env:LOCALAPPDATA, [Environment]::GetFolderPath("MyDocuments")) |
     ForEach-Object { Get-ChildItem $_ -ErrorAction SilentlyContinue | Where-Object Name -match "klarwert" }

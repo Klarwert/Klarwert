@@ -5,7 +5,7 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionssc
 
 ## [Unveröffentlicht]
 
-## [0.2.5] – 2026-12-27
+## [0.2.6] – 2026-12-28
 
 ### Geändert
 - **Neuer Name:** Die App heißt jetzt Thesarium. Nach dem Update ziehen Programm, Daten, Sicherungen und Schlüssel beim ersten Start von selbst um, auch der Ordner in „Dokumente“. Bankverbindungen und dein Wiederherstellungscode bleiben.

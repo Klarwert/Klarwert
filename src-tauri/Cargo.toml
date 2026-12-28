@@ -1,6 +1,6 @@
 [package]
 name = "thesarium"
-version = "0.2.5"
+version = "0.2.6"
 description = "Lokale Finanz-App ohne Cloud"
 authors = ["Thesarium"]
 edition = "2021"
