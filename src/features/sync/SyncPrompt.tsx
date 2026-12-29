@@ -43,6 +43,7 @@ function InputDialog({ prompt }: { prompt: InputPrompt }) {
   const [value, setValue] = useState("");
   const challenge = prompt.kind === "tan" ? prompt.challenge : null;
   const inApp = challenge?.type === "push" || challenge?.type === "bankApp";
+  const confirm = challenge?.confirm === true;
   const image = challenge?.type === "photo" || challenge?.type === "bankTan" ? challenge.challenge : null;
   const type = challenge?.type ?? "pin";
 
@@ -53,7 +54,7 @@ function InputDialog({ prompt }: { prompt: InputPrompt }) {
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
-            if (value.trim()) prompt.resolve(value.trim());
+            if (confirm || value.trim()) prompt.resolve(value.trim());
           }}
         >
           <DialogHeader>
@@ -63,7 +64,7 @@ function InputDialog({ prompt }: { prompt: InputPrompt }) {
 
           {image && <img src={`data:image/png;base64,${image}`} alt={t("prompt.photo.imageAlt")} className="mx-auto size-56 rounded-control bg-white p-2" />}
 
-          {inApp ? (
+          {confirm ? null : inApp ? (
             <div className="flex items-center justify-center gap-2 py-4 text-sm text-subtle" role="status">
               <Loader2 className="size-4 animate-spin" />
               {t("prompt.push.waiting")}
@@ -86,9 +87,9 @@ function InputDialog({ prompt }: { prompt: InputPrompt }) {
             <Button type="button" variant="ghost" onClick={() => prompt.resolve(null)}>
               {t("app:common.cancel")}
             </Button>
-            {!inApp && (
-              <Button type="submit" disabled={!value.trim()}>
-                {t("prompt.continue")}
+            {(!inApp || confirm) && (
+              <Button type="submit" disabled={!confirm && !value.trim()}>
+                {t(confirm ? "prompt.bankApp.confirm" : "prompt.continue")}
               </Button>
             )}
           </DialogFooter>

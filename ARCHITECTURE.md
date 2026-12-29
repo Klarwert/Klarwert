@@ -65,7 +65,9 @@ Anbieter (lib/sync/providers/*)  →  einheitliche Form (lib/sync/types.ts)
 ```
 
 - Dateien von Brokern liest `lib/import/readBrokerFiles.ts` und übergibt sie an dieselben Funktionen.
-- `lib/providers/guides.ts` enthält je Anbieter den Weg zur Export-Datei und ob ein automatischer Abruf möglich ist.
+- `lib/providers/guides.ts` enthält je Anbieter den Weg zur Export-Datei und welche Verbindungen es gibt. `lib/providers/ways.ts`
+  macht daraus die Wege zur Auswahl und die Empfehlung, `features/sync/WayCards.tsx` zeigt sie. Wechselt jemand den Weg, erkennt
+  `lib/sync/connect.ts` die Konten wieder und beendet danach den alten Zugang.
 - `lib/sync/engine.ts` steuert den Abruf, `lib/sync/schedule.ts` rechnet aus, wann er fällig ist, auch nach verpassten
   Zeiten. `features/sync/` enthält Einrichtung und Anzeige.
 - `lib/portfolio/` rechnet aus Depotbuchungen und Kursen Bestand, Rendite und Dividenden aus, ohne Datenbankzugriff.
@@ -89,7 +91,8 @@ Anbieter (lib/sync/providers/*)  →  einheitliche Form (lib/sync/types.ts)
   und schreibt den Namen in `transactions.real_payee`. Der Text der Bank bleibt unverändert, eigene Buchungen entstehen nicht.
 - `lib/merchantDuplicates.ts` führt Händler zusammen. Der mitgelieferte gewinnt. Dazugenommene Schreibweisen haben den Rang
   `OWN_ALIAS_PRIORITY` und überstehen deshalb jede neue Liste.
-- `npm run dev:web` startet die App im Browser. `scripts/dev-web.mjs` ersetzt dabei den nativen Teil.
+- `npm run dev:web` startet die App im Browser. `scripts/dev-web.mjs` ersetzt dabei den nativen Teil,
+  `scripts/dev-web-fints.mjs` spielt eine Bank mit FinTS.
 
 ---
 
@@ -126,6 +129,7 @@ Anbieter (lib/sync/providers/*)  →  einheitliche Form (lib/sync/types.ts)
 | 009 | Community-Daten aus getaggtem Release | Fehlerhafter Merge erreicht niemanden |
 | 010 | Konten automatisch aktualisieren | Offizielle Wege, nur lesen, kein Server |
 | 011 | Daten auf der Festplatte verschlüsseln | SQLCipher, Schlüssel im Schlüsselbund oder mit Passwort |
+| 012 | FinTS als direkter Weg zur Bank | Eigene Umsetzung, nur lesen, Registriernummer nie im Quelltext |
 
 ---
 
@@ -171,6 +175,7 @@ Der native Teil (`src-tauri/src/`) ist dafür so aufgeteilt:
 | `secret.rs` | Geheimnis, Wiederherstellungscode, Ableitung und Verpackung mit Passwort |
 | `database_file.rs` | erkennt lesbare Datenbanken, verschlüsselt sie, prüft und ersetzt Dateien |
 | `backups.rs` | Sicherungen anlegen, aufräumen, zurückholen |
+| `fints/` | Gespräch mit der Bank über FinTS, Aufteilung am Anfang von `fints/mod.rs` |
 | `umzug.rs` | holt die Daten aus der Zeit vor dem neuen Namen |
 | `removal.rs`, `instance.rs` | restloses Löschen, auch als `thesarium --delete-all-data` |
 
@@ -193,12 +198,12 @@ Ohne Zutun des Nutzers fragt Thesarium nichts ab. Jeder Zugriff ist einzeln einz
 | Scalable Capital | über das installierte Programm von Scalable | Bestand, Buchungen und Guthaben zurück | aus |
 | Kurse, Dividenden, Aktiensplits und Branche | Yahoo Finance oder Alpaca (nur Kurse) | Kennungen und Namen der Wertpapiere, keine Stückzahlen oder Beträge | aus |
 | Kurssymbol suchen, wenn Yahoo keins kennt | OpenFIGI | nur die ISIN oder WKN | aus, gehört zu „Kurse“ |
-| Bank direkt über FinTS | die Bank selbst | Anmeldung, dann Buchungen, Kontostand und Bestand zurück | noch nicht verfügbar ([ADR-012](docs/adr/012-fints.md)) |
+| Bank direkt über FinTS | die Bank selbst | Anmeldung mit PIN und Registriernummer von Thesarium, dann Buchungen, Kontostand und Bestand zurück | aus |
 | App-Updates | GitHub Releases | nichts über den Nutzer | aus, Thesarium fragt einmal danach |
 | Community-Daten | GitHub | nichts über den Nutzer | aus, sonst auf Klick |
 
 Bankschnittstellen und Kurse ruft der native Teil auf (`src-tauri/src/http.rs`). Er lässt nur die Adressen aus
-`src-tauri/src/http_rules.json` zu, die Oberfläche kann daran nichts ändern. Auch Schlüssel und Kennwörter setzt nur er ein
+`src-tauri/src/http_rules.json` zu, für FinTS nur die aus `src-tauri/src/fints/banks.json`. Die Oberfläche kann daran nichts ändern. Auch Schlüssel und Kennwörter setzt nur er ein
 (`auth.rs`), die Oberfläche kann sie hinterlegen, aber nicht auslesen. Begründung und verworfene Wege:
 [ADR-010](docs/adr/010-konten-synchronisierung.md). Jede Adresse einzeln, mit allen übertragenen Angaben:
 [Sicherheit im Detail](docs/sicherheit.md#verbindungen).

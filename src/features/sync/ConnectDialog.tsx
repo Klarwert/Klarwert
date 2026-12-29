@@ -1,15 +1,16 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { CircleCheck, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { saveConnection, suggestChoices, type AccountChoice, type PendingConnection } from "@/lib/sync/connect";
+import { getSyncedAssets } from "@/db/repositories/bankConnections";
+import { fintsBanksOf } from "@/lib/providers/ways";
+import { disconnectReplaced, saveConnection, suggestChoices, type AccountChoice, type PendingConnection } from "@/lib/sync/connect";
 import type { SyncResult } from "@/lib/sync/engine";
-import { listFintsBanks } from "@/lib/sync/providers/fints";
 import { needsPin } from "@/lib/sync/types";
 import type { ConnectTarget } from "@/stores/syncStore";
 import { AccountMapping } from "./AccountMapping";
+import { showApprovalNotice } from "./approvalNotice";
 import { ComdirectSteps } from "./ComdirectSteps";
 import { EnableBankingSteps } from "./EnableBankingSteps";
 import { ErrorNote } from "./ErrorNote";
@@ -17,8 +18,16 @@ import { FintsSteps } from "./FintsSteps";
 import { PasswordAdvice, usePasswordAdvice } from "./PasswordAdvice";
 import { ScalableSteps } from "./ScalableSteps";
 import { useSyncActions } from "./useSync";
+import { useFintsBanks } from "./WayCards";
 
-export function ConnectDialog({ target, onClose }: { target: ConnectTarget; onClose: () => void }) {
+interface Props {
+  target: ConnectTarget;
+  onClose: () => void;
+  /** Zurück zur Auswahl, falls es auf diesem Weg nicht klappt */
+  onOtherWay?: () => void;
+}
+
+export function ConnectDialog({ target, onClose, onOtherWay }: Props) {
   const { t } = useTranslation(["sync", "app"]);
   const { run, reload, showError } = useSyncActions();
   const [pending, setPending] = useState<PendingConnection | null>(null);
@@ -26,10 +35,8 @@ export function ConnectDialog({ target, onClose }: { target: ConnectTarget; onCl
   const [result, setResult] = useState<SyncResult | null>(null);
   const renewing = target.connectionId !== null;
 
-  const { data: fintsBanks } = useQuery({ queryKey: ["fints-banks"], queryFn: listFintsBanks, staleTime: Infinity });
-  const fintsBank = fintsBanks?.find((b) => b.name === target.bankName);
-  const [direct, setDirect] = useState(target.provider === "fints");
-  const provider = direct ? "fints" : target.provider;
+  const { data: fintsBanks } = useFintsBanks();
+  const { provider } = target;
 
   // Scalable speichert bei Thesarium keinen Zugang, da gibt es nichts zusätzlich zu schützen.
   const advice = usePasswordAdvice(!renewing && provider !== "scalable");
@@ -47,10 +54,16 @@ export function ConnectDialog({ target, onClose }: { target: ConnectTarget; onCl
   async function save(connected: PendingConnection, choices: Record<string, AccountChoice>, ownerIds: number[]) {
     setBusy(true);
     try {
+      const synced = await getSyncedAssets();
+      const before = Object.values(choices).flatMap((c) => (c.mode === "existing" ? (synced.get(c.assetId)?.id ?? []) : []));
       const id = await saveConnection(connected, choices, ownerIds, target.connectionId);
       // Sofort abrufen: Banken geben ältere Buchungen nur kurz nach der Anmeldung heraus.
-      const synced = await run(id, connected.client ? { client: connected.client } : null);
-      setResult(synced);
+      const first = await run(id, connected.client ? { client: connected.client } : null);
+      setResult(first);
+      if (first && !first.error) {
+        const stillGranted = await disconnectReplaced([...new Set(before)].filter((other) => other !== id));
+        if (stillGranted.length > 0) showApprovalNotice(stillGranted);
+      }
       await reload();
     } catch (e) {
       showError(e);
@@ -113,23 +126,24 @@ export function ConnectDialog({ target, onClose }: { target: ConnectTarget; onCl
         ) : advice.open === undefined ? null : advice.open ? (
           <PasswordAdvice onLater={advice.dismiss} />
         ) : provider === "fints" ? (
-          fintsBank && <FintsSteps bank={fintsBank} onConnected={(connected) => void handleConnected(connected)} />
+          fintsBanks && (
+            <FintsSteps
+              candidates={target.fints?.code ? fintsBanks.filter((b) => b.code === target.fints?.code) : fintsBanksOf({ fints: target.fints?.group }, fintsBanks)}
+              banks={fintsBanks}
+              onConnected={(connected) => void handleConnected(connected)}
+            />
+          )
         ) : provider === "enable_banking" ? (
-          <>
-            {fintsBank && !renewing && (
-              <div className="space-y-2.5 rounded-control border border-border p-3">
-                <p className="text-sm text-subtle">{t("fints.offer", { bank: fintsBank.name })}</p>
-                <Button variant="outline" size="sm" onClick={() => setDirect(true)}>
-                  {t("fints.choose")}
-                </Button>
-              </div>
-            )}
-            <EnableBankingSteps bankName={target.bankName} renewing={renewing} onConnected={(connected) => void handleConnected(connected)} />
-          </>
+          <EnableBankingSteps bankName={target.bankName} renewing={renewing} onConnected={(connected) => void handleConnected(connected)} />
         ) : provider === "comdirect" ? (
           <ComdirectSteps onConnected={(connected) => void handleConnected(connected)} />
         ) : (
           <ScalableSteps renewing={renewing} onConnected={(connected) => void handleConnected(connected)} />
+        )}
+        {onOtherWay && !pending && !result && (
+          <button type="button" className="mx-auto block text-sm text-brand hover:underline" onClick={onOtherWay}>
+            {t("ways.other")}
+          </button>
         )}
       </DialogContent>
     </Dialog>

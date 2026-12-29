@@ -81,10 +81,15 @@ Thesarium fragt dich einmal, ob es beim Start selbst danach suchen soll. Ändern
 
 | Bank | Was du brauchst |
 |---|---|
-| DKB, C24, viele andere | einmalig etwa zehn Minuten für einen eigenen, kostenlosen Zugang bei Enable Banking, dabei zwei Anmeldungen bei deiner Bank |
+| Sparkassen, Volksbanken, DKB, ING und viele andere, direkt (FinTS) | nur Anmeldename und PIN deines Online-Bankings. Die PIN gibst du bei jedem Abruf neu ein, meist kommt eine Freigabe in der App deiner Bank dazu |
+| DKB, C24, viele andere, von selbst | einmalig etwa zehn Minuten für einen eigenen, kostenlosen Zugang bei Enable Banking, dabei zwei Anmeldungen bei deiner Bank |
 | comdirect | den kostenlosen Zugang unter „Verwaltung“ → „Entwicklerzugang“ im Online-Banking, bei jedem Abruf eine TAN |
 | Scalable Capital | das kleine Programm von Scalable, Installation und Anmeldung zeigt dir Thesarium |
 | alle anderen, auch Trade Republic | eine Export-Datei. Wo du sie findest, zeigt dir Thesarium Schritt für Schritt |
+
+Gibt es mehrere Wege, steht oben der, den Thesarium empfiehlt. Die anderen siehst du direkt darunter. Was dir wichtig ist, stellst du bei
+den Verbindungen unter **Bevorzugter Weg** ein: möglichst von selbst, direkt beim Anbieter oder mit Dateien. Du kannst jederzeit wechseln.
+Verbinde die Bank einfach auf dem anderen Weg, deine Konten und Buchungen bleiben dieselben.
 
 Du möchtest nichts verbinden? Bei jeder Bank steht auch der Weg über eine Datei. Alle Auswertungen funktionieren genauso.
 
@@ -162,6 +167,12 @@ Meldung.** Mit `--keep-documents` bleiben Sicherungen und Exporte erhalten.
   neuen Rechner klickst du beim ersten Start auf „Ich habe schon eine Sicherung“.
 - **Die Bankverbindung ist abgelaufen:** Banken verlangen alle paar Monate eine neue Anmeldung. Klick oben auf das
   Aktualisieren-Symbol und dann auf „Erneuern“.
+- **„Diese Bank kennt Thesarium auf dem direkten Weg noch nicht“:** Banken übernehmen neue Programme nach und nach, das kann einige
+  Wochen dauern. Nimm bis dahin Enable Banking oder eine Datei.
+- **Die Bank nennt über FinTS keine Konten:** Manche Banken schalten es erst frei, wenn du es im Online-Banking erlaubst. Suche dort nach
+  „FinTS“ oder „HBCI“.
+- **Thesarium fragt nach zwei falschen PINs nicht mehr:** So sperrt deine Bank dich nicht aus. Melde dich einmal auf ihrer Website an,
+  danach geht es mit einem Klick weiter.
 - **Warum zweimal bei der Bank anmelden?** Mit der ersten Anmeldung zeigst du Enable Banking, dass die Konten dir gehören.
   Mit der zweiten erlaubst du Thesarium, sie abzurufen. Enable Banking verlangt beides, überspringen lässt sich keine davon.
   Danach genügt alle paar Monate eine Anmeldung.

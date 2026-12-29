@@ -1,0 +1,58 @@
+> HKIDN:2 HKVVB:3 HKSYN:3
+HIRMG:2:2+0010::Die Nachricht wurde entgegengenommen.+3060::Teilweise liegen Warnungen/Hinweise vor.'
+HIRMS:3:2:3+0020::Angemeldet.'
+HIRMS:4:2:4+0020::Informationen fehlerfrei entgegengenommen.+3050::BPD nicht mehr aktuell. Aktuelle Version folgt.+3920::Zugelassene Ein- und Zwei-Schritt-Verfahren für den Benutzer:900:901'
+HIRMS:5:2:5+0020::Die Synchronisierung der Kundensystem-ID war erfolgreich.'
+HIBPA:6:3:4+2+280:76030080+Consors+0+1:2+201:210:220:300:400+100'
+HISPAS:8:1:4+1+1+0+J:J:J'
+HIKAZS:9:7:4+1+1+0+90:J:N'
+HIKAZS:11:6:4+1+1+1+90:J:N'
+HIKAZS:14:5:4+1+1+90:J:N'
+HITANS:15:7:4+1+1+0+N:N:1:900:2:MS1.0.0:photoTAN::SecurePlus TAN Generator:9:1:TAN:999:J:1:N:0:0:N:J:00:0:J:1::::::901:2:MS2.0.0:Decoupled::Consorsbank/myPrivateBank App:::TAN:999:J:1:N:0:0:N:J:00:0:J:1:60:5:5:N:J'
+HIWPDS:20:6:4+1+1+0+J:J:J'
+HIWPDS:21:5:4+1+1+J:J:J'
+HISALS:28:5:4+1+1'
+HISALS:29:6:4+1+1+0'
+HIPINS:31:1:4+1+1+0+:::::HKSPA:N:HKKAZ:N:HKSAL:N:HKTAN:N:HKWPD:N'
+HISYN:32:4:5+663074PHTPY6PCYJ7PKKA7LBO0ED0T'
+
+> HKEND:1
+HIRMG:2:2+0100::Der Dialog wurde beendet.'
+HIRMS:3:2:3+0020::Abgemeldet.'
+
+> HKIDN:2 HKVVB:3 HKTAN:7
+HIRMG:2:2+0010::Die Nachricht wurde entgegengenommen.+3060::Teilweise liegen Warnungen/Hinweise vor.'
+HIRMS:3:2:3+0020::Angemeldet.+3076::Keine starke Authentifizierung erforderlich.'
+HIRMS:4:2:4+0020::Informationen fehlerfrei entgegengenommen.+3050::UPD nicht mehr aktuell. Aktuelle Version folgt.+3920::Zugelassene Ein- und Zwei-Schritt-Verfahren für den Benutzer:900:901'
+HITAN:13:7:5+4++noref+nochallenge'
+HIUPD:6:6:4+432426128::280:76030080+DE74760300800432426128+919511764524++EUR+x++x++HKKAZ:1+HKSPA:1+HKSAL:1'
+HIUPD:12:6:4+432426134::280:76030080++919511764524++EUR+x++x++HKWPD:1'
+
+> HKSAL:6
+HIRMG:2:2+9050::Nachricht teilweise fehlerhaft.'
+HIRMS:3:2:3+9075::Starke Authentifizierung erforderlich.'
+
+> HKSAL:6 HKTAN:7
+HIRMG:2:2+0010::Die Nachricht wurde entgegengenommen.+3060::Teilweise liegen Warnungen/Hinweise vor.'
+HIRMS:3:2:3+0020::Der Auftrag wurde ausgeführt.+3076::Keine starke Authentifizierung erforderlich.'
+HISAL:4:6:3+432426128::280:76030080+x+EUR+C:1,11:EUR:20261013++1,11:EUR+1,11:EUR'
+HITAN:5:7:4+4++noref+nochallenge'
+
+> HKKAZ:7
+HIRMG:2:2+9050::Nachricht teilweise fehlerhaft.'
+HIRMS:3:2:3+9075::Starke Authentifizierung erforderlich.'
+
+> HKKAZ:7 HKTAN:7
+HIRMG:2:2+0010::Die Nachricht wurde entgegengenommen.+3060::Teilweise liegen Warnungen/Hinweise vor.'
+HIRMS:3:2:3+0020::Der Auftrag wurde ausgeführt.+3076::Keine starke Authentifizierung erforderlich.'
+HIKAZ:4:7:3+@5@:20:x'
+HITAN:5:7:4+4++noref+nochallenge'
+
+> HKWPD:6
+HIRMG:2:2+0010::Die Nachricht wurde entgegengenommen.'
+HIRMS:3:2:3+0020::Der Auftrag wurde ausgeführt.'
+HIWPD:4:6:3+@9@:16R:GENL'
+
+> HKEND:1
+HIRMG:2:2+0100::Der Dialog wurde beendet.'
+HIRMS:3:2:3+0020::Abgemeldet.'

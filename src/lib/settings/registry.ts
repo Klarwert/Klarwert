@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isAccent, PALETTES, type Accent } from "@/lib/look";
+import { WAY_PREFERENCES } from "@/lib/providers/ways";
 import { SYNC_INTERVALS } from "@/lib/sync/schedule";
 
 export interface SettingDefinition<T> {
@@ -207,6 +208,12 @@ export const SETTINGS_REGISTRY = {
   },
 
   // Synchronisierung
+  /** Welcher Weg zu den Daten einer Bank oben steht, siehe lib/providers/ways.ts */
+  preferred_way: {
+    key: "preferred_way",
+    schema: z.enum(WAY_PREFERENCES),
+    default: "recommended",
+  },
   sync_interval: {
     key: "sync_interval",
     schema: z.enum(SYNC_INTERVALS),

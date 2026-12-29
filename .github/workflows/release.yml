@@ -39,11 +39,16 @@ jobs:
           fi
           echo "version=$version" >> "$GITHUB_OUTPUT"
       # Lieber hier abbrechen als mit einem Schlüssel unterschreiben, an den jeder Schritt käme.
-      - name: Check that the signing key is locked away
+      - name: Check that the signing key is locked away and FinTS is ready
         env:
           GH_TOKEN: ${{ github.token }}
           KEY_FOR_EVERYONE: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+          FINTS_READY: ${{ secrets.FINTS_PRODUCT_ID != '' }}
         run: |
+          if [ "$FINTS_READY" != true ]; then
+            echo "::error::Das Geheimnis FINTS_PRODUCT_ID fehlt, FinTS wäre in diesem Release verschwunden. Siehe docs/release.md."
+            exit 1
+          fi
           reviewers=$(gh api "repos/$GITHUB_REPOSITORY/environments/release" --jq '[.protection_rules[] | select(.type == "required_reviewers")] | length' 2>/dev/null) || reviewers=0
           if [ "$reviewers" = 0 ]; then
             echo "::error::Die Umgebung 'release' mit Freigabe von Hand fehlt, siehe docs/release.md."
@@ -54,7 +59,9 @@ jobs:
             exit 1
           fi
 
-  # Hier läuft fremder Code: npm-Pakete, Rust-Pakete, Vite. Deshalb darf dieser Job nur lesen und kennt kein Geheimnis.
+  # Hier läuft fremder Code: npm-Pakete, Rust-Pakete, Vite. Deshalb darf dieser Job nur lesen und kennt den Schlüssel für
+  # Updates nicht. Einzige Ausnahme ist die Registriernummer für FinTS, die ins Programm muss. Sie kommt erst dazu, wenn die
+  # Oberfläche fertig ist, und mit ihr allein kommt niemand an ein Konto (docs/adr/012-fints.md).
   build:
     needs: prepare
     strategy:
@@ -96,12 +103,29 @@ jobs:
         shell: bash
         run: npx tauri signer generate --ci --password wegwerf --write-keys "$RUNNER_TEMP/wegwerf.key" > /dev/null
 
+      - name: Build the frontend
+        run: npm run build
+
       # Ohne „shell: bash“: Unter Windows fände OpenSSL dort das Perl von Git, und dem fehlt ein Modul.
       - name: Build Tauri app
         env:
+          FINTS_PRODUCT_ID: ${{ secrets.FINTS_PRODUCT_ID }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ runner.temp }}/wegwerf.key
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: wegwerf
         run: npx tauri build --config src-tauri/tauri.release.conf.json ${{ matrix.args }}
+
+      # Die Deutsche Kreditwirtschaft erlaubt die Nummer im Programm nur, solange sie dort nicht offen steht.
+      - name: Check that the registration number is not readable
+        shell: bash
+        env:
+          FINTS_PRODUCT_ID: ${{ secrets.FINTS_PRODUCT_ID }}
+        run: |
+          programs=$(find src-tauri/target -type f -path '*/release/*' \( -name thesarium -o -name thesarium.exe \) -not -path '*/deps/*' -not -path '*/build/*')
+          [ -n "$programs" ] || { echo "::error::Kein Programm gefunden"; exit 1; }
+          if grep -laF -- "$FINTS_PRODUCT_ID" $programs; then
+            echo "::error::Die Registriernummer steht lesbar im Programm."
+            exit 1
+          fi
 
       - name: Collect the packages
         shell: bash

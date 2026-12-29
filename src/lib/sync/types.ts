@@ -11,6 +11,8 @@ export interface SyncAccount {
   iban: string | null;
   kind: "cash" | "depot";
   currency: string;
+  /** Die Bank nennt es ausdrücklich eine Kreditkarte. */
+  card?: boolean;
 }
 
 export interface SyncCashTransaction {
@@ -78,6 +80,8 @@ export interface TanChallenge {
   /** Bild als Base64-PNG, bei mobileTAN die Rufnummer */
   challenge: string | null;
   text?: string;
+  /** Die Bank erlaubt kein Nachfragen von selbst. Dann bestätigt der Nutzer, dass er freigegeben hat. */
+  confirm?: boolean;
 }
 
 /** Liefert die eingegebene TAN, null bei Abbruch. Bei einer Freigabe in der App nur Anzeige, das Ergebnis zählt nicht. */
@@ -121,6 +125,10 @@ export type SyncErrorCode =
   | "not_installed"
   | "program_unconfirmed"
   | "not_registered"
+  | "access_locked"
+  | "pin_stopped"
+  | "method_unsupported"
+  | "no_fints_accounts"
   | "unexpected";
 
 /** Fehler mit festem Code. Die Oberfläche übersetzt den Code in eine Erklärung samt nächstem Schritt. */

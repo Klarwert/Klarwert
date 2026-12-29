@@ -25,6 +25,10 @@ export interface Provider {
   aliases?: string;
   /** Automatischer Abruf möglich */
   connect?: { provider: SyncProviderId; bankName: string | null };
+  /** Direkt über FinTS erreichbar: das Kürzel aus `src-tauri/src/fints/banks.json`, `"any"` für alle Banken darin */
+  fints?: string;
+  /** Jemand hat FinTS mit einem echten Konto bei dieser Bank ausprobiert. Erst dann empfiehlt Thesarium es (`ways.ts`). */
+  fintsProven?: boolean;
   /** Der Aufbau der Datei ist nicht belegt, die Spaltenerkennung könnte nachfragen. */
   unproven?: boolean;
   popular?: boolean;
@@ -65,7 +69,7 @@ const EURO_ONLY: Text = ["Käufe in anderen Währungen als Euro lässt Thesarium
 export const PROVIDERS: Provider[] = [
   // Banken
   {
-    id: "dkb", name: "DKB", group: "bank", file: "account", popular: true, aliases: "Deutsche Kreditbank",
+    id: "dkb", name: "DKB", group: "bank", file: "account", fints: "dkb", popular: true, aliases: "Deutsche Kreditbank",
     connect: { provider: "enable_banking", bankName: "DKB" },
     steps: [LOGIN, ["Öffne das Konto und stelle über den Filter den Zeitraum ein.", "Open the account and set the period using the filter."], ["Klicke oben rechts auf „Exportieren“ und wähle CSV.", "Click “Exportieren” at the top right and choose CSV."]],
     note: ["Kreditkarten exportierst du einzeln.", "Export credit cards separately."],
@@ -77,44 +81,44 @@ export const PROVIDERS: Provider[] = [
     note: ["Mehrere Pockets in einer Datei teilt Thesarium auf einzelne Konten auf.", "If a file contains several pockets, Thesarium splits them into separate accounts."],
   },
   {
-    id: "comdirect", name: "comdirect", group: "bank", file: "account", popular: true,
+    id: "comdirect", name: "comdirect", group: "bank", file: "account", fints: "comdirect", popular: true,
     connect: { provider: "comdirect", bankName: null },
     steps: [LOGIN, ["Öffne „Konto & Karte“, dann „Umsätze“. Wähle den Zeitraum und klicke auf „Anzeigen“.", "Open “Konto & Karte”, then “Umsätze”. Choose the period and click “Anzeigen”."], ["Klicke ganz unten auf „Export als csv“.", "Click “Export als csv” at the bottom."]],
     note: ["Der Export reicht höchstens 540 Tage zurück.", "The export goes back 540 days at most."],
   },
   {
-    id: "sparkasse", name: "Sparkasse", group: "bank", file: "account", popular: true,
+    id: "sparkasse", name: "Sparkasse", group: "bank", file: "account", fints: "sparkasse", popular: true,
     steps: [LOGIN, ["Öffne die Umsätze des Kontos und stelle über „Filtern“ den Zeitraum ein.", "Open the account’s transactions and set the period using “Filtern”."], ["Klicke auf „Exportieren“ und wähle „Excel (CSV-CAMT)“, nicht MT940.", "Click “Exportieren” and choose “Excel (CSV-CAMT)”, not MT940."]],
     note: ["Wie weit die Umsätze zurückreichen, ist je Sparkasse verschieden. Für ältere kann eine TAN nötig sein.", "How far back the transactions go differs between Sparkassen. Older ones may need a TAN."],
   },
   {
-    id: "volksbank", name: "Volksbank / Raiffeisenbank", group: "bank", file: "account", popular: true, aliases: "VR Bank Genossenschaftsbank",
+    id: "volksbank", name: "Volksbank / Raiffeisenbank", group: "bank", file: "account", fints: "volksbank", popular: true, aliases: "VR Bank Genossenschaftsbank",
     steps: VOLKSBANK, note: ["Für mehr als 90 Tage brauchst du eine TAN.", "You need a TAN for more than 90 days."],
   },
   {
-    id: "ing", name: "ING", group: "bank", file: "account", popular: true, aliases: "ING-DiBa Diba",
+    id: "ing", name: "ING", group: "bank", file: "account", fints: "ing", popular: true, aliases: "ING-DiBa Diba",
     steps: [LOGIN, ["Öffne das Konto und stelle den Zeitraum ein.", "Open the account and set the period."], ["Klicke am Ende der Seite auf „Exportieren“.", "Click “Exportieren” at the bottom of the page."]],
     note: ["Es gibt die Umsätze der letzten 390 Tage.", "Transactions from the last 390 days are available."],
   },
   {
-    id: "commerzbank", name: "Commerzbank", group: "bank", file: "account",
+    id: "commerzbank", name: "Commerzbank", group: "bank", file: "account", fints: "commerzbank",
     steps: [LOGIN, ["Öffne das Konto und klicke rechts über den Umsätzen auf „PDF/CSV“.", "Open the account and click “PDF/CSV” above the transactions on the right."], ["Wähle „Umsätze exportieren“, den Zeitraum und das Format CSV.", "Choose “Umsätze exportieren”, the period and the CSV format."]],
     note: ["Es gibt die Umsätze der letzten 24 Monate.", "Transactions from the last 24 months are available."],
   },
-  { id: "deutsche-bank", name: "Deutsche Bank", group: "bank", file: "account", steps: DEUTSCHE_BANK },
-  { id: "postbank", name: "Postbank", group: "bank", file: "account", steps: DEUTSCHE_BANK },
-  { id: "norisbank", name: "norisbank", group: "bank", file: "account", steps: DEUTSCHE_BANK },
+  { id: "deutsche-bank", name: "Deutsche Bank", group: "bank", file: "account", fints: "deutsche-bank", steps: DEUTSCHE_BANK },
+  { id: "postbank", name: "Postbank", group: "bank", file: "account", fints: "postbank", steps: DEUTSCHE_BANK },
+  { id: "norisbank", name: "norisbank", group: "bank", file: "account", fints: "norisbank", steps: DEUTSCHE_BANK },
   {
     id: "n26", name: "N26", group: "bank", file: "account",
     steps: [["Melde dich im Browser unter app.n26.com an. Die App gibt nur PDF aus.", "Sign in at app.n26.com in your browser. The app only offers PDF."], ["Wähle das Konto oder den Space und öffne „Downloads“.", "Choose the account or space and open “Downloads”."], ["Stelle unter „Kontoaktivität“ den Zeitraum ein, wähle CSV und klicke auf „Herunterladen“.", "Under “Kontoaktivität”, set the period, choose CSV and click “Herunterladen”."]],
   },
   {
-    id: "consorsbank", name: "Consorsbank", group: "bank", file: "account", aliases: "Cortal Consors BNP Paribas",
+    id: "consorsbank", name: "Consorsbank", group: "bank", file: "account", fints: "consorsbank", aliases: "Cortal Consors BNP Paribas",
     steps: [LOGIN, ["Öffne beim Konto die „Umsätze“ und stelle den Zeitraum ein.", "Open “Umsätze” for the account and set the period."], ["Wähle unter der Liste das Format CSV und speichere die Datei.", "Choose the CSV format below the list and save the file."]],
   },
-  { id: "gls", name: "GLS Bank", group: "bank", file: "account", steps: VOLKSBANK, note: ["Für mehr als 90 Tage brauchst du eine TAN.", "You need a TAN for more than 90 days."] },
+  { id: "gls", name: "GLS Bank", group: "bank", file: "account", fints: "gls", steps: VOLKSBANK, note: ["Für mehr als 90 Tage brauchst du eine TAN.", "You need a TAN for more than 90 days."] },
   {
-    id: "targobank", name: "Targobank", group: "bank", file: "account", unproven: true,
+    id: "targobank", name: "Targobank", group: "bank", file: "account", fints: "targobank", unproven: true,
     steps: [LOGIN, ["Öffne „Konten“, dann „Übersicht“, und klicke auf „Download der Umsätze“.", "Open “Konten”, then “Übersicht”, and click “Download der Umsätze”."], ["Speichere die Excel-Datei.", "Save the Excel file."]],
   },
   {
@@ -133,14 +137,14 @@ export const PROVIDERS: Provider[] = [
     id: "wise", name: "Wise", group: "bank", file: "account", unproven: true, aliases: "TransferWise",
     steps: [["Klicke oben auf deine Initialen und öffne „Auszüge und Berichte“, dann „Kontoauszüge“.", "Click your initials at the top and open “Statements and reports”, then “Statements”."], ["Erstelle einen Auszug für Euro als CSV. Ein Auszug umfasst höchstens 365 Tage.", "Create a euro statement as CSV. One statement covers at most 365 days."]],
   },
-  { id: "hypovereinsbank", name: "HypoVereinsbank", group: "bank", file: "account", aliases: "HVB UniCredit", steps: SEARCH_EXPORT, note: PATH_UNKNOWN, unproven: true },
-  { id: "1822direkt", name: "1822direkt", group: "bank", file: "account", steps: SEARCH_EXPORT, note: PATH_UNKNOWN, unproven: true },
-  { id: "sparda", name: "Sparda-Bank", group: "bank", file: "account", steps: SEARCH_EXPORT, note: PATH_UNKNOWN },
-  { id: "psd", name: "PSD Bank", group: "bank", file: "account", steps: SEARCH_EXPORT, note: PATH_UNKNOWN, unproven: true },
+  { id: "hypovereinsbank", name: "HypoVereinsbank", group: "bank", file: "account", fints: "hypovereinsbank", aliases: "HVB UniCredit", steps: SEARCH_EXPORT, note: PATH_UNKNOWN, unproven: true },
+  { id: "1822direkt", name: "1822direkt", group: "bank", file: "account", fints: "1822direkt", steps: SEARCH_EXPORT, note: PATH_UNKNOWN, unproven: true },
+  { id: "sparda", name: "Sparda-Bank", group: "bank", file: "account", fints: "sparda", steps: SEARCH_EXPORT, note: PATH_UNKNOWN },
+  { id: "psd", name: "PSD Bank", group: "bank", file: "account", fints: "psd", steps: SEARCH_EXPORT, note: PATH_UNKNOWN, unproven: true },
   { id: "vivid", name: "Vivid", group: "bank", file: "account", steps: SEARCH_EXPORT, note: PATH_UNKNOWN },
   { id: "openbank", name: "Openbank (früher Santander)", group: "bank", file: "none", aliases: "Santander", steps: [PDF_ONLY] },
   { id: "bank-of-scotland", name: "Bank of Scotland", group: "bank", file: "none", steps: [PDF_ONLY] },
-  { id: "other-bank", name: "Andere Bank", group: "bank", file: "account", steps: SEARCH_EXPORT, aliases: "sonstige other" },
+  { id: "other-bank", name: "Andere Bank", group: "bank", file: "account", fints: "any", steps: SEARCH_EXPORT, aliases: "sonstige other" },
 
   // Karten und Bezahldienste
   {
@@ -172,7 +176,7 @@ export const PROVIDERS: Provider[] = [
     note: ["Laut Scalable gibt es den CSV-Export nur mit PRIME+. Der automatische Abruf geht auch ohne.", "According to Scalable, the CSV export needs PRIME+. The automatic connection works without it."],
   },
   {
-    id: "comdirect-depot", name: "comdirect Depot", group: "broker", file: "depot",
+    id: "comdirect-depot", name: "comdirect Depot", group: "broker", file: "depot", fints: "comdirect",
     connect: { provider: "comdirect", bankName: null },
     steps: [LOGIN, ["Öffne die „Umsätze“ und wähle statt des Kontos dein Depot und den Zeitraum, dann „Anzeigen“.", "Open “Umsätze” and choose your portfolio instead of the account, set the period, then “Anzeigen”."], ["Klicke ganz unten auf „Export als csv“.", "Click “Export als csv” at the bottom."]],
     note: ["Die Datei reicht höchstens 540 Tage zurück. Gebühren, Steuern und Dividenden fehlen darin.", "The file goes back 540 days at most and does not include fees, taxes or dividends."],
@@ -214,11 +218,11 @@ export const PROVIDERS: Provider[] = [
     id: "deka", name: "Deka-Depot", group: "broker", file: "depot", unproven: true, aliases: "DekaBank Sparkasse",
     steps: [["Melde dich im Browser im Deka-Depot an und öffne „Depotumsätze“.", "Sign in to the Deka portfolio in your browser and open “Depotumsätze”."], ["Klicke auf „Exportieren“ und wähle CSV.", "Click “Exportieren” and choose CSV."]],
   },
-  { id: "ing-depot", name: "ING Depot", group: "broker", file: "none", aliases: "ING-DiBa Diba", steps: [PDF_ONLY] },
-  { id: "dkb-depot", name: "DKB Depot", group: "broker", file: "none", steps: [PDF_ONLY] },
-  { id: "consorsbank-depot", name: "Consorsbank Depot", group: "broker", file: "none", steps: [PDF_ONLY] },
-  { id: "sparkasse-depot", name: "Sparkasse Depot / S Broker", group: "broker", file: "none", steps: [PDF_ONLY] },
-  { id: "volksbank-depot", name: "Volksbank Depot", group: "broker", file: "none", aliases: "Raiffeisenbank VR Bank", steps: [PDF_ONLY] },
+  { id: "ing-depot", name: "ING Depot", group: "broker", file: "none", fints: "ing", aliases: "ING-DiBa Diba", steps: [PDF_ONLY] },
+  { id: "dkb-depot", name: "DKB Depot", group: "broker", file: "none", fints: "dkb", steps: [PDF_ONLY] },
+  { id: "consorsbank-depot", name: "Consorsbank Depot", group: "broker", file: "none", fints: "consorsbank", steps: [PDF_ONLY] },
+  { id: "sparkasse-depot", name: "Sparkasse Depot / S Broker", group: "broker", file: "none", fints: "sparkasse", steps: [PDF_ONLY] },
+  { id: "volksbank-depot", name: "Volksbank Depot", group: "broker", file: "none", fints: "volksbank", aliases: "Raiffeisenbank VR Bank", steps: [PDF_ONLY] },
   { id: "postbank-depot", name: "Postbank Depot", group: "broker", file: "none", steps: [PDF_ONLY] },
   { id: "justtrade", name: "justTRADE", group: "broker", file: "none", steps: [PDF_ONLY] },
   { id: "baader", name: "Baader Bank", group: "broker", file: "none", steps: [PDF_ONLY] },

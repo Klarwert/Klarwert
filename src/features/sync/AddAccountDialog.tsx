@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AppWindow, Bitcoin, ChevronLeft, ChevronRight, CreditCard, Landmark, LineChart, Search, type LucideIcon } from "lucide-react";
 import { FileDrop } from "@/components/FileDrop";
@@ -9,11 +9,15 @@ import { ImportWizard } from "@/features/import/ImportWizard";
 import { useFileImport } from "@/features/import/useFileImport";
 import { useFeedbackStore } from "@/stores/feedbackStore";
 import { PROVIDERS, searchProviders, type Provider, type ProviderGroup, type Text } from "@/lib/providers/guides";
+import { cn } from "@/lib/utils";
 import type { ConnectTarget } from "@/stores/syncStore";
 import type { AssetCreatePrefill } from "@/stores/uiStore";
+import { fintsBanksOf } from "@/lib/providers/ways";
+import { showErrorToast } from "@/lib/errorToast";
 import { BrokerImportDialog } from "./BrokerImportDialog";
 import { ConnectDialog } from "./ConnectDialog";
 import { useSyncActions } from "./useSync";
+import { PreferredWaySelect, useFintsBanks, useWays, WayCards } from "./WayCards";
 
 const GROUPS: { key: ProviderGroup; icon: LucideIcon }[] = [
   { key: "bank", icon: Landmark },
@@ -35,16 +39,17 @@ interface Props {
 
 /**
  * Einstieg nach Anbieter statt nach Methode: Niemand muss vorher wissen, wie seine Bank angebunden
- * ist. Je Anbieter gibt es den automatischen Abruf, eine Anleitung für die Datei oder beides.
+ * ist. Je Anbieter stehen alle Wege da, der empfohlene oder bevorzugte zuerst (`lib/providers/ways.ts`). Eine Datei lässt
+ * sich an jeder Stelle direkt ablegen.
  */
 export function AddAccountDialog({ open, providerId, onOpenChange, onCreateManually }: Props) {
   const { t } = useTranslation("sync");
   const { reload } = useSyncActions();
-  const { receivePaypal } = useFileImport();
+  const { receivePaypal, receiveFiles } = useFileImport();
   const openFeedback = useFeedbackStore((s) => s.open);
   const [query, setQuery] = useState("");
   const [provider, setProvider] = useState<Provider | null>(null);
-  const [target, setTarget] = useState<ConnectTarget | null>(null);
+  const [target, setTarget] = useState<{ provider: Provider; connect: ConnectTarget } | null>(null);
   const [job, setJob] = useState<{ provider: Provider; files: File[] } | null>(null);
 
   useEffect(() => {
@@ -69,8 +74,9 @@ export function AddAccountDialog({ open, providerId, onOpenChange, onCreateManua
   };
 
   const showGuides = () => {
-    setProvider(job?.provider ?? null);
+    setProvider(job?.provider ?? target?.provider ?? null);
     setJob(null);
+    setTarget(null);
     onOpenChange(true);
   };
 
@@ -84,7 +90,7 @@ export function AddAccountDialog({ open, providerId, onOpenChange, onCreateManua
               onBack={() => setProvider(null)}
               onConnect={(next) => {
                 close();
-                setTarget({ ...next, connectionId: null });
+                setTarget({ provider, connect: { ...next, connectionId: null } });
               }}
               onFiles={(files) => {
                 close();
@@ -107,6 +113,17 @@ export function AddAccountDialog({ open, providerId, onOpenChange, onCreateManua
                 <Input autoFocus className="pl-9" value={query} aria-label={t("add.search")} placeholder={t("add.search")} onChange={(e) => setQuery(e.target.value)} />
               </div>
               <ProviderList query={query} onSelect={setProvider} />
+              <FileDrop
+                compact
+                multiple
+                title={t("add.file")}
+                hint={t("add.fileHint")}
+                accept=".csv,.xlsx,.txt"
+                onFiles={(files) => {
+                  close();
+                  void receiveFiles(files).catch((e: unknown) => showErrorToast(e instanceof Error ? e : String(e)));
+                }}
+              />
               <div className="flex flex-wrap gap-x-5 gap-y-1 border-t border-border pt-3 text-sm">
                 <button type="button" className="text-brand hover:underline" onClick={() => createManually({ kind: "valuable" })}>
                   {t("add.valuable")}
@@ -120,7 +137,7 @@ export function AddAccountDialog({ open, providerId, onOpenChange, onCreateManua
         </DialogContent>
       </Dialog>
 
-      {target && <ConnectDialog target={target} onClose={() => setTarget(null)} />}
+      {target && <ConnectDialog target={target.connect} onOtherWay={showGuides} onClose={() => setTarget(null)} />}
       {job?.provider.file === "depot" && <BrokerImportDialog files={job.files} provider={job.provider.id === "other-broker" ? undefined : job.provider.name} onShowGuides={showGuides} onClose={() => setJob(null)} />}
       {job?.provider.file === "account" && (
         <ImportWizard
@@ -139,6 +156,11 @@ export function AddAccountDialog({ open, providerId, onOpenChange, onCreateManua
 
 function ProviderList({ query, onSelect }: { query: string; onSelect: (provider: Provider) => void }) {
   const { t } = useTranslation("sync");
+  const { data: banks = [] } = useFintsBanks();
+  const wayLabel = (p: Provider) => {
+    if (p.connect || fintsBanksOf(p, banks).length > 0) return t("add.way.auto");
+    return t(p.group === "bank" ? "add.way.maybe" : p.file === "none" ? "add.way.manual" : "add.way.file");
+  };
   const found = useMemo(() => searchProviders(query), [query]);
   const sections = query.trim()
     ? [{ key: "found", label: null, providers: found }]
@@ -175,7 +197,7 @@ function ProviderList({ query, onSelect }: { query: string; onSelect: (provider:
                       <Icon className="size-4" />
                     </span>
                     <span className="flex-1 truncate text-sm text-ink">{providerName(p, t)}</span>
-                    <span className="shrink-0 text-xs text-subtle">{t(p.connect ? "add.way.auto" : p.group === "bank" ? "add.way.maybe" : p.file === "none" ? "add.way.manual" : "add.way.file")}</span>
+                    <span className="shrink-0 text-xs text-subtle">{wayLabel(p)}</span>
                     <ChevronRight className="size-4 shrink-0 text-subtle/60" />
                   </button>
                 </li>
@@ -203,12 +225,27 @@ interface GuideProps {
 }
 
 function Guide({ provider, onBack, onConnect, onFiles, onCreateManually, onReport }: GuideProps) {
-  const { t, i18n } = useTranslation("sync");
-  const text = (value: Text) => value[i18n.language === "en" ? 1 : 0];
+  const { t } = useTranslation("sync");
   const name = providerName(provider, t);
-  // Der Abruf über die Bankschnittstelle geht bei vielen Banken, welche dabei sind, zeigt die Liste dort.
-  const connect = provider.connect ?? (provider.group === "bank" ? { provider: "enable_banking" as const, bankName: null } : null);
+  const found = useWays(provider);
   const isDepot = provider.group === "broker" || provider.group === "crypto" || provider.file === "depot";
+  const automatic = found?.ways.filter((w) => w.id !== "file") ?? [];
+  const fileFirst = found?.first?.id === "file";
+  const intro = automatic.length > 0 ? (provider.file === "none" ? "guide.introAuto" : "guide.introWays") : provider.file === "none" ? "guide.introManual" : "guide.introFile";
+
+  const file = <FileGuide provider={provider} heading={automatic.length === 0 ? null : t(fileFirst ? "guide.withFile" : "guide.orFile")} divided={!fileFirst} onFiles={onFiles} />;
+  const cards = automatic.length > 0 && found && (
+    <div className="space-y-3">
+      {fileFirst && <h3 className="border-t border-border pt-4 text-sm font-medium text-ink">{t("guide.orAuto")}</h3>}
+      <WayCards
+        ways={automatic}
+        recommended={found.recommended}
+        depot={isDepot}
+        onChoose={(way) => way.id !== "file" && onConnect({ provider: way.id, bankName: way.bankName, fints: way.id === "fints" ? { group: provider.fints } : undefined })}
+      />
+      <p className="text-xs text-subtle">{t("add.privacy")}</p>
+    </div>
+  );
 
   return (
     <div className="space-y-5 overflow-y-auto">
@@ -218,60 +255,95 @@ function Guide({ provider, onBack, onConnect, onFiles, onCreateManually, onRepor
           {t("add.back")}
         </button>
         <DialogTitle>{name}</DialogTitle>
-        <DialogDescription>{t(provider.connect ? "guide.introAuto" : connect ? "guide.introMaybe" : provider.file === "none" ? "guide.introManual" : "guide.introFile")}</DialogDescription>
+        <DialogDescription>{found && t(intro)}</DialogDescription>
       </DialogHeader>
 
-      {connect && (
-        <div className="space-y-2">
-          <Button className="w-full" onClick={() => onConnect(connect)}>
-            {t("guide.connect")}
-          </Button>
-          <p className="text-xs text-subtle">{t("add.privacy")}</p>
-        </div>
+      {found && provider.file === "none" && (
+        <>
+          {cards}
+          <ManualGuide provider={provider} isDepot={isDepot} divided={automatic.length > 0} onCreateManually={onCreateManually} />
+        </>
       )}
+      {found && provider.file !== "none" && (fileFirst ? [file, cards] : [cards, file]).map((part, i) => <Fragment key={i}>{part}</Fragment>)}
 
-      {provider.file === "none" ? (
-        <div className="space-y-4">
-          {provider.steps.map((step) => (
-            <p key={step[0]} className="text-sm text-ink">
-              {text(step)}
-            </p>
-          ))}
-          <p className="text-sm text-subtle">{t(isDepot ? "guide.manualDepot" : "guide.manualAccount")}</p>
-          <Button className="w-full" variant={provider.group === "bank" ? "outline" : "default"} onClick={() => onCreateManually({ kind: "account", accountType: isDepot ? "depot" : "giro", provider: ["other-bank", "other-broker"].includes(provider.id) ? "" : provider.name })}>
-            {t(isDepot ? "guide.createDepot" : "guide.createAccount")}
-          </Button>
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {connect && <h3 className="border-t border-border pt-4 text-sm font-medium text-ink">{t("guide.orFile")}</h3>}
-          <ol className="space-y-3">
-            {provider.steps.map((step, i) => (
-              <li key={step[0]} className="flex gap-3 text-sm text-ink">
-                <span className="num flex size-6 shrink-0 items-center justify-center rounded-full bg-brand/10 text-xs font-semibold text-brand">{i + 1}</span>
-                <span className="pt-0.5">{text(step)}</span>
-              </li>
-            ))}
-          </ol>
-          {(provider.note ?? provider.unproven) && (
-            <div className="space-y-1 rounded-control bg-fill px-3 py-2 text-xs text-subtle">
-              {provider.note && <p>{text(provider.note)}</p>}
-              {provider.unproven && <p>{t("guide.unproven")}</p>}
-            </div>
-          )}
-          <FileDrop title={t("guide.file")} hint={t(provider.file === "depot" ? "broker.chooseHint" : "guide.fileHint")} accept=".csv,.xlsx,.txt" multiple={provider.file === "depot"} onFiles={onFiles} />
-        </div>
-      )}
-
-      <div className="flex justify-end text-xs">
-        <button
-          type="button"
-          className="text-subtle hover:underline"
-          onClick={() => onReport(t("guide.reportText", { name }))}
-        >
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border pt-3 text-xs text-subtle">
+        {found && found.ways.length > 1 ? (
+          <div className="flex items-center gap-2">
+            <label htmlFor="guide-preferred-way">{t("ways.preference.label")}</label>
+            <PreferredWaySelect id="guide-preferred-way" />
+          </div>
+        ) : (
+          <span />
+        )}
+        <button type="button" className="hover:underline" onClick={() => onReport(t("guide.reportText", { name }))}>
           {t("guide.report")}
         </button>
       </div>
+    </div>
+  );
+}
+
+const useGuideText = () => {
+  const { i18n } = useTranslation("sync");
+  return (value: Text) => value[i18n.language === "en" ? 1 : 0];
+};
+
+/** Schritt für Schritt zur Datei, und gleich darunter die Fläche dafür. */
+function FileGuide({ provider, heading, divided, onFiles }: { provider: Provider; heading: string | null; divided: boolean; onFiles: (files: File[]) => void }) {
+  const { t } = useTranslation("sync");
+  const text = useGuideText();
+  const drop = <FileDrop compact={!!heading} title={t("guide.file")} hint={t(provider.file === "depot" ? "broker.chooseHint" : "guide.fileHint")} accept=".csv,.xlsx,.txt" multiple={provider.file === "depot"} onFiles={onFiles} />;
+  return (
+    <div className="space-y-4">
+      {/* Neben anderen Wegen steht das Feld vorn: Wer die Datei schon hat, muss nicht an den Schritten vorbei. */}
+      {heading && (
+        <>
+          <h3 className={cn("text-sm font-medium text-ink", divided && "border-t border-border pt-4")}>{heading}</h3>
+          {drop}
+          <p className="text-sm text-subtle">{t("guide.getFile")}</p>
+        </>
+      )}
+      <ol className="space-y-3">
+        {provider.steps.map((step, i) => (
+          <li key={step[0]} className="flex gap-3 text-sm text-ink">
+            <span className="num flex size-6 shrink-0 items-center justify-center rounded-full bg-brand/10 text-xs font-semibold text-brand">{i + 1}</span>
+            <span className="pt-0.5">{text(step)}</span>
+          </li>
+        ))}
+      </ol>
+      {(provider.note ?? provider.unproven) && (
+        <div className="space-y-1 rounded-control bg-fill px-3 py-2 text-xs text-subtle">
+          {provider.note && <p>{text(provider.note)}</p>}
+          {provider.unproven && <p>{t("guide.unproven")}</p>}
+        </div>
+      )}
+      {!heading && drop}
+    </div>
+  );
+}
+
+interface ManualGuideProps {
+  provider: Provider;
+  isDepot: boolean;
+  divided: boolean;
+  onCreateManually: (prefill: AssetCreatePrefill) => void;
+}
+
+/** Es gibt keine lesbare Datei. */
+function ManualGuide({ provider, isDepot, divided, onCreateManually }: ManualGuideProps) {
+  const { t } = useTranslation("sync");
+  const text = useGuideText();
+  return (
+    <div className={divided ? "space-y-4 border-t border-border pt-4" : "space-y-4"}>
+      {provider.steps.map((step) => (
+        <p key={step[0]} className="text-sm text-ink">
+          {text(step)}
+        </p>
+      ))}
+      <p className="text-sm text-subtle">{t(isDepot ? "guide.manualDepot" : "guide.manualAccount")}</p>
+      <Button className="w-full" variant={divided ? "outline" : "default"} onClick={() => onCreateManually({ kind: "account", accountType: isDepot ? "depot" : "giro", provider: ["other-bank", "other-broker"].includes(provider.id) ? "" : provider.name })}>
+        {t(isDepot ? "guide.createDepot" : "guide.createAccount")}
+      </Button>
     </div>
   );
 }

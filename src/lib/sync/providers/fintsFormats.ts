@@ -6,6 +6,8 @@ import { cleanText, firstValidDate, toCents } from "./shared";
 
 // --- camt.052 --------------------------------------------------------------------
 
+const MAX_NAME_LENGTH = 70;
+
 /** Geht den Pfad über die Namen der Elemente. Der Namensraum unterscheidet sich je Fassung. */
 function children(node: Element, path: string): Element[] {
   return path.split("/").reduce<Element[]>((nodes, name) => nodes.flatMap((n) => [...n.children].filter((c) => c.localName === name)), [node]);
@@ -46,7 +48,8 @@ function readEntry(entry: Element): SyncCashTransaction[] {
       bookingDate,
       valueDate: firstValidDate(textAt(entry, "ValDt/Dt", "ValDt/DtTm")),
       amountCents: outgoing ? -Math.abs(cents) : Math.abs(cents),
-      counterparty: cleanText(detail && textAt(detail, `RltdPties/${side}/Nm`, `RltdPties/${side}/Pty/Nm`)) ?? info ?? "",
+      // Kreditkarten der DKB und Verrechnungskonten von comdirect nennen keinen Namen. Der Verwendungszweck sagt dann mehr als „Umsatz“.
+      counterparty: cleanText(detail && textAt(detail, `RltdPties/${side}/Nm`, `RltdPties/${side}/Pty/Nm`)) ?? purpose?.slice(0, MAX_NAME_LENGTH) ?? info ?? "",
       counterpartyIban: detail && textAt(detail, `RltdPties/${side}Acct/Id/IBAN`),
       purpose: purpose ?? info,
     },
@@ -113,6 +116,7 @@ export function parseMt940(text: string): SyncCashTransaction[] {
 
 // --- MT535 (Depotbestand) ---------------------------------------------------------
 
+const MT_LINE_LENGTH = 35;
 const decimal = (text: string | undefined) => (text ? Number(text.replace(",", ".")) : Number.NaN);
 
 export function parseMt535(text: string): SyncDepotPosition[] {
@@ -128,10 +132,12 @@ export function parseMt535(text: string): SyncDepotPosition[] {
     // Anleihen notieren in Prozent, dann hilft nur der Kurswert.
     const unitPrice = price?.[1] === "EUR" ? decimal(price[2]) : value?.[1] === "EUR" ? decimal(value[2]) / shares : Number.NaN;
     const lines = security[2].split("\n").filter((line) => !/^\/[A-Z]{2}\//.test(line));
+    // Eine volle Zeile bricht mitten im Wort um: „NAMENS-ANTE“, „ILE A ACC.“
+    const name = lines.reduce((text, line, i) => text + (i > 0 && lines[i - 1].length < MT_LINE_LENGTH ? " " : "") + line, "");
     return [
       {
         isin: security[1],
-        name: cleanText(...lines) ?? security[1],
+        name: cleanText(name) ?? security[1],
         shares,
         purchasePriceCents: bought?.[2] === "EUR" ? toUnitPriceCents(decimal(bought[1])) : null,
         priceCents: Number.isFinite(unitPrice) ? toUnitPriceCents(unitPrice) : null,

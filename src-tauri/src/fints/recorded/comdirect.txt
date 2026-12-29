@@ -1,0 +1,46 @@
+> HKIDN:2 HKVVB:3 HKSYN:3
+HIRMG:3:2+3060::Bitte beachten Sie die enthaltenen Warnungen/Hinweise.'
+HIRMS:4:2:5+0020::Auftrag ausgefuehrt.'
+HIRMS:5:2:4+3050::BPD nicht mehr aktuell, aktuelle Version enthalten.+0020::Dialog initialisiert.+3920::Verfügbare TAN-Verfahren?: photoTAN.:902'
+HIBPA:6:3:4+57+280:20041155+comdirect bank+10+1+300+200'
+HIKAZS:13:5:4+999+1+540:J:N'
+HISALS:14:5:4+999+1'
+HIWPDS:15:5:4+999+1+J:J:J'
+HICAZS:19:1:4+999+1+0+9999:J:N:urn?:iso?:std?:iso?:20022?:tech?:xsd?:camt.052.001.02:urn?:iso?:std?:iso?:20022?:tech?:xsd?:camt.052.001.02.xsd'
+HISPAS:20:1:4+999+0+0+N:N:N'
+HITANS:38:6:4+1+1+1+N:N:0:901:2:TechnicalId901:::mobileTAN-Verfahren:6:1:Freigabe durch mobileTAN:1:N:4:N:0:0:N:N:00:0:N::902:2:MS1.0.0:::photoTAN-Verfahren:7:1:Freigabe durch photoTAN:1:N:4:N:0:0:N:N:00:0:N'
+HIPINS:39:1:4+1+1+0+6:6:6:Zugangsnummer:Zugangsnummer:HKSAL:J:HKKAZ:J:HKWPD:N:HKCAZ:J:HKSPA:N:HKTAN:N'
+HISYN:40:4:5+M9U2C6UZ?+RXOCZVRtWV8uqWIZuVP'
+
+> HKEND:1
+HIRMG:3:2+0010::Nachricht entgegengenommen.+0100::Dialog beendet.'
+
+> HKIDN:2 HKVVB:3 HKTAN:6
+HIRMG:3:2+3060::Bitte beachten Sie die enthaltenen Warnungen/Hinweise.'
+HIRMS:4:2:4+3050::UPD nicht mehr aktuell, aktuelle Version enthalten.+0020::Dialog initialisiert.+3920::Verfügbare TAN-Verfahren?: photoTAN.:902'
+HIRMS:5:2:5+3076::Starke Kundenauthentifizierung nicht notwendig.'
+HIUPD:7:6:4+186234590:01:280:20041155+DE81200411550186234590+40001306++EUR+x++x++HKSAL:1+HKKAZ:1+HKCAZ:1+HKSPA:1'
+HIUPD:8:6:4+186234590:02:280:20041155++40001306++EUR+x++x++HKWPD:1+HKSPA:1'
+HITAN:9:6:5+4++noref+nochallenge'
+
+> HKSAL:5 HKTAN:6
+HIRMG:3:2+3060::Bitte beachten Sie die enthaltenen Warnungen/Hinweise.'
+HIRMS:4:2:3+0020::Auftrag ausgeführt.'
+HIRMS:5:2:4+3076::Starke Kundenauthentifizierung nicht notwendig.'
+HITAN:6:6:4+4++noref+nochallenge'
+HISAL:7:5:3+186234590:01:280:20041155+x+EUR+C:1,11:EUR:20261021:120000'
+
+> HKCAZ:1 HKTAN:6
+HIRMG:3:2+3060::Bitte beachten Sie die enthaltenen Warnungen/Hinweise.'
+HIRMS:4:2:3+0020::Auftrag ausgeführt.'
+HIRMS:5:2:4+3076::Starke Kundenauthentifizierung nicht notwendig.'
+HITAN:6:6:4+4++noref+nochallenge'
+HICAZ:7:1:3+DE81200411550186234590:COBADEHD055+camt.052.001.08+@4@<a/>'
+
+> HKWPD:5
+HIRMG:3:2+0010::Nachricht entgegengenommen.'
+HIRMS:4:2:3+0020::Auftrag ausgeführt.'
+HIWPD:5:5:3+@9@:16R:GENL'
+
+> HKEND:1
+HIRMG:3:2+0010::Nachricht entgegengenommen.+0100::Dialog beendet.'

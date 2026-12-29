@@ -35,6 +35,13 @@ describe("Antworten der Bank", () => {
     expect(() => parseCamt("<html/>")).toThrow();
   });
 
+  it("liest eine Kartenzahlung ohne Namen, wie die DKB sie in camt.052.001.08 schickt", () => {
+    const xml = `<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.052.001.08"><BkToCstmrAcctRpt><GrpHdr><MsgId>1</MsgId></GrpHdr><Rpt><Acct><Id><Othr><Id>4000</Id></Othr></Id><Ccy>EUR</Ccy></Acct>
+      <Bal><Amt Ccy="EUR">5.00</Amt></Bal><Ntry><Amt Ccy="EUR">23.40</Amt><CdtDbtInd>DBIT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-10-09</Dt></BookgDt><ValDt><Dt>2026-10-09</Dt></ValDt>
+      <BkTxCd><Prtry><Cd>NMSC</Cd></Prtry></BkTxCd><NtryDtls><TxDtls><Amt Ccy="EUR">23.40</Amt><RmtInf><Ustrd>Deutsche Bahn Berlin</Ustrd></RmtInf></TxDtls></NtryDtls><AddtlNtryInf>Kartenumsatz</AddtlNtryInf></Ntry></Rpt></BkToCstmrAcctRpt></Document>`;
+    expect(parseCamt(xml)).toEqual([expect.objectContaining({ amountCents: -2340, counterparty: "Deutsche Bahn Berlin", purpose: "Deutsche Bahn Berlin", counterpartyIban: null })]);
+  });
+
   it("liest MT940 mit Umbruch, Storno und Jahreswechsel", () => {
     const text = [
       ":20:STARTUMS", ":25:12030000/111", ":28C:0", ":60F:C261201EUR100,00",
@@ -55,19 +62,23 @@ describe("Antworten der Bank", () => {
       ":16R:GENL", ":28E:1/ONLY", ":16S:GENL",
       ":16R:FIN", ":35B:ISIN IE00B4L5Y983", "/DE/A0RPWH", "iShares Core", "MSCI World", ":90B::MRKT//ACTU/EUR101,5", ":98A::PRIC//20261223", ":93B::AGGR//UNIT/2,5", ":19A::HOLD//EUR253,75", ":70E::HOLD//1STK", "290,12+EUR", ":16S:FIN",
       ":16R:FIN", ":35B:ISIN DE0001102580", "Bund", ":90A::MRKT//PRCT/98,", ":93B::AGGR//UNIT/10,", ":19A::HOLD//EUR9,8", ":16S:FIN",
+      // So schickt es die DKB: Uhrzeit am Kurs, Name nach 35 Zeichen mitten im Wort umgebrochen
+      ":16R:FIN", ":35B:ISIN LU0000000002", "/DE/A1W3CQ", "MUSTER WORLD SOC.RESPONS. NAMENS-ANT", "EILE ACC. O.N.", ":90B::MRKT//ACTU/EUR33,22", ":98C::PRIC//20260109210244", ":93B::AGGR//UNIT/652,", ":16R:SUBBAL", ":93C::TAVI//UNIT/AVAI/652,", ":16S:SUBBAL", ":19A::HOLD//EUR21659,44", ":70E::HOLD//1STK++++20220902", "221,2012438+EUR", ":16S:FIN",
       ":16R:ADDINFO", ":16S:ADDINFO", "-",
     ].join("\r\n");
     expect(parseMt535(text)).toEqual([
       { isin: "IE00B4L5Y983", name: "iShares Core MSCI World", shares: 2.5, purchasePriceCents: 9012, priceCents: 10_150, priceDate: "2026-12-23", currency: "EUR" },
       { isin: "DE0001102580", name: "Bund", shares: 10, purchasePriceCents: null, priceCents: 98, priceDate: null, currency: "EUR" },
+      { isin: "LU0000000002", name: "MUSTER WORLD SOC.RESPONS. NAMENS-ANTEILE ACC. O.N.", shares: 652, purchasePriceCents: 2120.1244, priceCents: 3322, priceDate: "2026-01-09", currency: "EUR" },
     ]);
   });
 });
 
 describe("Gespräch", () => {
   const done = (data: unknown = { type: "nothing" }) => ({ kind: "done", data });
-  const tan = (inApp: boolean) => ({ kind: "tan", inApp, text: "Bitte<br>freigeben", image: null, wait: 2 });
-  const accounts = done({ type: "accounts", historyDays: 90, accounts: [{ id: "A", iban: "DE1", name: "Giro", currency: "EUR", depot: false }] });
+  const tan = (inApp: boolean) => ({ kind: "tan", inApp, text: "Bitte<br>freigeben", image: null, wait: 2, automatic: true });
+  const giro = { id: "1/00", iban: "DE1", name: "Giro", currency: "EUR", depot: false, card: false, historyDays: 90 };
+  const accounts = done({ type: "accounts", accounts: [giro] });
   const calls = () => invokeMock.mock.calls.map(([command, args]) => [command, (args as { action?: { kind: string } }).action?.kind].filter(Boolean).join(":"));
 
   const reset = () => invokeMock.mockReset().mockResolvedValue(undefined);
@@ -83,7 +94,7 @@ describe("Gespräch", () => {
       const client = await login;
       expect(calls()).toEqual(["fints_open", "fints_continue:method", "fints_continue:tan", "fints_continue:tan", "fints_continue:read"]);
       expect(onTan).toHaveBeenCalledTimes(1);
-      expect(client.listAccounts()).toEqual([{ externalId: "A", name: "Giro", iban: "DE1", kind: "cash", currency: "EUR" }]);
+      expect(client.listAccounts()).toEqual([{ externalId: "1/00", name: "Giro", iban: "DE1", kind: "cash", currency: "EUR", card: false }]);
     } finally {
       vi.useRealTimers();
     }
@@ -95,15 +106,31 @@ describe("Gespräch", () => {
     expect(calls()).toEqual(["fints_open", "fints_close"]);
 
     reset();
-    invokeMock.mockRejectedValueOnce("invalid_credentials: 9942 PIN falsch");
-    await expect(FintsClient.login({ connectionId: 1 }, "pin", () => Promise.resolve(null), () => Promise.resolve(null))).rejects.toMatchObject({ code: "invalid_credentials" });
+    invokeMock.mockRejectedValueOnce("invalid_credentials: FinTS 9942");
+    await expect(FintsClient.login({ connectionId: 1 }, "pin", () => Promise.resolve(null), () => Promise.resolve(null))).rejects.toMatchObject({ code: "invalid_credentials", technicalDetail: "FinTS 9942" });
     expect(calls()).toEqual(["fints_open", "fints_close"]);
+  });
+
+  it("fragt erst nach der Bestätigung des Nutzers, wenn die Bank kein Nachfragen von selbst erlaubt", async () => {
+    for (const step of [{ ...tan(true), automatic: false }, { ...tan(true), automatic: false }, done(), accounts]) invokeMock.mockResolvedValueOnce(step);
+    const onTan = vi.fn(() => Promise.resolve(""));
+    await FintsClient.login({ connectionId: 1 }, "pin", onTan, () => Promise.resolve(null));
+    expect(onTan).toHaveBeenCalledTimes(2);
+    expect(onTan).toHaveBeenCalledWith(expect.objectContaining({ type: "bankApp", confirm: true }), expect.anything());
+  });
+
+  it("sagt, wenn die Bank keine Konten nennt", async () => {
+    for (const step of [done(), done({ type: "accounts", accounts: [] })]) invokeMock.mockResolvedValueOnce(step);
+    await expect(FintsClient.login({ connectionId: 1 }, "pin", () => Promise.resolve(null), () => Promise.resolve(null))).rejects.toMatchObject({ code: "no_fints_accounts" });
+    expect(calls().slice(-1)).toEqual(["fints_close"]);
   });
 
   it("fragt nur den Zeitraum an, den die Bank aufbewahrt", async () => {
     for (const step of [done(), accounts, done({ type: "documents", format: "camt", documents: [camt(entry())] }), done({ type: "balance", amount: "-5.5", currency: "EUR", date: "20261224" })]) invokeMock.mockResolvedValueOnce(step);
     const client = await FintsClient.login({ connectionId: 1 }, "pin", () => Promise.resolve(null), () => Promise.resolve(null));
-    const [data] = await client.fetchAccounts([{ externalId: "A", kind: "cash", since: null }]);
+    const [data] = await client.fetchAccounts([{ externalId: "9/00", kind: "cash", since: null }, { externalId: "1/ALT", kind: "cash", since: null }]);
+    // Das aufgelöste Konto fehlt, das mit umbenanntem Unterkonto bleibt.
+    expect(data.externalId).toBe("1/ALT");
     expect(data.balance).toEqual({ cents: -550, date: "2026-12-24" });
     expect(data.transactions).toHaveLength(1);
     const { action } = invokeMock.mock.calls[2][1] as { action: { task: { from: string } } };

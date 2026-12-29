@@ -1,5 +1,5 @@
 import { runInTransaction } from "@/db/client";
-import type { AccountType, Asset, SyncProviderId } from "@/db/types";
+import type { AccountType, Asset, BankConnection, SyncProviderId } from "@/db/types";
 import { shortProviderName, suggestAccountName, type NameableType } from "@/lib/accountNames";
 import { saveOwnIban } from "@/lib/ownIban";
 import { createAsset, listAssets } from "@/db/repositories/assets";
@@ -44,8 +44,10 @@ const normalizeIban = (iban: string | null) => iban?.replace(/\s+/g, "").toUpper
 
 export interface AccountOptions {
   choices: Record<string, AccountChoice>;
-  /** Thesarium-Konten, die sich zuordnen lassen: noch nicht mit einer anderen Verbindung verknüpft */
+  /** Thesarium-Konten, die sich zuordnen lassen: frei oder bisher über einen anderen Weg zur selben Bank abgerufen */
   available: Asset[];
+  /** Diese Konten wechseln den Weg: Konto-ID → bisherige Verbindung */
+  moving: Map<number, BankConnection>;
   /** Beim Erneuern: Jedes Konto ist schon zugeordnet, es gibt nichts zu fragen. */
   complete: boolean;
 }
@@ -53,9 +55,16 @@ export interface AccountOptions {
 /** Schlägt je Bankkonto eine Zuordnung vor: gleiche IBAN gewinnt, sonst wird ein neues Konto angelegt. */
 export async function suggestChoices(pending: PendingConnection, connectionId: number | null = null): Promise<AccountOptions> {
   const synced = await getSyncedAssets();
+  const ibans = new Set(pending.accounts.map((a) => normalizeIban(a.iban)).filter(Boolean));
+  const moving = new Map([...synced].filter(([, connection]) => connection.id !== connectionId));
+  // Wer dieselbe Bank auf einem zweiten Weg verbindet, will seine Konten weiterführen. Als neue zählten sie doppelt.
+  const otherWay = (c: BankConnection | undefined) => c?.provider !== pending.provider && c?.name.toLowerCase() === pending.name.toLowerCase();
   const available = (await listAssets(true)).filter(
-    (a) => a.kind === "account" && (!synced.has(a.id) || synced.get(a.id)?.id === connectionId),
+    (a) => a.kind === "account" && (!moving.has(a.id) || ibans.has(normalizeIban(a.iban)) || otherWay(moving.get(a.id))),
   );
+  const isDepot = (a: Asset) => a.account_type === "depot";
+  const movingDepots = available.filter((a) => isDepot(a) && moving.has(a.id));
+  const onlyDepot = pending.accounts.filter((a) => a.kind === "depot").length === 1 && movingDepots.length === 1 ? movingDepots[0] : undefined;
   const known = connectionId === null ? [] : ((await getBankConnection(connectionId))?.accounts ?? []);
 
   const taken = (await listAssets(true)).map((a) => a.name);
@@ -67,11 +76,13 @@ export async function suggestChoices(pending: PendingConnection, connectionId: n
     }
     const before = known.find((k) => k.external_id === account.externalId);
     const iban = normalizeIban(account.iban);
-    const sameIban = iban ? available.find((a) => normalizeIban(a.iban) === iban) : undefined;
+    const sameIban = iban ? available.find((a) => normalizeIban(a.iban) === iban && isDepot(a) === (account.kind === "depot")) : undefined;
+    // Ein Depot hat keine IBAN. Gibt es auf beiden Wegen genau eins, ist es dasselbe.
+    const same = sameIban ?? (account.kind === "depot" ? onlyDepot : undefined);
     if (before) {
       choices[account.externalId] = before.asset_id === null ? { mode: "skip" } : { mode: "existing", assetId: before.asset_id };
-    } else if (sameIban) {
-      choices[account.externalId] = { mode: "existing", assetId: sameIban.id };
+    } else if (same) {
+      choices[account.externalId] = { mode: "existing", assetId: same.id };
     } else {
       const name = suggestName(pending, account, taken);
       taken.push(name);
@@ -79,7 +90,7 @@ export async function suggestChoices(pending: PendingConnection, connectionId: n
     }
   }
   const complete = known.length > 0 && pending.accounts.every((a) => known.some((k) => k.external_id === a.externalId));
-  return { choices, available, complete };
+  return { choices, available, moving, complete };
 }
 
 /** „C24 Giro“. Mehrere gleiche Konten behalten den Namen der Bank, damit man sie unterscheiden kann. */
@@ -93,6 +104,7 @@ export function suggestName(pending: PendingConnection, account: SyncAccount, ta
 
 function guessAccountType(account: SyncAccount): AccountType {
   if (account.kind === "depot") return "depot";
+  if (account.card) return "kreditkarte";
   if (/tagesgeld|spar/i.test(account.name)) return "tagesgeld";
   if (/kredit|visa|master/i.test(account.name)) return "kreditkarte";
   return "giro";
@@ -116,6 +128,8 @@ export async function saveConnection(
       let assetId: number | null = null;
       if (choice.mode === "existing") {
         assetId = choice.assetId;
+        // Ein Konto bekommt seine Daten nur auf einem Weg, sonst stünden Buchungen bald doppelt da.
+        await db.execute("update bank_connection_accounts set asset_id = null where asset_id = $1 and connection_id <> $2", [assetId, target]);
         // An der eigenen IBAN erkennt Thesarium Umbuchungen am sichersten.
         await saveOwnIban(db, assetId, account.iban);
       }
@@ -162,7 +176,6 @@ async function endPermission(session: string | undefined, hasKey: boolean): Prom
 }
 
 /**
-/**
  * Löscht alle Zugangsdaten zu Banken und beendet vorher die Freigaben. Die Verbindungen bleiben zum Neuanmelden stehen.
  * Liefert die Banken, deren Freigabe sich nicht beenden ließ.
  */
@@ -178,6 +191,20 @@ export async function forgetCredentials(): Promise<string[]> {
   await deleteVault();
   // Scalable meldet sich über sein eigenes Programm an, dort gibt es hier nichts zu entfernen.
   for (const c of connections) if (c.provider !== "scalable") await setBankConnectionStatus(c.id, "expired", null);
+  return stillGranted;
+}
+
+/**
+ * Trennt Verbindungen, deren Konten alle auf einen anderen Weg gewechselt sind. Erst aufrufen, wenn der neue klappt.
+ * Liefert die Banken, deren Freigabe sich dabei nicht beenden ließ.
+ */
+export async function disconnectReplaced(connectionIds: number[]): Promise<string[]> {
+  const stillGranted: string[] = [];
+  for (const id of connectionIds) {
+    const connection = await getBankConnection(id);
+    if (!connection || connection.accounts.some((a) => a.asset_id !== null)) continue;
+    if (!(await disconnect(id))) stillGranted.push(connection.name);
+  }
   return stillGranted;
 }
 

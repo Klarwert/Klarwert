@@ -32,7 +32,7 @@ it("öffnet im Browser nur Seiten, die einzeln freigeschaltet sind", () => {
 });
 
 it("verweist nur auf Tests, die es gibt", () => {
-  const native = ["backups", "bank_login", "database_file", "http", "key_file", "protection", "scalable", "vault"].map((name) => read(`src-tauri/src/${name}.rs`)).join("\n");
+  const native = ["backups", "bank_login", "database_file", "http", "key_file", "protection", "scalable", "vault", "fints/message", "fints/mod"].map((name) => read(`src-tauri/src/${name}.rs`)).join("\n");
   const section = docs.slice(docs.indexOf("## Angriffe"), docs.indexOf("## Bauen"));
   const names = [...section.matchAll(/`([a-z0-9]+(?:_[a-z0-9]+)+)`/g)].map((m) => m[1]);
   expect(names.length).toBeGreaterThan(8);

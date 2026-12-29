@@ -13,7 +13,7 @@ Bitte gib nach Möglichkeit an: betroffene Version, Reproduktionsschritte, poten
 | Datenbank und automatische Sicherungen | verschlüsselt mit SQLCipher (AES-256). Jede neue Sicherung liest Thesarium zur Prüfung noch einmal ganz |
 | Schlüssel dazu | Schlüsselbund des Systems. Mit App-Passwort stattdessen nur noch damit verpackt (AES-256-GCM, PBKDF2 mit 600.000 Runden) |
 | Zugangsdaten und Sitzungen der Banken | eigene verschlüsselte Datei (AES-256-GCM, Schlüssel aus demselben Geheimnis), nie in Datenbank, Sicherung, Export oder Protokoll. Die Oberfläche kann sie hinterlegen und löschen, aber nicht auslesen. Beim Löschen beendet Thesarium auch die Freigaben bei Enable Banking oder sagt, wenn das nicht ging |
-| Banking-PIN und TAN | werden nicht gespeichert |
+| Banking-PIN und TAN | werden nicht gespeichert. Bei comdirect und FinTS gibst du sie in Thesarium ein, sie gehen nur an deine Bank |
 | Export als eine Datei | auf Wunsch mit eigenem Passwort (AES-256-GCM) |
 
 **Wogegen das hilft:** Kopierte, verlorene oder in einer Cloud gelandete Dateien sind ohne Schlüssel wertlos. Mit App-Passwort gilt das auch, wenn jemand an deinem angemeldeten Rechner sitzt. Kennt jemand deinen Wiederherstellungscode, erneuerst du ihn unter Einstellungen → Sicherheit.
@@ -33,7 +33,10 @@ Relevant sind insbesondere:
 - Daten, die nach „Alles löschen“ auf dem Gerät bleiben, oder Dateien, die dabei zu Unrecht verschwinden
 - Wege, hinterlegte Schlüssel über die Oberfläche der App wieder auszulesen
 - Wege, mit einem erneuerten, also alten Wiederherstellungscode an den jetzigen Stand zu kommen
-- Wege, den nativen Netzwerkzugang zu anderen Adressen als denen in `src-tauri/src/http_rules.json` zu bewegen oder dem Programm von Scalable andere als die fünf Lesebefehle zu übergeben
+- Wege, den nativen Netzwerkzugang zu anderen Adressen als denen in `src-tauri/src/http_rules.json` und `src-tauri/src/fints/banks.json` zu bewegen oder dem Programm von Scalable andere als die fünf Lesebefehle zu übergeben
+- Wege, über FinTS etwas anderes als Leseaufträge zu senden, oder eine PIN, die länger im Speicher bleibt als der Abruf dauert
+
+Dass sich die Registriernummer für FinTS aus dem fertigen Programm gewinnen lässt, ist bekannt und keine Lücke: Sie öffnet kein Konto ([ADR-012](docs/adr/012-fints.md#die-registriernummer)). Bitte veröffentliche sie trotzdem nicht.
 
 Bitte häng nie echte Schlüssel, Sitzungen oder Kontodaten an eine Meldung an.
 

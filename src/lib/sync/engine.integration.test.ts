@@ -8,7 +8,7 @@ import { getCurrentBalances } from "@/db/repositories/networth";
 import { setSetting } from "@/db/repositories/settings";
 import * as quotes from "@/lib/quotes";
 import { createSqliteTestDatabase } from "@/test/sqliteTestDb";
-import { disconnect, forgetCredentials, saveConnection, suggestChoices, type PendingConnection } from "./connect";
+import { disconnect, disconnectReplaced, forgetCredentials, saveConnection, suggestChoices, type PendingConnection } from "./connect";
 import { getSyncSchedule, isDueForAutoSync, isWaitingForTan, runAutoSync, saveSyncSchedule, syncConnection } from "./engine";
 import { deleteAllSecrets, getVaultOverview, setSession } from "./vault";
 
@@ -153,6 +153,66 @@ describe("Bank verbinden", () => {
     await deleteAllSecrets();
     expect(native.sessions).toEqual({});
     expect(native.alpaca).toBe(false);
+  });
+});
+
+describe("Dieselbe Bank auf einem anderen Weg", () => {
+  const iban = "DE02120300000000202051";
+  const service: PendingConnection = {
+    provider: "enable_banking",
+    name: "DKB",
+    config: { bank: "DKB" },
+    validUntil: null,
+    accounts: [{ externalId: "hash", name: "Girokonto", iban, kind: "cash", currency: "EUR" }],
+    sessionId: "sitzung-1",
+  };
+  const direct: PendingConnection = {
+    provider: "fints",
+    name: "DKB",
+    config: { bank: "DKB", bankCode: "12030000" },
+    validUntil: null,
+    accounts: [
+      { externalId: "1/00", name: "Girokonto", iban, kind: "cash", currency: "EUR" },
+      { externalId: "2/00", name: "Visa-Karte", iban: null, kind: "cash", currency: "EUR", card: true },
+    ],
+  };
+
+  beforeEach(() => {
+    Object.assign(native, { key: true, answer: { status: 200, body: "{}" }, requests: [] });
+  });
+
+  it("führt die Konten weiter, statt sie doppelt anzulegen, und beendet danach den alten Zugang", async () => {
+    const old = await saveConnection(service, (await suggestChoices(service)).choices, []);
+    const [giro] = await listAssets();
+    const { choices, moving } = await suggestChoices(direct);
+    expect(choices["1/00"]).toEqual({ mode: "existing", assetId: giro.id });
+    expect(choices["2/00"]).toMatchObject({ mode: "new", accountType: "kreditkarte" });
+    expect(moving.get(giro.id)?.provider).toBe("enable_banking");
+
+    const id = await saveConnection(direct, choices, []);
+    expect(await listAssets()).toHaveLength(2);
+    expect((await getBankConnection(old))?.accounts[0].asset_id).toBeNull();
+    expect(await disconnectReplaced([old])).toEqual([]);
+    expect(native.requests).toEqual(["DELETE https://api.enablebanking.com/sessions/sitzung-1"]);
+    expect((await listBankConnections()).map((c) => c.id)).toEqual([id]);
+  });
+
+  it("lässt den alten Zugang, solange er noch ein Konto versorgt", async () => {
+    const two = { ...service, accounts: [...service.accounts, { ...service.accounts[0], externalId: "hash2", name: "Tagesgeld", iban: "DE75120300000000202052" }] };
+    const old = await saveConnection(two, (await suggestChoices(two)).choices, []);
+    await saveConnection(direct, (await suggestChoices(direct)).choices, []);
+    await disconnectReplaced([old]);
+    expect((await getBankConnection(old))?.accounts.filter((a) => a.asset_id !== null)).toHaveLength(1);
+    expect(native.requests).toEqual([]);
+  });
+
+  it("erkennt das eine Depot auch ohne IBAN", async () => {
+    const depot: PendingConnection["accounts"][number] = { externalId: "d", name: "Depot", iban: null, kind: "depot", currency: "EUR" };
+    const first: PendingConnection = { ...service, provider: "comdirect", name: "comdirect", accounts: [depot], sessionId: undefined };
+    await saveConnection(first, (await suggestChoices(first)).choices, []);
+    const [asset] = await listAssets();
+    const { choices } = await suggestChoices({ ...direct, name: "comdirect", accounts: [{ ...depot, externalId: "1/02" }] });
+    expect(choices["1/02"]).toEqual({ mode: "existing", assetId: asset.id });
   });
 });
 

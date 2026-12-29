@@ -52,12 +52,13 @@ Alternativ direkt über [GitHub Releases](../../releases).
 
 | Bank oder Broker | So geht es | Aktualisierung |
 |---|---|---|
+| Sparkassen, Volksbanken, DKB, ING, Commerzbank, Deutsche Bank und weitere | direkt über FinTS, ohne Dienst dazwischen (neu) | auf Knopfdruck mit PIN, meist mit Freigabe |
 | DKB, C24, viele weitere Banken | über [Enable Banking](https://enablebanking.com), einmalig eigenen kostenlosen Zugang anlegen | automatisch |
 | comdirect | über die offizielle Schnittstelle, Konto und Depot | auf Knopfdruck mit TAN |
 | Scalable Capital | über das offizielle Programm von Scalable | automatisch |
 | Trade Republic und über 60 weitere | Export-Datei, die Anleitung steht in der App | beim Import |
 
-In der App: Pfeil oben rechts (**Neue Daten holen**) → **Bank verbinden oder Datei einlesen** → Bank auswählen. Thesarium führt dich durch die Schritte. Wie oft es danach von selbst abruft, stellst du dort ein. War die App zu der Zeit geschlossen, holt sie es beim nächsten Öffnen nach. Zugangsdaten liegen verschlüsselt auf deinem Gerät und lassen sich nicht mehr auslesen, deine Banking-PIN speichert Thesarium nie.
+In der App: Pfeil oben rechts (**Neue Daten holen**) → **Bank verbinden oder Datei einlesen** → Bank auswählen. Thesarium zeigt, welche Wege es bei deiner Bank gibt, empfiehlt einen und führt dich durch die Schritte. Die Export-Datei geht immer. Wie oft es danach von selbst abruft, stellst du dort ein. War die App zu der Zeit geschlossen, holt sie es beim nächsten Öffnen nach. Zugangsdaten liegen verschlüsselt auf deinem Gerät und lassen sich nicht mehr auslesen, deine Banking-PIN speichert Thesarium nie.
 
 ## Tech-Stack
 

@@ -9,6 +9,8 @@
     "description": "Where is it held? You will then see how it works, step by step.",
     "privacy": "The connection runs from this device through official channels. There is no Thesarium server, and Thesarium cannot move money.",
     "search": "Search for a bank, broker or app",
+    "file": "Already have a file?",
+    "fileHint": "Drop it here or click. Thesarium recognises the bank and account.",
     "popular": "Popular",
     "groups": {
       "bank": "Banks",
@@ -46,6 +48,41 @@
     "otherBank": "Bank",
     "renewed": "Signed in again."
   },
+  "ways": {
+    "recommended": "Recommended",
+    "new": "New",
+    "other": "Choose another way",
+    "uncertain": "Most banks are covered. You will see in the list whether yours is one of them.",
+    "enable_banking": {
+      "title": "Via Enable Banking",
+      "text": "Runs by itself once set up. Enable Banking, a service supervised in the EU, passes your transactions from the bank to Thesarium.",
+      "effort": "Set-up: about ten minutes the first time · Sign in again: every few months"
+    },
+    "fints": {
+      "title": "Directly with the bank (FinTS)",
+      "text": "No service in between. In return, you enter your PIN for every update and usually approve it in your bank’s app.",
+      "depot": "You get your holdings with prices, but no purchases, sales or dividends.",
+      "effort": "Set-up: about a minute · Updates: at the push of a button"
+    },
+    "comdirect": {
+      "title": "Via comdirect’s own interface",
+      "text": "Account and portfolio with all purchases, sales and dividends. Every update needs your PIN and a TAN.",
+      "effort": "Set-up: about two minutes · Updates: at the push of a button"
+    },
+    "scalable": {
+      "title": "Via Scalable’s own program",
+      "text": "Runs by itself once set up and brings holdings, transactions and cash.",
+      "effort": "Set-up: a few minutes, once in the terminal · Sign in again: now and then"
+    },
+    "preference": {
+      "label": "Preferred way",
+      "hint": "Comes first at every bank that offers it. The others remain available.",
+      "recommended": "Thesarium’s recommendation",
+      "automatic": "By itself where possible",
+      "direct": "Directly with the provider",
+      "file": "With files"
+    }
+  },
   "mapping": {
     "intro": "Your bank shared these accounts. Thesarium creates them or continues an existing account.",
     "targetLabel": "Target for {{name}}",
@@ -56,6 +93,7 @@
     "typeLabel": "Account type",
     "owners": "Who owns the new accounts?",
     "depotHint": "Holdings in this portfolio will come from the bank and replace positions you entered yourself.",
+    "moves": "Updated so far: {{way}}. From now on the new way, your transactions stay.",
     "confirm": "Import accounts",
     "loading": "Fetching transactions…",
     "loadingHint": "The first time can take a minute or two.",
@@ -93,7 +131,8 @@
     },
     "bankApp": {
       "title": "Approve in your bank's app",
-      "description": "Open your bank's app and approve the access. Thesarium then continues by itself."
+      "description": "Open your bank's app and approve the access. Thesarium then continues by itself.",
+      "confirm": "I have approved it"
     },
     "method": {
       "title": "Which TAN method?",
@@ -312,17 +351,21 @@
     "not_installed": "The Scalable program was not found. Install it as described in step 2 and try again.",
     "unexpected": "The provider gave an unexpected answer. Try again. If it keeps happening, the message below helps when reporting it to Thesarium.",
     "accounts_not_linked": "Signing in worked, but Enable Banking does not release the accounts yet. Unlock the bank there first, as described below.",
-    "not_registered": "The bank does not accept Thesarium on this route yet.",
+    "not_registered": "This bank does not know Thesarium on the direct way yet. Banks add new programs bit by bit, which can take a few weeks. Until then, choose another way.",
     "login_timeout": "No confirmation arrived from your bank within ten minutes. Open your banking app, decline old requests and sign in again. If it still does not work, import your transactions as a file for now.",
     "vault_unreadable": "The stored credentials can no longer be read, for example after moving to another computer. Set up the bank again. Thesarium keeps the old file and does not overwrite it.",
-    "program_unconfirmed": "Confirm once which program Thesarium may run for Scalable."
+    "program_unconfirmed": "Confirm once which program Thesarium may run for Scalable.",
+    "access_locked": "Your bank has locked your access, usually after several wrong entries. Sign in to your bank’s online banking and unlock it there.",
+    "pin_stopped": "The bank has rejected the sign-in twice. Many banks lock your access after the third time, so Thesarium stops here. Sign in to your bank’s online banking first.",
+    "method_unsupported": "Your bank only offers you TAN methods Thesarium cannot handle, such as chipTAN with a flickering graphic. Set up approval in the bank’s app or choose another way.",
+    "no_fints_accounts": "The bank does not list any accounts this way. Some banks only enable FinTS once you allow it in online banking."
   },
   "guide": {
     "introAuto": "Thesarium fetches new transactions by itself.",
     "introFile": "How to get the file:",
     "introManual": "This only works by hand.",
-    "connect": "Connect automatically",
     "orFile": "Or with a file",
+    "getFile": "How to get the file:",
     "file": "Choose a file or drop it here",
     "fileHint": "CSV or Excel (.xlsx)",
     "unproven": "We have not been able to test a file from here yet. The preview shows you before the import whether everything is right.",
@@ -332,7 +375,9 @@
     "createAccount": "Create an account",
     "report": "Something wrong?",
     "reportText": "The guide for {{name}} is outdated: ",
-    "introMaybe": "Most banks can be connected. The list shows whether yours is included. A file always works."
+    "introWays": "Choose how your data gets into the app. You can switch at any time.",
+    "withFile": "With a file",
+    "orAuto": "Or let Thesarium fetch it"
   },
   "broker": {
     "title": "Import portfolio transactions",
@@ -394,14 +439,26 @@
     "fints": "The access is missing on this device. Sign in again once."
   },
   "fints": {
-    "offer": "You can also sign in directly with {{bank}}. No service in between, but you enter PIN and TAN on every update.",
-    "choose": "Sign in directly",
-    "intro": "Thesarium talks to {{bank}} directly via FinTS, like other finance programs do. It can only read.",
+    "intro": "Thesarium talks directly to your bank via FinTS, just like other finance programs. It can only read.",
+    "bank": "IBAN or bank code (BLZ)",
+    "bankHint": "This is how Thesarium recognises your bank.",
+    "bankFound": "Found: {{bank}}",
+    "bankUnknown": "Thesarium cannot reach this bank via FinTS. Choose another way.",
     "user": "User name",
-    "userHint": "The same as in your bank's online banking.",
+    "userHint": {
+      "other": "The same as in your bank’s online banking.",
+      "ing": "Your “Zugangsnummer”: the last ten digits of your IBAN.",
+      "consorsbank": "Your account number followed by 001, without spaces. The name from online banking does not work here.",
+      "comdirect": "Your “Zugangsnummer”.",
+      "volksbank": "Your “VR-NetKey” or alias.",
+      "gls": "Your “VR-NetKey” or alias.",
+      "sparda": "Your “NetKey” or alias.",
+      "psd": "Your “NetKey” or alias."
+    },
     "pin": "PIN or password",
-    "pinHint": "Thesarium does not store the PIN and asks for it on every update.",
-    "connect": "Sign in"
+    "safety": "Both are sent encrypted and only to {{server}}, your bank’s server. Thesarium does not save the PIN and asks for it every time.",
+    "connect": "Sign in",
+    "unlock": "I have signed in with the bank, continue"
   },
   "passwordAdvice": {
     "title": "Set an app password first?",

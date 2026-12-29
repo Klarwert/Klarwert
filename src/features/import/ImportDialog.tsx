@@ -25,8 +25,8 @@ import { useFileImport } from "./useFileImport";
 const HISTORY_LENGTH = 12;
 const WATCH_OPTIONS = ["off", "downloads", "own"] as const;
 
-/** Diese lassen sich mit wenigen Klicks verbinden. Alle anderen stehen in der Auswahl dahinter. */
-const QUICK_PROVIDERS = PROVIDERS.filter((p) => p.connect && p.popular);
+/** Diese lassen sich verbinden und kommen am häufigsten vor. Alle anderen stehen in der Auswahl dahinter. */
+const QUICK_PROVIDERS = PROVIDERS.filter((p) => p.popular && (p.connect || p.group === "bank"));
 
 /** Der eine Ort für neue Daten: verbinden, Zeitplan, Dateien, und was zuletzt passiert ist. */
 export function ImportDialog() {

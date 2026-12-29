@@ -14,6 +14,8 @@ export interface ConnectTarget {
   bankName: string | null;
   /** Gesetzt, wenn eine abgelaufene Verbindung erneuert wird */
   connectionId: number | null;
+  /** FinTS: Kürzel der Bankengruppe wie in `guides.ts`, oder gleich die Bankleitzahl */
+  fints?: { group?: string; code?: string };
 }
 
 interface SyncState {

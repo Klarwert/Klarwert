@@ -293,7 +293,7 @@
       "offerHint": "Thesarium findet neue Kontoauszüge dann im Ordner „Downloads“.",
       "byItself": "Automatisch",
       "byFile": "Mit einer Datei",
-      "connectText": "Verbinde deine Bank einmal, danach kommen neue Buchungen und Depotstände von selbst. Kostenlos, nur lesend und ohne Thesarium-Server.",
+      "connectText": "Verbinde deine Bank einmal. Danach kommen neue Buchungen und Depotstände von selbst oder auf Knopfdruck, je nach Weg. Kostenlos, nur lesend und ohne Thesarium-Server.",
       "connectOther": "Andere Bank oder anderes Depot",
       "connectMore": "Weitere Bank verbinden",
       "paypal_one": "Eine PayPal-Buchung kennt jetzt ihren Laden",

@@ -1,0 +1,74 @@
+> HKIDN:2 HKVVB:3 HKSYN:3
+HIRMG:2:2+3060::Teilweise liegen Warnungen vor.+0010::Nachricht entgegengenommen.'
+HIRMS:3:2:4+3920::Zugelassene Ein- und Zwei-Schritt-Verfahren für den Benutzer:940'
+HIRMS:4:2:5+0020::Auftrag ausgeführt.'
+HIBPA:5:3:4+33+280:12030000+Deutsche Kreditbank Aktiengesellschaft+1+1+300'
+HICAZS:16:1:4+1+1+0+450:N:N:urn?:iso?:std?:iso?:20022?:tech?:xsd?:camt.052.001.08:urn?:iso?:std?:iso?:20022?:tech?:xsd?:camt.052.001.02'
+HIKAZS:50:6:4+1+1+0+360:N:N'
+HIKAZS:51:7:4+1+1+0+360:N:N'
+HISALS:59:6:4+1+1+0'
+HISALS:60:7:4+1+1+0'
+HISALS:61:8:4+1+1+0+N'
+HIWPDS:64:6:4+1+1+0+N:N:N'
+HISPAS:71:1:4+1+1+0+N:J:N'
+HISPAS:72:2:4+1+1+0+N:J:N'
+HISPAS:73:3:4+1+1+0+N:J:N'
+HITABS:74:4:4+1+1+0'
+HITABS:75:5:4+1+1+0'
+HIPINS:76:1:4+1+1+0+5:38:6:Anmeldename:Anmeldename:HKTAN:N:HKCAZ:J:HKKAZ:J:HKSAL:J:HKWPD:N:HKSPA:J:HKTAB:N'
+HITANS:77:6:4+1+1+0+N:N:0:910:2:HHD1.3.0:::chipTAN manuell:6:1:TAN-Nummer:2048:N:1:N:0:0:N:J:00:0:N::913:2:Q1S:Secoder_UC:1.2.0:chipTAN QR:6:1:TAN-Nummer:2048:N:1:N:0:0:N:J:00:0:N'
+HITANS:78:7:4+1+1+0+N:N:0:940:2:SealOne:Decoupled::DKB App:::DKB App:2048:N:1:N:0:0:N:J:00:0:N::999:5:3:J:J:910:2:HHD1.3.0:::chipTAN manuell:6:1:TAN-Nummer:2048:N:1:N:0:0:N:J:00:0:N:::::::913:2:Q1S:Secoder_UC:1.2.0:chipTAN QR:6:1:TAN-Nummer:2048:N:1:N:0:0:N:J:00:0:N'
+HISYN:79:4:5+atvJi/SiMM4AT6HbCZQx5G'
+
+> HKEND:1
+HIRMG:2:2+0100::Dialog beendet'
+HIRMS:3:2:3+0100::Dialog beendet'
+
+> HKIDN:2 HKVVB:3 HKTAN:7
+HIRMG:2:2+3060::Teilweise liegen Warnungen vor.+0010::Nachricht entgegengenommen.'
+HIRMS:3:2:5+3955::Sicherheitsfreigabe erfolgt über anderen Kanal+0030::Auftrag empfangen - Sicherheitsfreigabe erforderlich'
+HITAN:4:7:5+4++DIALOG0002+Bitte bestätigen'
+
+> HKTAN:7
+HIRMG:2:2+3060::Teilweise liegen Warnungen vor.+0010::Nachricht entgegengenommen.'
+HIRMS:3:2:3+3956::Starke Kundenauthentifizierung noch ausstehend'
+HITAN:4:7:3+S++DIALOG0002+Bitte bestätigen'
+
+> HKTAN:7
+HIRMG:2:2+3060::Teilweise liegen Warnungen vor.+0010::Nachricht entgegengenommen.'
+HIRMS:3:2:3+3920::Zugelassene Ein- und Zwei-Schritt-Verfahren für den Benutzer:940+0900::TAN gültig'
+HITAN:4:7:3+S++DIALOG0002'
+HIUPD:80:6:3+5565824196:00:280:12030000+DE08120300005565824196+9886728036_t+1+EUR+x+x+x++HKCAZ:1+HKKAZ:1+HKSAL:1+HKSPA:1+HKTAB:1'
+HIUPD:84:6:3+7638917565824200:00:280:12030000++9886728036_t+50+EUR+x+x+x++HKCAZ:1+HKKAZ:1+HKSAL:1+HKTAB:1'
+
+> HKSAL:8 HKTAN:7
+HIRMG:2:2+3060::Teilweise liegen Warnungen vor.+0010::Nachricht entgegengenommen.'
+HIRMS:3:2:3+0020::Auftrag ausgeführt.'
+HIRMS:4:2:4+3076::Keine starke Authentifizierung erforderlich.'
+HISAL:5:8:3+DE08120300005565824196:BYLADEM1001:5565824196:00:280:12030000+x+EUR+C:1,11:EUR:20261107++1,11:EUR'
+HITAN:6:7:4+4++noref+nochallenge'
+
+> HKCAZ:1 HKTAN:7
+HIRMG:2:2+3060::Teilweise liegen Warnungen vor.+0010::Nachricht entgegengenommen.'
+HIRMS:3:2:3+3010::Es liegen keine Einträge vor.'
+HIRMS:4:2:4+3076::Keine starke Authentifizierung erforderlich.'
+HICAZ:5:1:3+DE08120300005565824196:BYLADEM1001:5565824196:00:280:12030000+urn?:iso?:std?:iso?:20022?:tech?:xsd?:camt.052.001.08+@4@<a/>'
+HITAN:6:7:4+4++noref+nochallenge'
+
+> HKSAL:8 HKTAN:7
+HIRMG:2:2+3060::Teilweise liegen Warnungen vor.+0010::Nachricht entgegengenommen.'
+HIRMS:3:2:3+0020::Auftrag ausgeführt.'
+HIRMS:4:2:4+3076::Keine starke Authentifizierung erforderlich.'
+HISAL:5:8:3+::7638917565824200:00:280:12030000+x+EUR+C:1,11:EUR:20261107'
+HITAN:6:7:4+4++noref+nochallenge'
+
+> HKCAZ:1 HKTAN:7
+HIRMG:2:2+3060::Teilweise liegen Warnungen vor.+0010::Nachricht entgegengenommen.'
+HIRMS:3:2:3+0020::Auftrag ausgeführt.'
+HIRMS:4:2:4+3076::Keine starke Authentifizierung erforderlich.'
+HICAZ:5:1:3+::7638917565824200:00:280:12030000+urn?:iso?:std?:iso?:20022?:tech?:xsd?:camt.052.001.08+@4@<a/>'
+HITAN:6:7:4+4++noref+nochallenge'
+
+> HKEND:1
+HIRMG:2:2+0100::Dialog beendet'
+HIRMS:3:2:3+0100::Dialog beendet'

@@ -22,7 +22,7 @@ interface Props {
 
 /** Ordnet die Konten der Bank den Konten in Thesarium zu. Vorausgewählt ist, was am ehesten passt. */
 export function AccountMapping({ pending, connectionId, busy, onConfirm }: Props) {
-  const { t } = useTranslation(["sync", "vermoegen"]);
+  const { t } = useTranslation(["sync", "vermoegen", "schutz"]);
   const { data: persons } = usePersons();
   const [options, setOptions] = useState<AccountOptions | null>(null);
   const [ownerIds, setOwnerIds] = useState<number[]>([]);
@@ -36,7 +36,7 @@ export function AccountMapping({ pending, connectionId, busy, onConfirm }: Props
   }, [persons]);
 
   if (!options) return null;
-  const { choices, available } = options;
+  const { choices, available, moving } = options;
   const setChoice = (id: string, choice: AccountChoice) => setOptions({ ...options, choices: { ...choices, [id]: choice } });
   const selected = Object.values(choices).filter((c) => c.mode !== "skip");
   const createsNew = selected.some((c) => c.mode === "new");
@@ -116,6 +116,9 @@ export function AccountMapping({ pending, connectionId, busy, onConfirm }: Props
                     </Select>
                   )}
                 </div>
+              )}
+              {choice.mode === "existing" && moving.has(choice.assetId) && (
+                <p className="text-xs text-subtle">{t("mapping.moves", { way: t(`schutz:connections.via.${moving.get(choice.assetId)!.provider}`) })}</p>
               )}
               {choice.mode === "existing" && account.kind === "depot" && (
                 <p className="text-xs text-subtle">{t("mapping.depotHint")}</p>

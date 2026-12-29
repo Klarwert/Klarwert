@@ -1,0 +1,32 @@
+> HKIDN:2 HKVVB:3 HKSYN:3
+HIRMG:2:2:+3060::Teilweise liegen Warnungen/Hinweise vor.'
+HIRMS:3:2:3+0020::Angemeldet.'
+HIRMS:4:2:4+0020::Informationen fehlerfrei entgegengenommen.+3050::BPD nicht mehr aktuell. Aktuelle Version folgt.+3920::Zugelassene Ein- und Zwei-Schritt-Verfahren fur den Benutzer:900'
+HIRMS:5:2:5+0020::Die Synchronisierung der Kundensystem-ID war erfolgreich.'
+HISPAS:8:1:4+1+1+0+J:J:J'
+HITANS:11:1:4+1+1+0+J:N:0:0:900:2:iTAN:iTAN:6:1:Index:3:1:N:N'
+HIKAZS:12:5:4+1+1+390:N:N'
+HIWPDS:16:6:4+1+1+0+N:N:N'
+HIWPDS:17:5:4+1+1+N:N:N'
+HISALS:24:5:4+1+1'
+HIPINS:27:1:4+1+1+0+5:10:6:Kontonummer::HKSPA:N:HKTAN:N:HKKAZ:N:HKWPD:N:HKSAL:N'
+HISYN:28:4:5+FAKEKUNDENSYSTEMIDabcdefghijkl'
+
+> HKEND:1
+HIRMG:2:2:+0100::Der Dialog wurde beendet.'
+HIRMS:3:2:3+0020::Benutzer abgemeldet.'
+
+> HKIDN:2 HKVVB:3
+HIRMG:2:2:+3060::Teilweise liegen Warnungen/Hinweise vor.'
+HIRMS:3:2:3+0020::Angemeldet.'
+HIRMS:4:2:4+0020::Informationen fehlerfrei entgegengenommen.+3050::UPD nicht mehr aktuell. Aktuelle Version folgt.+3920::Zugelassene Ein- und Zwei-Schritt-Verfahren fur den Benutzer:900'
+HIUPD:7:6:4+5575453216::280:50010517+DE63500105175575453216+1234567842++EUR+NUTZER, NAME++Extra-Konto++HKKAZ:1+HKSAL:1+HKSPA:1'
+
+> HKSAL:5
+HIRMG:2:2+0010::Die Nachricht wurde entgegengenommen.'
+HISAL:4:5:3+5575453216::280:50010517+Extra-Konto+EUR+C:1,11:EUR:20261224'
+
+> HKKAZ:5
+HIRMG:2:2:+0010::Die Nachricht wurde entgegengenommen.'
+HIRMS:3:2:3+0020::Der Auftrag wurde ausgefuhrt.'
+HIKAZ:4:5:3+@0@'

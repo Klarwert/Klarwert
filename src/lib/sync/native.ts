@@ -42,12 +42,18 @@ const NATIVE_CODES: SyncErrorCode[] = [
   "no_accounts",
   "bank_unavailable",
   "not_registered",
+  "access_locked",
+  "pin_stopped",
+  "method_unsupported",
+  "tan_timeout",
   "unexpected",
 ];
 
 export function nativeError(e: unknown, otherwise: SyncErrorCode = "network"): SyncError {
   const message = e instanceof Error ? e.message : String(e);
-  return new SyncError(NATIVE_CODES.find((code) => message.startsWith(code)) ?? otherwise, message);
+  const code = NATIVE_CODES.find((c) => message.startsWith(c));
+  // Hinter dem Code steht höchstens noch, was für eine Fehlermeldung an Thesarium hilft.
+  return code ? new SyncError(code, message.slice(code.length).replace(/^:\s*/, "") || undefined) : new SyncError(otherwise, message);
 }
 
 async function call<T>(command: string, args: Record<string, unknown> = {}): Promise<T> {

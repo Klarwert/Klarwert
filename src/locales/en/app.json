@@ -293,7 +293,7 @@
       "offerHint": "Thesarium will then pick up new statements from your Downloads folder.",
       "byItself": "Automatically",
       "byFile": "From a file",
-      "connectText": "Connect your bank once, and new transactions and holdings arrive by themselves. Free, read-only and without any Thesarium server.",
+      "connectText": "Connect your bank once. After that, new transactions and holdings arrive by themselves or at the click of a button, depending on the way. Free, read-only and without any Thesarium server.",
       "connectOther": "Another bank or broker",
       "connectMore": "Connect another bank",
       "paypal_one": "One PayPal transaction now shows its shop",

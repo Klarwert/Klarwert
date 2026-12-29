@@ -5,6 +5,17 @@ Format nach [Keep a Changelog](https://keepachangelog.com/de/1.0.0/), Versionssc
 
 ## [Unveröffentlicht]
 
+## [0.2.7] – 2026-12-29
+
+### Hinzugefügt
+- **Direkt zur Bank mit FinTS:** Thesarium holt Umsätze, Kontostände und den Bestand im Depot jetzt auch ohne Dienst dazwischen, etwa bei Sparkassen, Volksbanken, DKB, ING, comdirect, Consorsbank, Commerzbank und Deutscher Bank. Du brauchst nur Anmeldename und PIN deines Online-Bankings. Die PIN speichert Thesarium nie, deshalb fragt es sie bei jedem Abruf. Der Weg ist neu und steht als „Neu“ zur Auswahl.
+- **Alle Wege auf einen Blick:** Bei jeder Bank siehst du, wie deine Daten in die App kommen, was es dich kostet und was Thesarium empfiehlt. Die anderen Wege stehen direkt darunter, die Datei liest du an derselben Stelle ein.
+- **Bevorzugter Weg:** Du legst einmal fest, ob es möglichst von selbst laufen, direkt beim Anbieter bleiben oder mit Dateien gehen soll. Je Bank kannst du trotzdem etwas anderes nehmen.
+- **Weg wechseln ohne doppelte Konten:** Verbindest du eine Bank auf einem anderen Weg, führt Thesarium deine Konten weiter und beendet danach den alten Zugang.
+
+### Behoben
+- Zahlungen ohne Namen, etwa mit der Kreditkarte, zeigen den Verwendungszweck statt eines allgemeinen Worts.
+
 ## [0.2.6] – 2026-12-28
 
 ### Geändert

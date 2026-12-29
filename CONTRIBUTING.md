@@ -39,6 +39,25 @@ Nur für Änderungen am nativen Teil (`src-tauri`) oder den Schlüsselbund brauc
 [Rust](https://rustup.rs) und startest mit `npm run tauri dev`. Auch dieser Entwicklungsbau hat eigene Daten. Ein
 installiertes Thesarium bleibt unberührt.
 
+### FinTS ausprobieren und Banken ergänzen
+
+**Ansehen** kannst du alles mit `npm run dev:web`, ohne Konto und ohne Registriernummer. Eine nachgebaute Bank antwortet, der
+Anmeldename steuert, wie: `tan`, `gesperrt` oder `neu`, alles andere führt zur Freigabe in der App. Die PIN `falsch` lehnt sie ab.
+
+**Mit einem echten Konto** brauchst du eine eigene Registriernummer. Die gibt es
+[kostenlos bei der Deutschen Kreditwirtschaft](https://www.fints.org/de/hersteller/produktregistrierung). Gib sie nur in der Umgebung mit, nie im Code:
+
+```bash
+read -rs FINTS_PRODUCT_ID && export FINTS_PRODUCT_ID   # einfügen, Enter. So steht sie nicht im Verlauf
+npm run tauri dev
+```
+
+**Es klappt mit deiner Bank?** Dann setz bei ihr in [guides.ts](src/lib/providers/guides.ts) `fintsProven: true` und schreib in den Pull
+Request, was du geprüft hast: Anmeldung, Umsätze, Kontostand, Depot. Ab dann empfiehlt Thesarium diesen Weg.
+
+**Deine Bank fehlt?** Trag ihren Server in `scripts/build-fints-banks.mjs` ein und bau die Liste neu. Wie das geht, steht oben im
+Skript. **Etwas geht schief?** Am meisten hilft ein bereinigter Mitschnitt: [recorded/README.md](src-tauri/src/fints/recorded/README.md).
+
 ### So kommt deine Änderung ins Projekt
 
 1. Bei größeren Vorhaben: Schreib vorher ein kurzes Issue. So arbeitest du nicht umsonst.
@@ -57,6 +76,7 @@ Einen Einstieg bieten die Issues mit dem Label
   `src/lib/providers/guides.ts`.
 - **Zusammengehörige Schreibvorgänge** laufen durch `runInTransaction`, damit nie halbe Daten übrig bleiben.
 - **Datenbank:** Neue Spalten und Tabellen ja, bestehende umbauen nein. Sonst verlieren Nutzer beim Update Daten.
+- **Wege zur Bank:** Welcher empfohlen wird, entscheidet allein `recommendWay` in `src/lib/providers/ways.ts`.
 - **Neue Netzwerkzugriffe** nur nach Absprache, abgeschaltet als Voreinstellung und eingetragen in `src-tauri/src/http_rules.json`.
 
 Wie eine neue Version entsteht, steht in [docs/release.md](docs/release.md).

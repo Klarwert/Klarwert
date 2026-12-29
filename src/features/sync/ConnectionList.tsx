@@ -7,6 +7,7 @@ import type { BankConnectionWithAccounts } from "@/db/repositories/bankConnectio
 import { formatDate, todayIso, formatTime } from "@/lib/dates";
 import { daysBetween } from "@/lib/portfolio/performance";
 import { resetOpenTans } from "@/lib/sync/providers/comdirect";
+import { allowFintsLogin } from "@/lib/sync/providers/fints";
 import { cn } from "@/lib/utils";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { useSyncStore, type ConnectTarget } from "@/stores/syncStore";
@@ -28,8 +29,8 @@ export function needsRenewal(connection: BankConnectionWithAccounts): boolean {
 }
 
 export function renewTarget(connection: BankConnectionWithAccounts): ConnectTarget {
-  const config = JSON.parse(connection.config_json) as { bank?: string };
-  return { provider: connection.provider, bankName: config.bank ?? null, connectionId: connection.id };
+  const config = JSON.parse(connection.config_json) as { bank?: string; bankCode?: string };
+  return { provider: connection.provider, bankName: config.bank ?? null, connectionId: connection.id, fints: config.bankCode ? { code: config.bankCode } : undefined };
 }
 
 /** Braucht die Verbindung etwas vom Nutzer? */
@@ -124,6 +125,11 @@ export function ConnectionList() {
                 {error.code === "tan_locked" && (
                   <button type="button" className="mt-1 underline" onClick={() => void resetOpenTans().then(() => sync([connection]))}>
                     {t("comdirect.unlock")}
+                  </button>
+                )}
+                {error.code === "pin_stopped" && (
+                  <button type="button" className="mt-1 underline" onClick={() => void allowFintsLogin().then(() => sync([connection]))}>
+                    {t("fints.unlock")}
                   </button>
                 )}
               </div>

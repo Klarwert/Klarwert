@@ -14,11 +14,15 @@ braucht keinen Thesarium-Server, und sie nutzt nur Wege, die der Anbieter selbst
 | Anbieter | Weg | Ablauf |
 |---|---|---|
 | DKB, C24 und andere Banken | [Enable Banking](https://enablebanking.com) (PSD2-Kontoinformationsdienst) mit eigenem Zugang des Nutzers | automatisch, etwa alle 90 bis 180 Tage neu anmelden |
+| Sparkassen, Volksbanken, DKB, ING und andere Banken | [FinTS](012-fints.md), direkt zur Bank (seit 0.2.7) | auf Knopfdruck, PIN und meist eine Freigabe bei jedem Abruf |
 | comdirect (Konto und Depot) | offizielle REST-Schnittstelle | auf Knopfdruck, PIN und TAN bei jedem Abruf |
 | Scalable Capital | offizielles Kommandozeilenprogramm, vom Nutzer selbst installiert | automatisch |
 | Trade Republic | offizieller CSV-Export | Datei auswählen |
 
 - **Alles ist freiwillig.** Ohne eingerichtete Verbindung gibt es keinen Abruf, der Dateiimport bleibt vollwertig.
+- **Mehrere Wege je Bank** (seit 0.2.7). Thesarium empfiehlt einen, die anderen bleiben zur Auswahl, die Datei steht immer daneben. In den
+  Einstellungen legt der Nutzer fest, was ihm wichtig ist: möglichst von selbst, direkt oder mit Dateien. Beim Wechsel führt Thesarium die
+  Konten weiter. Die Regeln stehen in `src/lib/providers/ways.ts`.
 - **Nur lesen.** Der native Teil lässt nur die Adressen aus `src-tauri/src/http_rules.json` zu, für Scalable nur fünf
   feste Lesebefehle. Überweisungen und Orders sind dadurch technisch ausgeschlossen, nicht nur nicht vorgesehen.
 - **Geheimnisse getrennt und verschlüsselt.** Schlüssel, Client-Secret und Sitzungen liegen in `zugaenge.tresor`
@@ -35,8 +39,6 @@ braucht keinen Thesarium-Server, und sie nutzt nur Wege, die der Anbieter selbst
 
 - **Inoffizielle Schnittstellen für Trade Republic** (pytr und ähnliche): Verstoß gegen die Nutzungsbedingungen, brechen
   ohne Vorwarnung, verlangen Telefonnummer und PIN.
-- **FinTS/HBCI:** verlangt eine Produktregistrierung und die Banking-PIN in der App. C24 bietet es nicht an. Seit Dezember
-  2026 ist die Registrierung beantragt und der Weg vorbereitet: [ADR-012](012-fints.md).
 - **Rücksprung aus dem Browser ohne Kopieren:** Enable Banking verlangt eine Adresse mit `https`. Auf dem eigenen Gerät bräuchte die ein
   Zertifikat, dem der Browser vertraut, im Netz einen Server, der jeden Anmeldecode sieht. Beides ist schlechter als einmal kopieren.
 - **Ein gemeinsamer Zugang für alle Nutzer:** bräuchte einen Server, der fremde Kontodaten sieht, und kostet Geld.

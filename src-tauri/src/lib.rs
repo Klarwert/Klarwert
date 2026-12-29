@@ -105,6 +105,7 @@ pub fn run() {
             vault::vault_delete,
             http::http_request,
             fints::fints_banks,
+            fints::fints_allow_login,
             fints::fints_open,
             fints::fints_continue,
             fints::fints_save,

@@ -2,7 +2,7 @@
 
 Für alle, die nachprüfen wollen, wie Thesarium Finanzdaten schützt. Die Kurzfassung steht in [SECURITY.md](../SECURITY.md),
 die Entscheidungen mit ihren verworfenen Wegen in [ADR-010](adr/010-konten-synchronisierung.md),
-[ADR-011](adr/011-verschluesselung.md) und [ADR-013](adr/013-updates-in-der-app.md).
+[ADR-011](adr/011-verschluesselung.md), [ADR-012](adr/012-fints.md) und [ADR-013](adr/013-updates-in-der-app.md).
 
 **Was es nicht gibt:** Niemand Unabhängiges hat Thesarium bisher geprüft, und es hat kein Sicherheitszertifikat. Der Quellcode
 ist öffentlich, das ermöglicht Prüfungen, ersetzt sie aber nicht.
@@ -85,12 +85,14 @@ Solange Thesarium offen ist, liegen Schlüssel und angezeigte Buchungen im Arbei
 
 ## Verbindungen
 
-Alles ist ab Werk aus. Diese Liste ist vollständig, ein Test vergleicht sie mit `src-tauri/src/http_rules.json`.
+Alles ist ab Werk aus. Diese Liste ist vollständig, ein Test vergleicht sie mit `src-tauri/src/http_rules.json`. Die Server der Banken
+für FinTS stehen einzeln in `src-tauri/src/fints/banks.json`.
 
 | Adresse | Wofür | Was hingeht | Was zurückkommt |
 |---|---|---|---|
 | `api.enablebanking.com` | Bankkonten | Anwendungskennung, signierte Anfrage, Bank, Zeitraum | IBAN, Kontoname, Kontostand, Buchungen mit Datum, Betrag, Gegenseite und Verwendungszweck |
 | `api.comdirect.de` | Konten und Depot bei comdirect | Zugangsnummer, PIN, API-Daten, TAN | Konten, Buchungen, Kontostand, Bestand, Orders |
+| Server deiner Bank | Konten und Depot über FinTS | Anmeldename, PIN, TAN, Kontonummer, Zeitraum, Registriernummer von Thesarium | Konten, Buchungen, Kontostand, Bestand |
 | `query2.finance.yahoo.com` | Kurse, Dividenden, Splits, Branche | Kürzel oder ISIN des Wertpapiers, Zeitraum | Kurse |
 | `data.alpaca.markets` | Kurse, wenn du Alpaca wählst | Kürzel, dein Alpaca-Schlüssel | Kurse |
 | `api.openfigi.com` | Kürzel finden, die Yahoo nicht kennt | ISIN oder WKN | Kürzel |
@@ -150,7 +152,18 @@ Quelltext (Version 1.5.1) spricht es mit `de.scalable.capital` und `secure.scala
 
 ### FinTS
 
-Der direkte Weg zur Bank ist vorbereitet, aber abgeschaltet, siehe [ADR-012](adr/012-fints.md).
+Thesarium spricht hier selbst mit dem Server deiner Bank, ohne Dienst dazwischen. Dafür gibst du die PIN in Thesarium ein.
+
+- **Nur lesen:** Die PIN selbst erlaubt bei der Bank mehr als Lesen. Thesarium kann aber nur Aufträge bauen, die in einer festen Liste
+  stehen (`message.rs`): anmelden, Konten, Umsätze, Kontostand, Bestand. Überweisungen, Lastschriften und Orders fehlen darin.
+- **Nur an deine Bank:** Die Oberfläche nennt eine Bankleitzahl, die Adresse dazu kennt nur der native Teil. In die Liste kommt eine Bank
+  erst, wenn zwei Quellen dieselbe Adresse nennen. Vor der Anmeldung steht im Dialog, an welchen Server die PIN geht.
+- **PIN und TAN:** Thesarium speichert beide nie. Die PIN bleibt im Speicher, bis der Abruf endet oder Thesarium sperrt, und wird dann
+  überschrieben. Verschlüsselt gespeichert werden Anmeldename, TAN-Verfahren und die Kennung, die deine Bank dem Gerät gibt.
+- **Kein gesperrtes Online-Banking:** Eine abgelehnte PIN schickt Thesarium nie noch einmal. Nach zwei Ablehnungen hört es auf, bis du
+  bestätigst, dass du dich bei der Bank anmelden konntest. Die meisten Banken sperren nach der dritten.
+- **Registriernummer:** Sie nennt der Bank das Programm und öffnet kein Konto. Trotzdem steht sie weder im Quelltext noch lesbar im
+  Programm, siehe [ADR-012](adr/012-fints.md#die-registriernummer).
 
 ## Dateien von außen
 
@@ -175,6 +188,9 @@ Der direkte Weg zur Bank ist vorbereitet, aber abgeschaltet, siehe [ADR-012](adr
 | Datei mit Zugangsdaten unlesbar | wird aufgehoben, nie überschrieben | `eine_unlesbare_datei_wird_nie_ueberschrieben` |
 | Oberfläche will Zugangsdaten auslesen | bekommt nur, was hinterlegt ist | `die_uebersicht_verraet_keine_geheimnisse` |
 | Aufruf einer fremden Adresse, Order oder Überweisung | abgelehnt | `verbietet_fremde_ziele_und_umgehungen`, `verbietet_orders_und_ueberweisungen` |
+| Überweisung oder Order über FinTS | lässt sich nicht bauen | `auftraege_die_geld_bewegen_lassen_sich_nicht_bauen` |
+| PIN an einen fremden Server schicken | Adressen kommen nur aus der geprüften Liste | `die_liste_nennt_nur_bekannte_server` |
+| Falsche PIN sperrt das Online-Banking | geht genau einmal hinaus, nach zwei ist Schluss | `eine_falsche_pin_wird_genau_einmal_gesendet`, `nach_zwei_falschen_pins_ist_schluss` |
 | Fremdes Programm namens `sc` | läuft erst nach deiner Bestätigung | `ein_anderes_programm_braucht_eine_neue_bestaetigung` |
 | Falsche Anmeldeseite untergeschoben | der Browser öffnet nur Seiten von Enable Banking | `im_browser_oeffnet_sich_nur_enable_banking` |
 | Oberfläche will eine beliebige Datei wegwerfen | nur die gewählte Schlüsseldatei, nur einmal | `nur_die_gewaehlte_schluesseldatei_landet_im_papierkorb` |
@@ -187,6 +203,7 @@ Der direkte Weg zur Bank ist vorbereitet, aber abgeschaltet, siehe [ADR-012](adr
 | Befehle in Spaltennamen einer Sicherung | werden nicht ausgeführt | `backup.safety.test.ts` |
 | Bank nicht erreichbar beim Trennen | getrennt, Thesarium nennt die offene Freigabe | `security.integration.test.ts` |
 | Gefälschtes oder älteres Update | nicht installiert | Unterschrift und Version prüft das Update-Modul von Tauri, `scripts/update-manifest.mjs` prüft jedes Release vor dem Veröffentlichen |
+| Registriernummer für FinTS gerät in den Quelltext | die Tests schlagen fehl | `productId.test.ts` |
 | Übernommenes npm-Paket will ein Update unterschreiben | kommt nicht an den Schlüssel | `minisign.test.ts` prüft den Release-Ablauf |
 
 ## Bauen und Veröffentlichen
@@ -198,7 +215,8 @@ Der direkte Weg zur Bank ist vorbereitet, aber abgeschaltet, siehe [ADR-012](adr
   gh attestation verify Thesarium_0.2.4_universal.dmg --repo Thesarium/Thesarium
   ```
 
-- **Der Schlüssel für Updates** ist vom Bauen getrennt. Der Job, in dem npm-Pakete laufen, darf nur lesen und kennt kein Geheimnis. Der Job zum
+- **Der Schlüssel für Updates** ist vom Bauen getrennt. Der Job, in dem npm-Pakete laufen, darf nur lesen und kennt ihn nicht. Er bekommt nur die
+  Registriernummer für FinTS, und die erst, wenn die Oberfläche fertig gebaut ist. Der Job zum
   Unterschreiben wartet auf eine Freigabe von Hand und benutzt nur Node und zwei eigene Skripte. Wer ein Paket übernimmt, könnte weiterhin
   verändern, was gebaut wird. Aber nur für dieses eine Release, nicht für beliebige Updates.
 - **Erst prüfen, dann veröffentlichen:** Genau die unterschriebenen Dateien installiert und startet der Ablauf unter Windows und sechs

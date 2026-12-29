@@ -9,6 +9,8 @@
     "description": "Wo liegt es? Dann siehst du Schritt für Schritt, wie es geht.",
     "privacy": "Der Abruf läuft von diesem Gerät aus über offizielle Wege. Einen Thesarium-Server gibt es nicht, und Thesarium kann kein Geld bewegen.",
     "search": "Bank, Broker oder App suchen",
+    "file": "Du hast schon eine Datei?",
+    "fileHint": "Hier ablegen oder klicken. Thesarium erkennt Bank und Konto.",
     "popular": "Häufig genutzt",
     "groups": {
       "bank": "Banken",
@@ -46,6 +48,41 @@
     "otherBank": "Bank",
     "renewed": "Neu angemeldet."
   },
+  "ways": {
+    "recommended": "Empfohlen",
+    "new": "Neu",
+    "other": "Anderen Weg wählen",
+    "uncertain": "Die meisten Banken sind dabei. Ob deine dazugehört, siehst du gleich in der Liste.",
+    "enable_banking": {
+      "title": "Über Enable Banking",
+      "text": "Läuft nach dem Einrichten von selbst. Enable Banking, ein in der EU beaufsichtigter Dienst, leitet deine Buchungen von der Bank an Thesarium weiter.",
+      "effort": "Einrichten: beim ersten Mal etwa zehn Minuten · Neu anmelden: alle paar Monate"
+    },
+    "fints": {
+      "title": "Direkt bei der Bank (FinTS)",
+      "text": "Kein Dienst dazwischen. Dafür gibst du bei jedem Abruf deine PIN ein, meist kommt noch eine Freigabe in der App deiner Bank dazu.",
+      "depot": "Du bekommst den Bestand mit Kursen, aber keine Käufe, Verkäufe und Dividenden.",
+      "effort": "Einrichten: etwa eine Minute · Abrufen: auf Knopfdruck"
+    },
+    "comdirect": {
+      "title": "Über die Schnittstelle von comdirect",
+      "text": "Konto und Depot mit allen Käufen, Verkäufen und Dividenden. Jeder Abruf braucht deine PIN und eine TAN.",
+      "effort": "Einrichten: etwa zwei Minuten · Abrufen: auf Knopfdruck"
+    },
+    "scalable": {
+      "title": "Über das Programm von Scalable",
+      "text": "Läuft nach dem Einrichten von selbst und bringt Bestand, Buchungen und Guthaben.",
+      "effort": "Einrichten: einige Minuten, einmal im Terminal · Neu anmelden: ab und zu"
+    },
+    "preference": {
+      "label": "Bevorzugter Weg",
+      "hint": "Steht bei jeder Bank oben, wenn es ihn dort gibt. Die anderen bleiben zur Auswahl.",
+      "recommended": "Empfehlung von Thesarium",
+      "automatic": "Möglichst von selbst",
+      "direct": "Direkt beim Anbieter",
+      "file": "Mit Dateien"
+    }
+  },
   "mapping": {
     "intro": "Diese Konten hat deine Bank freigegeben. Thesarium legt sie neu an oder führt ein vorhandenes Konto weiter.",
     "targetLabel": "Ziel für {{name}}",
@@ -56,6 +93,7 @@
     "typeLabel": "Kontotyp",
     "owners": "Wem gehören die neuen Konten?",
     "depotHint": "Der Bestand in diesem Depot kommt ab jetzt von der Bank und ersetzt von Hand eingetragene Positionen.",
+    "moves": "Bisher abgerufen: {{way}}. Ab jetzt auf dem neuen Weg, deine Buchungen bleiben.",
     "confirm": "Übernehmen und abrufen",
     "loading": "Buchungen werden geholt…",
     "loadingHint": "Beim ersten Mal kann das ein bis zwei Minuten dauern.",
@@ -93,7 +131,8 @@
     },
     "bankApp": {
       "title": "In der App deiner Bank freigeben",
-      "description": "Öffne die App deiner Bank und gib den Zugriff frei. Thesarium macht danach von selbst weiter."
+      "description": "Öffne die App deiner Bank und gib den Zugriff frei. Thesarium macht danach von selbst weiter.",
+      "confirm": "Ich habe freigegeben"
     },
     "method": {
       "title": "Welches TAN-Verfahren?",
@@ -312,17 +351,21 @@
     "not_installed": "Das Programm von Scalable wurde nicht gefunden. Installiere es wie in Schritt 2 und versuche es noch einmal.",
     "unexpected": "Der Anbieter hat unerwartet geantwortet. Versuche es noch einmal. Bleibt es dabei, hilft die Meldung darunter bei einer Fehlermeldung an Thesarium.",
     "accounts_not_linked": "Die Anmeldung hat geklappt, aber Enable Banking gibt die Konten noch nicht heraus. Schalte die Bank zuerst dort frei, so wie unten beschrieben.",
-    "not_registered": "Die Bank lässt Thesarium auf diesem Weg noch nicht zu.",
+    "not_registered": "Diese Bank kennt Thesarium auf dem direkten Weg noch nicht. Banken übernehmen neue Programme nach und nach, das kann einige Wochen dauern. Nimm bis dahin einen anderen Weg.",
     "login_timeout": "Nach zehn Minuten kam keine Bestätigung von deiner Bank an. Öffne deine Banking-App, lehne alte Anfragen ab und melde dich noch einmal an. Klappt es wieder nicht, hol dir die Buchungen vorerst als Datei.",
     "vault_unreadable": "Die gespeicherten Zugangsdaten lassen sich nicht mehr lesen, zum Beispiel nach einem Umzug. Richte die Bank neu ein. Thesarium hebt die alte Datei auf und überschreibt sie nicht.",
-    "program_unconfirmed": "Bestätige einmal, welches Programm Thesarium für Scalable aufrufen darf."
+    "program_unconfirmed": "Bestätige einmal, welches Programm Thesarium für Scalable aufrufen darf.",
+    "access_locked": "Deine Bank hat den Zugang gesperrt, meist nach mehreren falschen Eingaben. Melde dich im Online-Banking deiner Bank an und hebe die Sperre dort auf.",
+    "pin_stopped": "Die Bank hat die Anmeldung zweimal abgelehnt. Nach dem dritten Mal sperren viele Banken den Zugang, deshalb hält Thesarium hier an. Melde dich zuerst im Online-Banking deiner Bank an.",
+    "method_unsupported": "Deine Bank bietet dir nur TAN-Verfahren an, die Thesarium nicht bedienen kann, zum Beispiel chipTAN mit blinkender Grafik. Richte bei der Bank die Freigabe in der App ein oder nimm einen anderen Weg.",
+    "no_fints_accounts": "Die Bank nennt auf diesem Weg keine Konten. Manche Banken schalten FinTS erst frei, wenn du es im Online-Banking erlaubst."
   },
   "guide": {
     "introAuto": "Thesarium holt neue Buchungen von selbst ab.",
     "introFile": "So kommst du an die Datei:",
     "introManual": "Hier geht es nur von Hand.",
-    "connect": "Automatisch verbinden",
     "orFile": "Oder mit einer Datei",
+    "getFile": "So kommst du an die Datei:",
     "file": "Datei auswählen oder hierher ziehen",
     "fileHint": "CSV oder Excel (.xlsx)",
     "unproven": "Mit einer Datei von hier konnten wir noch nicht testen. Die Vorschau zeigt dir vor dem Import, ob alles stimmt.",
@@ -332,7 +375,9 @@
     "createAccount": "Konto anlegen",
     "report": "Stimmt etwas nicht?",
     "reportText": "Die Anleitung für {{name}} passt nicht mehr: ",
-    "introMaybe": "Die meisten Banken lassen sich verbinden. Ob deine dabei ist, siehst du gleich in der Liste. Mit einer Datei klappt es immer."
+    "introWays": "Such dir aus, wie deine Daten in die App kommen. Wechseln kannst du jederzeit.",
+    "withFile": "Mit einer Datei",
+    "orAuto": "Oder Thesarium ruft selbst ab"
   },
   "broker": {
     "title": "Umsätze aus dem Depot importieren",
@@ -394,14 +439,26 @@
     "fints": "Der Zugang fehlt auf diesem Gerät. Melde dich einmal neu an."
   },
   "fints": {
-    "offer": "Du kannst dich auch direkt bei der {{bank}} anmelden. Dann ist kein Dienst dazwischen, dafür gibst du bei jedem Abruf PIN und TAN ein.",
-    "choose": "Direkt anmelden",
-    "intro": "Thesarium spricht über FinTS direkt mit der Bank ({{bank}}), so wie andere Finanzprogramme auch. Es kann damit nur lesen.",
+    "intro": "Thesarium spricht über FinTS direkt mit deiner Bank, so wie andere Finanzprogramme auch. Es kann damit nur lesen.",
+    "bank": "IBAN oder Bankleitzahl",
+    "bankHint": "Daran erkennt Thesarium deine Bank.",
+    "bankFound": "Gefunden: {{bank}}",
+    "bankUnknown": "Diese Bank erreicht Thesarium über FinTS nicht. Nimm einen anderen Weg.",
     "user": "Anmeldename",
-    "userHint": "Derselbe wie im Online-Banking deiner Bank.",
+    "userHint": {
+      "other": "Derselbe wie im Online-Banking deiner Bank.",
+      "ing": "Deine Zugangsnummer, das sind die letzten zehn Stellen deiner IBAN.",
+      "consorsbank": "Deine Kontonummer mit 001 am Ende, ohne Leerzeichen. Der Name aus dem Online-Banking geht hier nicht.",
+      "comdirect": "Deine Zugangsnummer.",
+      "volksbank": "Dein VR-NetKey oder Alias.",
+      "gls": "Dein VR-NetKey oder Alias.",
+      "sparda": "Dein NetKey oder Alias.",
+      "psd": "Dein NetKey oder Alias."
+    },
     "pin": "PIN oder Passwort",
-    "pinHint": "Thesarium speichert die PIN nicht und fragt sie bei jedem Abruf neu.",
-    "connect": "Anmelden"
+    "safety": "Beides geht verschlüsselt nur an {{server}}, den Server deiner Bank. Thesarium speichert die PIN nicht und fragt sie bei jedem Abruf neu.",
+    "connect": "Anmelden",
+    "unlock": "Ich habe mich bei der Bank angemeldet, weiter"
   },
   "passwordAdvice": {
     "title": "Vorher ein App-Passwort festlegen?",

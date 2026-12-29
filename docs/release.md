@@ -29,6 +29,32 @@ nur mit deinem Konto:
 
 Fehlt einer der ersten beiden Schritte, bricht der Ablauf gleich am Anfang ab und sagt, welcher.
 
+## Einmalig: Registriernummer für FinTS
+
+Ohne sie gäbe es im Release keinen direkten Weg zur Bank, deshalb bricht der Ablauf gleich am Anfang ab, wenn sie fehlt. Sie
+gehört nur in dieses Geheimnis, nie in eine Datei, ein Issue oder einen Chat:
+
+```bash
+gh secret set FINTS_PRODUCT_ID --repo Thesarium/Thesarium
+```
+
+Der Befehl fragt nach dem Wert, er steht also nicht im Verlauf der Kommandozeile. Warum so: [ADR-012](adr/012-fints.md#die-registriernummer).
+
+**Vor dem ersten Release mit FinTS** einmal mit eigenem Konto prüfen. Der Entwicklungsbau hat eigene Daten, dein Thesarium bleibt unberührt:
+
+```bash
+read -rs FINTS_PRODUCT_ID && export FINTS_PRODUCT_ID   # einfügen, Enter
+npm run tauri dev
+```
+
+1. Bank verbinden, „Direkt bei der Bank (FinTS)“ wählen. Stimmen Konten und Kontostand?
+2. Umsätze mit dem Online-Banking vergleichen: Anzahl, Beträge, Namen.
+3. Ein zweites Mal abrufen: Es darf nichts doppelt sein, und es genügt eine Freigabe.
+4. Klappt alles, bei dieser Bank in `src/lib/providers/guides.ts` `fintsProven: true` setzen. Ab dann empfiehlt Thesarium den Weg.
+
+Meldet die Bank, dass sie Thesarium nicht kennt, hat sie die Nummer noch nicht übernommen. Das kann einige Wochen dauern und hält
+das Release nicht auf: Nutzer sehen dieselbe Meldung und den anderen Weg.
+
 ## Ablauf
 
 1. Version setzen. Das Skript hält alle betroffenen Dateien gleich:

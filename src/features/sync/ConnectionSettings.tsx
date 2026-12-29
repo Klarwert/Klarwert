@@ -14,6 +14,7 @@ import { showApprovalNotice } from "./approvalNotice";
 import { ConnectionList } from "./ConnectionList";
 import { ScheduleSetting } from "./ScheduleSetting";
 import { useBankConnections, useSyncActions } from "./useSync";
+import { PreferredWaySelect } from "./WayCards";
 
 /** Bankverbindungen in den Einstellungen: Stand, Trennen, Automatik, Importordner. */
 export function ConnectionSettings() {
@@ -48,6 +49,9 @@ export function ConnectionSettings() {
         <Button variant="outline" onClick={() => openAddAccount()}>
           <Plus /> {t("settings.add")}
         </Button>
+      </SettingsRow>
+      <SettingsRow label={t("ways.preference.label")} htmlFor="preferred-way" hint={t("ways.preference.hint")}>
+        <PreferredWaySelect id="preferred-way" />
       </SettingsRow>
       <div className="py-4">
         <ScheduleSetting />

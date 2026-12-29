@@ -1,5 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
+  "build": {
+    "beforeBuildCommand": ""
+  },
   "bundle": {
     "createUpdaterArtifacts": true,
     "targets": ["app", "dmg", "nsis", "deb", "rpm", "appimage"]

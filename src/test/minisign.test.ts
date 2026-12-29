@@ -83,8 +83,19 @@ describe("Release-Ablauf", () => {
 
   it("lässt den Job mit fremdem Code nur lesen", () => {
     expect(jobs.build).toContain("npm ci");
-    expect(jobs.build).not.toMatch(/permissions:|secrets\.|environment:/);
+    expect(jobs.build).not.toMatch(/permissions:|environment:/);
     expect(release).toMatch(/\npermissions:\n {2}contents: read\n/);
+  });
+
+  it("gibt ihm nur die Registriernummer für FinTS, und die erst nach dem Bau der Oberfläche", () => {
+    const steps = jobs.build.split(/\n {6}- /);
+    expect(new Set([...jobs.build.matchAll(/secrets\.(\w+)/g)].map((m) => m[1]))).toEqual(new Set(["FINTS_PRODUCT_ID"]));
+    const withNumber = steps.filter((step) => step.includes("secrets."));
+    expect(withNumber.map((step) => /^name: (.*)$/m.exec(step)?.[1])).toEqual(["Build Tauri app", "Check that the registration number is not readable"]);
+    for (const step of withNumber) expect(step).not.toMatch(/npm |vite/);
+    // Sonst baute Tauri die Oberfläche noch einmal, diesmal mit der Nummer in der Umgebung.
+    expect(JSON.parse(readFileSync(path.join(root, "src-tauri/tauri.release.conf.json"), "utf8")).build.beforeBuildCommand).toBe("");
+    expect(jobs.build.indexOf("run: npm run build")).toBeLessThan(jobs.build.indexOf("npx tauri build"));
   });
 
   it("legt nie aus Versehen einen neuen Schlüssel an, wenn die Datei fehlt", () => {

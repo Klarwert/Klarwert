@@ -13,6 +13,7 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { dirname, resolve, sep } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { fintsCommands } from "./dev-web-fints.mjs";
 
 const ENDPOINT = "/__thesarium_dev__/invoke";
 const root = resolve(import.meta.dirname, "..");
@@ -233,7 +234,7 @@ const commands = {
   vault_set_session: ({ connection, session }) => void (state.vault = { ...state.vault, sessions: { ...state.vault.sessions, [connection]: session ?? undefined } }),
   vault_delete: () => void (state.vault = {}),
   set_api_credential: ({ key, secret }) => void (state.alpaca = Boolean(key && secret)),
-  fints_banks: () => [],
+  ...fintsCommands,
   // Der Schlüssel ist erfunden. Enable Banking lehnt ihn ab, zum Ansehen des Ablaufs reicht das.
   pick_key_file: () => ({ name: "00000000-0000-0000-0000-000000000000.pem", pem: "-----BEGIN PRIVATE KEY-----\n-----END PRIVATE KEY-----\n" }),
   trash_key_file: () => null,
