@@ -12,7 +12,7 @@ use super::syntax::{parse, to_latin1};
 
 /// Spielt die Bank nach einem Mitschnitt und verlangt, dass die Aufträge dazu passen.
 struct Recording {
-    answers: Mutex<VecDeque<(&'static str, String)>>,
+    answers: Mutex<VecDeque<(String, String)>>,
     sent: Arc<Mutex<Vec<String>>>,
 }
 
@@ -38,10 +38,12 @@ struct Call {
 }
 
 impl Call {
-    fn new(code: &str, recording: &'static str) -> Self {
+    fn new(code: &str, recording: &str) -> Self {
+        // Git legt die Dateien unter Windows mit anderen Zeilenenden ab.
+        let recording = recording.replace("\r\n", "\n");
         let answers = recording.trim_end().split("\n\n").map(|block| {
             let (orders, answer) = block.split_once('\n').unwrap_or((block, ""));
-            (orders.trim_start_matches("> "), answer.replace('\n', ""))
+            (orders.trim_start_matches("> ").to_string(), answer.replace('\n', ""))
         });
         let sent = Arc::new(Mutex::new(Vec::new()));
         let bank = Recording { answers: Mutex::new(answers.collect()), sent: sent.clone() };
