@@ -10,7 +10,7 @@ const BROWSER_TESTS = ["src/**/*.test.tsx", "src/lib/import/parseFile.test.ts"];
 export default defineConfig({
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "./src"),
+      "@": path.resolve(import.meta.dirname, "./src"),
     },
   },
   test: {
