@@ -81,6 +81,6 @@ Jede Zeile hat einen Test mit Antworten der echten Bank (`recorded.rs`).
 
 - FinTS läuft nie von selbst. Wer das möchte, nimmt Enable Banking.
 - Käufe, Verkäufe und Dividenden liefert FinTS nicht, nur den Bestand im Depot.
-- Geprüft ist der Ablauf mit Mitschnitten von DKB, comdirect, Consorsbank und ING und mit einer nachgebauten Bank. Ein Mitschnitt
-  ersetzt kein echtes Konto, deshalb `fintsProven`.
+- Geprüft ist der Ablauf mit Mitschnitten von DKB, comdirect, Consorsbank und ING und mit einer nachgebauten Bank, seit dem 29.12.2026
+  auch mit einem echten Konto bei comdirect. Ein Mitschnitt ersetzt kein echtes Konto, deshalb `fintsProven`.
 - Banken übernehmen neue Nummern nach und nach. Kennt eine Thesarium noch nicht, sagt die Meldung das und nennt den anderen Weg.

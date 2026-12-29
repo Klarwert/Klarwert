@@ -81,7 +81,7 @@ export const PROVIDERS: Provider[] = [
     note: ["Mehrere Pockets in einer Datei teilt Thesarium auf einzelne Konten auf.", "If a file contains several pockets, Thesarium splits them into separate accounts."],
   },
   {
-    id: "comdirect", name: "comdirect", group: "bank", file: "account", fints: "comdirect", popular: true,
+    id: "comdirect", name: "comdirect", group: "bank", file: "account", fints: "comdirect", fintsProven: true, popular: true,
     connect: { provider: "comdirect", bankName: null },
     steps: [LOGIN, ["Öffne „Konto & Karte“, dann „Umsätze“. Wähle den Zeitraum und klicke auf „Anzeigen“.", "Open “Konto & Karte”, then “Umsätze”. Choose the period and click “Anzeigen”."], ["Klicke ganz unten auf „Export als csv“.", "Click “Export als csv” at the bottom."]],
     note: ["Der Export reicht höchstens 540 Tage zurück.", "The export goes back 540 days at most."],
